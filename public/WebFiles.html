@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Файлы</title>
+<link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/icons.css">
+<link rel="stylesheet" href="/css/base.css">
+<script src="/js/common.js"></script>
+<style>
+    #v-files { overflow: hidden; }
+    .fm-box { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; position: relative; }
+    .fi { width: 16px; height: 16px; flex: none; display: block; }
+    .fm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--card-bg); }
+    .fm-vsep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+    .fm-tb { display: inline-flex; align-items: center; gap: 6px; background: transparent; color: var(--text); border: 1px solid var(--border); font-weight: normal; font-size: 12px; padding: 6px 10px; }
+    .fm-tb:hover { background: var(--hover-bg); opacity: 1; }
+    .fm-tb:disabled { background: transparent; opacity: 0.35; }
+    .fm-tb.pri { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: bold; }
+    .fm-tb.pri:hover { background: var(--accent); opacity: 0.9; }
+    .fm-tb.danger:not(:disabled):hover { background: #e5484d33; border-color: #e5484d; color: var(--bad); }
+    .fm-pathbar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .fm-ib { background: transparent; color: var(--text-muted); border: 1px solid transparent; padding: 0; width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; font-weight: normal; flex: none; }
+    .fm-ib:hover { background: var(--hover-bg); color: var(--strong); opacity: 1; }
+    .fm-ib:disabled { background: transparent; opacity: 0.35; }
+    .fm-ib.on { color: var(--accent); border-color: var(--border); background: var(--input-bg); }
+    .fm-crumbs { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; background: var(--input-bg); border: 1px solid var(--border); border-radius: 4px; height: 30px; padding: 0 4px; font-size: 13px; }
+    .fm-crumbs button { background: transparent; color: var(--text); font-weight: normal; padding: 3px 6px; border-radius: 3px; white-space: nowrap; }
+    .fm-crumbs button:hover { background: var(--hover-bg); opacity: 1; }
+    .fm-crumbs button.cur { color: var(--strong); font-weight: bold; }
+    .fm-crumbs .sep { color: var(--text-muted); user-select: none; }
+    .fm-search { display: none; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+    .fm-search.on { display: block; }
+    .fm-search input { width: 100%; }
+    .fm-table { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .fm-cols { display: grid; grid-template-columns: 38px minmax(160px, 1fr) 100px 130px 150px var(--fm-pw, 80px); align-items: center; }
+    .noperm { --fm-pw: 0px; }
+    .noperm .c-perm { display: none; }
+    .fm-head { font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: bold; border-bottom: 1px solid var(--border); background: var(--card-bg); user-select: none; }
+    .fm-head > div { padding: 8px 8px; }
+    .fm-head [data-sort] { cursor: pointer; display: flex; align-items: center; gap: 4px; }
+    .fm-head [data-sort]:hover { color: var(--strong); }
+    .fm-head .fi { width: 12px; height: 12px; }
+    .fm-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+    .fm-row { font-size: 13px; border-bottom: 1px solid var(--row-line); cursor: default; user-select: none; }
+    .fm-row > div { padding: 7px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fm-row:hover { background: var(--row-line); }
+    .fm-row.sel { background: #ce422b26; }
+    .fm-row.sel:hover { background: #ce422b33; }
+    .fm-row.hid .c-name { opacity: 0.55; }
+    .fm-row.cut { opacity: 0.5; }
+    .fm-row .c-name { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .fm-row .c-name span { overflow: hidden; text-overflow: ellipsis; }
+    .fm-row .c-size, .fm-row .c-type, .fm-row .c-date, .fm-row .c-perm, .fm-head .c-size, .fm-head .c-type, .fm-head .c-date, .fm-head .c-perm { color: var(--text-muted); font-size: 12px; }
+    .fm-row .c-perm { font-family: 'Consolas', monospace; }
+    .fm-cb { display: flex; align-items: center; justify-content: center; cursor: pointer; }
+    .fm-chk { width: 16px; height: 16px; border: 1px solid var(--border-strong); border-radius: 3px; background: var(--input-bg); display: inline-flex; align-items: center; justify-content: center; color: var(--strong); }
+    .fm-chk .fi { width: 12px; height: 12px; stroke-width: 3; opacity: 0; }
+    .fm-row.sel .fm-chk, .fm-chk.on, .fm-chk.part { background: var(--accent); border-color: var(--accent); }
+    .fm-row.sel .fm-chk .fi, .fm-chk.on .fi { opacity: 1; }
+    .fm-chk.part::after { content: ''; width: 8px; height: 2px; background: #fff; }
+    .k-dir { color: var(--dir); }
+    .k-code { color: #6aa9ff; }
+    .k-cfg { color: #b48cf2; }
+    .k-txt { color: var(--text-2); }
+    .k-log { color: var(--text-muted); }
+    .k-exe { color: var(--ok); }
+    .k-lib { color: #e08a5f; }
+    .k-arc { color: var(--gold); }
+    .k-img { color: #f27ab0; }
+    .k-file { color: var(--text-muted); }
+    .fm-empty { padding: 40px 12px; text-align: center; color: var(--text-muted); font-size: 13px; }
+    .fm-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 8px 12px; border-top: 1px solid var(--border); background: var(--card-bg); font-size: 12px; }
+    .fm-foot-l { display: flex; gap: 6px; flex-wrap: wrap; }
+    .fm-chip { background: var(--input-bg); border: 1px solid var(--border); border-radius: 10px; padding: 2px 10px; color: var(--text-muted); }
+    .fm-chip.acc { color: var(--strong); border-color: var(--accent); }
+    .fm-note { color: var(--text-muted); font-size: 11px; }
+    .fm-drop { display: none; position: absolute; inset: 0; z-index: 20; background: var(--glass); border: 2px dashed var(--accent); border-radius: 6px; align-items: center; justify-content: center; flex-direction: column; gap: 10px; color: var(--strong); font-size: 15px; pointer-events: none; }
+    .fm-drop.on { display: flex; }
+    .fm-drop .fi { width: 40px; height: 40px; color: var(--accent); }
+    .fm-menu { display: none; position: fixed; z-index: 2600; min-width: 210px; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px var(--shadow); font-size: 13px; }
+    .fm-menu.on { display: block; }
+    .fm-mi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 4px; cursor: pointer; color: var(--text); }
+    .fm-mi:hover { background: var(--hover-bg); }
+    .fm-mi.off { opacity: 0.35; pointer-events: none; }
+    .fm-mi.danger { color: var(--bad); }
+    .fm-mi .fi { color: var(--text-muted); }
+    .fm-mi.danger .fi { color: var(--bad); }
+    .fm-msep { height: 1px; background: var(--border); margin: 4px 2px; }
+    .fm-modal { display: none; position: fixed; inset: 0; z-index: 2500; background: var(--shadow); align-items: center; justify-content: center; }
+    .fm-modal.on { display: flex; }
+    .fm-dlg { width: min(460px, 92vw); background: var(--panel-bg); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 12px 40px var(--shadow); }
+    .fm-dlg-h { padding: 12px 16px; font-weight: bold; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .fm-dlg-b { padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+    .fm-dtext { line-height: 1.5; color: var(--text); }
+    .fm-dlg-b input { width: 100%; }
+    .fm-derr { color: var(--bad); font-size: 12px; min-height: 0; }
+    .fm-dlg-f { display: flex; justify-content: flex-end; gap: 8px; padding: 10px 16px 14px; }
+    .fm-ghost { background: transparent; border: 1px solid var(--border); color: var(--text); font-weight: normal; }
+    .fm-ghost:hover { background: var(--hover-bg); opacity: 1; }
+    .fm-danger { background: #d23a3f; }
+    .fm-props { width: 100%; border-collapse: collapse; }
+    .fm-props td { padding: 4px 0; vertical-align: top; }
+    .fm-props td:first-child { color: var(--text-muted); width: 130px; }
+    .fm-editor { display: none; position: absolute; inset: 0; z-index: 15; background: var(--panel-bg); flex-direction: column; }
+    .fm-editor.on { display: flex; }
+    .fm-ed-bar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--card-bg); }
+    .fm-ed-title { flex: 1; min-width: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .fm-ed-dot { display: none; color: var(--yellow); margin-left: 8px; }
+    .fm-ed-dot.on { display: inline; }
+    .fm-ed-body { flex: 1; min-height: 0; display: flex; background: var(--input-bg); }
+    .fm-ed-gut, #fm-ed-ta { font-family: 'Consolas', 'Courier New', monospace; font-size: 13px; line-height: 20px; padding: 8px 0; margin: 0; }
+    .fm-ed-gut { flex: none; overflow: hidden; text-align: right; color: var(--faint); background: var(--surface2); border-right: 1px solid var(--border); padding: 8px 10px 24px 12px; user-select: none; min-width: 48px; }
+    #fm-ed-ta { flex: 1; min-width: 0; border: 0; outline: none; resize: none; background: transparent; color: var(--text); padding: 8px 12px; white-space: pre; overflow: auto; tab-size: 4; border-radius: 0; }
+    .fm-ed-foot { display: flex; gap: 18px; flex-wrap: wrap; padding: 6px 12px; border-top: 1px solid var(--border); background: var(--card-bg); font-size: 12px; color: var(--text-muted); }
+    .fm-ed-foot .bad { color: var(--bad); }
+    .fm-ed-foot .good { color: var(--ok); }
+    @media (max-width: 920px) {
+        .fm-cols { grid-template-columns: 38px minmax(120px, 1fr) 90px 150px; }
+        .fm-cols .c-type, .fm-cols .c-perm { display: none; }
+    }
+    @media (max-width: 640px) {
+        .fm-cols { grid-template-columns: 38px minmax(100px, 1fr) 80px; }
+        .fm-cols .c-date { display: none; }
+        .fm-tb span { display: none; }
+    }
+    .fm-toolbar { gap: 8px; }
+    .fm-grp { display: flex; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .fm-grp .fm-tb { border: 0; border-radius: 0; padding: 0; width: 34px; height: 32px; justify-content: center; }
+    .fm-grp .fm-tb + .fm-tb { border-left: 1px solid var(--border); }
+    .fm-grp .fm-tb.on { color: var(--accent); background: var(--input-bg); }
+    .fm-toolbar .fm-right { margin-left: auto; }
+    .fm-foot-l .fm-chip { display: inline-flex; align-items: center; gap: 5px; }
+    .fm-foot-l .fm-chip .fi { width: 12px; height: 12px; }
+    .fm-clear { cursor: pointer; color: var(--text-muted); padding: 2px 6px; border-radius: 4px; }
+    .fm-clear:hover { color: var(--strong); background: var(--hover-bg); }
+    .fm-crumbs .fi { margin: 0 2px 0 6px; color: var(--text-muted); }
+    .fm-crumbs button { display: inline-flex; align-items: center; gap: 4px; }
+    .fm-crumbs .fi { margin: 0; }
+    body { overflow: hidden; }
+    .fm-box { min-height: 0; }
+    #v-files { display: contents; }
+</style>
+</head>
+<body>
+<div id="v-files">
+    <div class="box fm-box">
+        <div class="fm-toolbar" id="fm-toolbar"></div>
+        <div class="fm-pathbar">
+            <div class="fm-crumbs" id="fm-crumbs"></div>
+            <button class="fm-ib" id="fm-b-hid" data-act="hidden" title="Скрытые файлы"></button>
+            <button class="fm-ib" data-act="history" title="История изменений"></button>
+        </div>
+        <div class="fm-search" id="fm-search"><input type="text" id="fm-q" placeholder="Поиск по имени в текущей папке…" autocomplete="off" spellcheck="false"></div>
+        <div class="fm-table" id="fm-table">
+            <div class="fm-head fm-cols" id="fm-head"></div>
+            <div class="fm-scroll" id="fm-scroll"><div id="fm-rows"></div></div>
+        </div>
+        <div class="fm-foot">
+            <div class="fm-foot-l" id="fm-foot-l"></div>
+            <div class="fm-note" id="fm-note">Файлы папки сервера</div>
+        </div>
+        <input type="file" id="fm-file" multiple hidden>
+        <div class="fm-editor" id="fm-editor">
+            <div class="fm-ed-bar">
+                <button class="fm-ib" id="fm-ed-back" title="Закрыть (Esc)"></button>
+                <div class="fm-ed-title"><span id="fm-ed-path"></span><span class="fm-ed-dot" id="fm-ed-dot" title="Есть несохранённые изменения">●</span></div>
+                <button class="fm-tb" id="fm-ed-reload" title="Перечитать файл с диска"></button>
+                <button class="fm-tb pri" id="fm-ed-save" title="Сохранить (Ctrl+S)"></button>
+            </div>
+            <div class="fm-ed-body"><pre class="fm-ed-gut" id="fm-ed-gut"></pre><textarea id="fm-ed-ta" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea></div>
+            <div class="fm-ed-foot"><span id="fm-ed-pos"></span><span id="fm-ed-info"></span><span id="fm-ed-json"></span></div>
+        </div>
+        <div class="fm-drop" id="fm-drop"><span id="fm-drop-ic"></span><div>Перетащите файлы сюда, чтобы загрузить</div></div>
+    </div>
+
+<div id="fm-modal" class="fm-modal">
+    <div class="fm-dlg">
+        <div class="fm-dlg-h" id="fm-dlg-title"></div>
+        <div class="fm-dlg-b" id="fm-dlg-body"></div>
+        <div class="fm-dlg-f"><button class="fm-ghost" id="fm-dlg-cancel">Отмена</button><button id="fm-dlg-ok">ОК</button></div>
+    </div>
+</div>
+<div id="fm-menu" class="fm-menu"></div>
+</div>
+
+<div id="toast"></div>
+<script>
+const HAS_BACKEND = Link_has();
+function Link_has() { return location.protocol === 'http:' || location.protocol === 'https:'; }
+const escapeHtml = esc;
+const FM_LATER = {
+    edit: 'Редактор файлов будет добавлен позже.',
+    download: 'Скачивание станет доступно после подключения файловой части сервера.',
+    zip: 'Скачивание ZIP станет доступно после подключения файловой части сервера.',
+    archive: 'Архивация будет добавлена позже.',
+    unzip: 'Распаковка будет добавлена позже.',
+        uploaddir: 'Загрузка папки будет добавлена позже.',
+    history: 'История изменений будет добавлена позже.'
+};
+
+const fmEl = id => document.getElementById(id);
+const fmRoot = { n: '', d: 1, c: [] };   // демо-данных больше нет: список приходит из /api/files
+
+const fm = { hist: [[]], hi: 0,  path: [], sel: new Set(), last: null, sort: { k: 'name', dir: 1 }, hidden: false, q: '', search: false, clip: null, list: [], dlg: false, drag: 0, live: HAS_BACKEND, items: [], err: '', perms: true, seq: 0 };
+const fmItems = () => fm.live ? fm.items : fmCur().c;
+const fmPathStr = () => fm.path.join('/');
+async function fmCall(method, op, data) {
+    let r;
+    try {
+        if (method === 'GET') r = await fetch('/api/files/' + op + '?' + data, { cache: 'no-store' });
+        else r = await fetch('/api/files/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(data) });
+    } catch (e) { throw new Error('Нет связи с панелью.'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* не JSON */ }
+    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || ('Ошибка ' + r.status)); er.status = r.status; throw er; }
+    return j;
+}
+const fmApi = (op, body) => fmCall('POST', op, body);
+const fmGet = (op, params) => fmCall('GET', op, new URLSearchParams(params).toString());
+async function fmLoad(select) {
+    const my = ++fm.seq;
+    let j = null;
+    try { j = await fmGet('list', { path: fmPathStr() }); }
+    catch (e) { if (my !== fm.seq) return; fm.items = []; fm.err = e.message; }
+    if (my !== fm.seq) return;
+    if (j) {
+        fm.err = ''; fm.perms = j.perms;
+        fm.items = j.items.map(x => ({ n: x.n, d: x.d ? 1 : undefined, s: x.s, m: new Date(x.m), p: x.p }));
+    }
+    if (select) fm.sel = new Set(select.filter(n => fm.items.some(x => x.n === n)));
+    fmEl('fm-table').classList.toggle('noperm', !fm.perms);
+    fmRender();
+}
+
+const FM_TB = [
+    [{ a: 'back', i: 'back', t: 'Назад (Alt+←, Backspace)' }, { a: 'up', i: 'upfolder', t: 'Вверх на уровень (Alt+↑)' }],
+    [{ a: 'refresh', i: 'refresh', t: 'Обновить' }],
+    [{ a: 'newfile', i: 'newfile', t: 'Новый файл' }, { a: 'newdir', i: 'newfolder', t: 'Новая папка' }, { a: 'upload', i: 'upload', t: 'Загрузить файлы' }, { a: 'uploaddir', i: 'uploaddir', t: 'Загрузить папку' }],
+    [{ a: 'copy', i: 'copy', t: 'Копировать (Ctrl+C)', need: 1 }, { a: 'cut', i: 'cut', t: 'Вырезать (Ctrl+X)', need: 1 }, { a: 'paste', i: 'paste', t: 'Вставить (Ctrl+V)', need: 'clip' }, { a: 'archive', i: 'archive', t: 'Архивировать', need: 1 }],
+    [{ a: 'search', i: 'search', t: 'Поиск в папке' }]
+];
+
+function fmSvg(n, cls) {
+    return '<span class="i fi ' + (cls || '') + '" style="--ic:url(/img/icons/fm-' + n + '.svg)"></span>';
+}
+function fmPlural(n, f) {
+    const a = n % 100, b = n % 10;
+    return n + ' ' + (a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b > 1 && b < 5 ? f[1] : f[2]);
+}
+function fmFmtSize(b) {
+    if (b < 1024) return b + ' Б';
+    const u = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+    let v = b / 1024, i = 0;
+    while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+    return v.toFixed(1).replace('.', ',').replace(/,0$/, '') + ' ' + u[i];
+}
+function fmFmtDate(d) {
+    return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).replace(',', '');
+}
+function fmExt(name) {
+    const i = name.lastIndexOf('.');
+    return i > 0 ? name.slice(i + 1).toLowerCase() : '';
+}
+function fmKind(n) {
+    if (n.d) return { ic: 'folder', cls: 'k-dir', type: 'Папка' };
+    const e = fmExt(n.n);
+    const M = {
+        cs: ['filecode', 'k-code', 'C#'], json: ['filetext', 'k-cfg', 'JSON'], cfg: ['filetext', 'k-cfg', 'CFG'], ini: ['filetext', 'k-cfg', 'INI'],
+        yml: ['filetext', 'k-cfg', 'YAML'], txt: ['filetext', 'k-txt', 'TXT'], md: ['filetext', 'k-txt', 'MD'], log: ['filetext', 'k-log', 'LOG'],
+        bat: ['terminal', 'k-exe', 'BAT'], cmd: ['terminal', 'k-exe', 'CMD'], sh: ['terminal', 'k-exe', 'SH'], exe: ['app', 'k-exe', 'EXE'],
+        dll: ['lib', 'k-lib', 'DLL'], zip: ['archive', 'k-arc', 'ZIP'], rar: ['archive', 'k-arc', 'RAR'], '7z': ['archive', 'k-arc', '7Z'], gz: ['archive', 'k-arc', 'GZ'],
+        png: ['image', 'k-img', 'PNG'], jpg: ['image', 'k-img', 'JPG'], jpeg: ['image', 'k-img', 'JPEG'], gif: ['image', 'k-img', 'GIF']
+    };
+    const m = M[e];
+    return m ? { ic: m[0], cls: m[1], type: m[2] } : { ic: 'file', cls: 'k-file', type: e ? e.toUpperCase() : '—' };
+}
+function fmNodeAt(path) {
+    let n = fmRoot;
+    for (const name of path) n = n.c.find(x => x.d && x.n === name) || n;
+    return n;
+}
+const fmCur = () => fmNodeAt(fm.path);
+function fmDirInfo(n) {
+    let files = 0, dirs = 0, size = 0;
+    (n.c || []).forEach(x => {
+        if (x.d) { dirs++; const r = fmDirInfo(x); files += r.files; dirs += r.dirs; size += r.size; }
+        else { files++; size += x.s; }
+    });
+    return { files, dirs, size };
+}
+function fmCmp(x, y, k) {
+    if (k === 'size') return (x.d ? 0 : x.s) - (y.d ? 0 : y.s);
+    if (k === 'date') return x.m - y.m;
+    if (k === 'perm') return x.p.localeCompare(y.p);
+    if (k === 'type') return fmKind(x).type.localeCompare(fmKind(y).type);
+    return x.n.localeCompare(y.n, 'ru', { numeric: true, sensitivity: 'base' });
+}
+function fmList() {
+    const q = fm.q.toLowerCase();
+    const a = fmItems().filter(x => (fm.hidden || x.n[0] !== '.') && (!q || x.n.toLowerCase().includes(q)));
+    const k = fm.sort.k, dir = fm.sort.dir;
+    a.sort((x, y) => {
+        if (!!x.d !== !!y.d) return x.d ? -1 : 1;
+        return dir * fmCmp(x, y, k) || x.n.localeCompare(y.n, 'ru', { numeric: true });
+    });
+    return a;
+}
+
+// ----- отрисовка -----
+function fmRender() {
+    fm.list = fmList();
+    const names = new Set(fm.list.map(n => n.n));
+    fm.sel.forEach(n => { if (!names.has(n)) fm.sel.delete(n); });
+    const cutSet = fm.clip && fm.clip.mode === 'cut' && fm.clip.from.join('/') === fmPathStr() ? fm.clip.names : [];
+    fmEl('fm-rows').innerHTML = fm.list.length ? fm.list.map((n, i) => {
+        const k = fmKind(n);
+        return '<div class="fm-row fm-cols' + (n.n[0] === '.' ? ' hid' : '') + (cutSet.includes(n.n) ? ' cut' : '') + '" data-i="' + i + '">' +
+            '<div class="fm-cb"><span class="fm-chk">' + fmSvg('check') + '</span></div>' +
+            '<div class="c-name">' + fmSvg(k.ic, k.cls) + '<span>' + escapeHtml(n.n) + '</span></div>' +
+            '<div class="c-size">' + (n.d ? '—' : fmFmtSize(n.s)) + '</div>' +
+            '<div class="c-type">' + (n.d ? 'Папка' : k.type) + '</div>' +
+            '<div class="c-date">' + fmFmtDate(n.m) + '</div>' +
+            '<div class="c-perm">' + n.p + '</div></div>';
+    }).join('') : '<div class="fm-empty">' + (fm.err ? escapeHtml(fm.err) : fm.q ? 'Ничего не найдено' : 'Папка пуста') + '</div>';
+    fmHead(); fmCrumbs(); fmPaintSel();
+}
+function fmHead() {
+    const cols = [['name', 'Имя', 'c-name'], ['size', 'Размер', 'c-size'], ['type', 'Тип', 'c-type'], ['date', 'Дата', 'c-date'], ['perm', 'Права', 'c-perm']];
+    fmEl('fm-head').innerHTML = '<div class="fm-cb" data-all="1"><span class="fm-chk" id="fm-all">' + fmSvg('check3') + '</span></div>' +
+        cols.map(c => '<div class="' + c[2] + '" data-sort="' + c[0] + '">' + c[1] + (fm.sort.k === c[0] ? fmSvg(fm.sort.dir > 0 ? 'sortup' : 'sortdn') : '') + '</div>').join('');
+}
+function fmCrumbs() {
+    let h = '<button data-d="-1" class="' + (fm.path.length ? '' : 'cur') + '">' + fmSvg('server') + ' SERVER</button>';
+    fm.path.forEach((p, i) => {
+        h += '<span class="sep">' + fmSvg('chevr') + '</span><button data-d="' + i + '" class="' + (i === fm.path.length - 1 ? 'cur' : '') + '">' + escapeHtml(p) + '</button>';
+    });
+    fmEl('fm-crumbs').innerHTML = h;
+    const hb = fmEl('fm-b-hid');
+    hb.innerHTML = fmSvg(fm.hidden ? 'eye' : 'eyeoff');
+    hb.classList.toggle('on', fm.hidden);
+    hb.title = fm.hidden ? 'Скрыть скрытые файлы' : 'Показать скрытые файлы';
+}
+function fmPaintSel() {
+    fmEl('fm-rows').querySelectorAll('.fm-row').forEach(r => {
+        const n = fm.list[+r.dataset.i];
+        r.classList.toggle('sel', !!n && fm.sel.has(n.n));
+    });
+    const all = fmEl('fm-all');
+    if (all) {
+        const c = fm.sel.size;
+        all.classList.toggle('on', c > 0 && c === fm.list.length);
+        all.classList.toggle('part', c > 0 && c < fm.list.length);
+    }
+    fmToolbar(); fmFooter();
+}
+function fmSelNodes() { return fm.list.filter(n => fm.sel.has(n.n)); }
+function fmBuildToolbar() {
+    let h = FM_TB.map(g => '<div class="fm-grp">' + g.map(b =>
+        '<button class="fm-tb" data-act="' + b.a + '" title="' + b.t + '">' + fmSvg(b.i) + '</button>').join('') + '</div>').join('');
+    h += '<div class="fm-grp fm-right"><button class="fm-tb danger" data-act="delete" title="Удалить (Delete)">' + fmSvg('trash') + '</button></div>';
+    fmEl('fm-toolbar').innerHTML = h;
+}
+function fmToolbar() {
+    const c = fm.sel.size;
+    fmEl('fm-toolbar').querySelectorAll('button[data-act]').forEach(b => {
+        const a = b.dataset.act;
+        let off = false;
+        if (['copy', 'cut', 'archive', 'delete'].includes(a)) off = c < 1;
+        if (a === 'paste') off = !fm.clip;
+        if (a === 'back') off = fm.hi < 1;
+        if (a === 'up') off = !fm.path.length;
+        b.disabled = off;
+        if (a === 'search') b.classList.toggle('on', fm.search);
+    });
+}
+function fmFooter() {
+    const nodes = fmSelNodes();
+    let h = '';
+    if (nodes.length) {
+        const d = nodes.filter(n => n.d).length, f = nodes.length - d;
+        h += '<span class="fm-chip acc">' + fmSvg('check') + ' Выбрано: ' + nodes.length + '</span>';
+        if (d) h += '<span class="fm-chip">' + fmSvg('folder') + ' ' + d + '</span>';
+        if (f) h += '<span class="fm-chip">' + fmSvg('file') + ' ' + f + '</span>';
+        if (f) h += '<span class="fm-chip">' + fmFmtSize(nodes.filter(n => !n.d).reduce((s, n) => s + n.s, 0)) + '</span>';
+        h += '<span class="fm-clear" data-act="clearsel">' + fmSvg('x') + ' Снять выделение</span>';
+    } else {
+        const d = fm.list.filter(n => n.d).length, f = fm.list.length - d;
+        h += '<span class="fm-chip">' + fmPlural(d, ['папка', 'папки', 'папок']) + '</span><span class="fm-chip">' + fmPlural(f, ['файл', 'файла', 'файлов']) + '</span>';
+        h += '<span class="fm-chip">' + fmFmtSize(fm.list.filter(n => !n.d).reduce((s, n) => s + n.s, 0)) + '</span>';
+    }
+    fmEl('fm-foot-l').innerHTML = h;
+}
+
+// ----- навигация -----
+function fmNav(path, noHist) {
+    if (!noHist) {   // история переходов для кнопки «Назад»
+        fm.hist = fm.hist.slice(0, fm.hi + 1);
+        if (fm.hist[fm.hi].join('/') !== path.join('/')) { fm.hist.push(path); if (fm.hist.length > 100) fm.hist.shift(); fm.hi = fm.hist.length - 1; }
+    }
+    fm.path = path; fm.sel = new Set(); fm.last = null;
+    fm.q = ''; fmEl('fm-q').value = '';
+    if (fm.live) fmLoad(); else fmRender();
+    fmEl('fm-scroll').scrollTop = 0;
+}
+const fmOpen = name => fmNav(fm.path.concat(name));
+const fmBack = () => { if (fm.hi > 0) { fm.hi--; fmNav(fm.hist[fm.hi], true); } };
+const fmUp = () => { if (fm.path.length) fmNav(fm.path.slice(0, -1)); };
+function fmToggleSearch(on) {
+    fm.search = on === undefined ? !fm.search : on;
+    fmEl('fm-search').classList.toggle('on', fm.search);
+    if (fm.search) fmEl('fm-q').focus();
+    else { fm.q = ''; fmEl('fm-q').value = ''; fmRender(); }
+    fmToolbar();
+}
+
+// ----- контекстное меню -----
+function fmMenuItems() {
+    const sel = fmSelNodes();
+    const I = (act, label, ic, extra) => Object.assign({ act, label, ic }, extra || {});
+    if (!sel.length) return [
+        I('newfile', 'Новый файл', 'newfile'), I('newdir', 'Новая папка', 'newfolder'), 'sep',
+        I('paste', 'Вставить', 'paste', { off: !fm.clip }), I('upload', 'Загрузить файлы', 'upload'), 'sep',
+        I('refresh', 'Обновить', 'refresh')
+    ];
+    if (sel.length > 1) return [
+        I('download', 'Скачать', 'download'), I('archive', 'Архивировать', 'archive'), 'sep',
+        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('perms', 'Права доступа', 'lock'), 'sep',
+        I('delete', 'Удалить', 'trash', { danger: 1 })
+    ];
+    const n = sel[0];
+    if (n.d) return [
+        I('open', 'Открыть', 'openf'), I('zip', 'Скачать ZIP', 'download'), I('archive', 'Архивировать', 'archive'), 'sep',
+        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('rename', 'Переименовать', 'rename'), I('perms', 'Права доступа', 'lock'), 'sep',
+        I('delete', 'Удалить', 'trash', { danger: 1 }), 'sep',
+        I('props', 'Свойства', 'info')
+    ];
+    const arc = fmExt(n.n) === 'zip';
+    return [
+        I('edit', 'Редактировать', 'rename'), I('download', 'Скачать', 'download'), I('archive', 'Архивировать', 'archive')
+    ].concat(arc ? [I('unzip', 'Распаковать', 'unzip')] : [], ['sep',
+        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('rename', 'Переименовать', 'rename'), I('perms', 'Права доступа', 'lock'), 'sep',
+        I('delete', 'Удалить', 'trash', { danger: 1 }), 'sep',
+        I('props', 'Свойства', 'info')]);
+}
+function fmShowMenu(x, y) {
+    const m = fmEl('fm-menu');
+    m.innerHTML = fmMenuItems().filter(it => !(it.act === 'perms' && !fm.perms)).map(it => it === 'sep' ? '<div class="fm-msep"></div>' :
+        '<div class="fm-mi' + (it.off ? ' off' : '') + (it.danger ? ' danger' : '') + '" data-act="' + it.act + '">' + fmSvg(it.ic) + '<span>' + it.label + '</span></div>').join('');
+    m.classList.add('on');
+    m.style.left = Math.max(4, Math.min(x, innerWidth - m.offsetWidth - 4)) + 'px';
+    m.style.top = Math.max(4, Math.min(y, innerHeight - m.offsetHeight - 4)) + 'px';
+}
+const fmCloseMenu = () => fmEl('fm-menu').classList.remove('on');
+
+// ----- диалог -----
+function fmDialog(o) {
+    return new Promise(resolve => {
+        const m = fmEl('fm-modal'), body = fmEl('fm-dlg-body'), ok = fmEl('fm-dlg-ok'), cancel = fmEl('fm-dlg-cancel');
+        fmEl('fm-dlg-title').textContent = o.title || '';
+        body.innerHTML = (o.html ? '<div class="fm-dtext">' + o.html + '</div>' : '') +
+            (o.input !== undefined ? '<input type="text" id="fm-dlg-in" spellcheck="false" autocomplete="off">' : '') + '<div class="fm-derr" id="fm-dlg-err"></div>';
+        const inp = fmEl('fm-dlg-in'), err = fmEl('fm-dlg-err');
+        if (inp) inp.value = o.input;
+        ok.textContent = o.ok || 'ОК';
+        ok.classList.toggle('fm-danger', !!o.danger);
+        cancel.style.display = o.noCancel ? 'none' : '';
+        fm.dlg = true; fmCloseMenu();
+        m.classList.add('on');
+        const done = v => {
+            m.classList.remove('on'); fm.dlg = false;
+            ok.onclick = null; cancel.onclick = null; m.onmousedown = null; m.onkeydown = null;
+            resolve(v);
+        };
+        const submit = () => {
+            if (inp) {
+                const v = inp.value.trim();
+                const e = o.check ? o.check(v) : '';
+                if (e) { err.textContent = e; return; }
+                done(v);
+            } else done(true);
+        };
+        ok.onclick = submit;
+        cancel.onclick = () => done(null);
+        m.onmousedown = e => { if (e.target === m) done(null); };
+        m.onkeydown = e => {
+            if (e.key === 'Escape') { e.preventDefault(); done(null); }
+            else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); submit(); }
+        };
+        setTimeout(() => {
+            if (inp) {
+                inp.focus();
+                if (o.select) { const d = o.input.lastIndexOf('.'); inp.setSelectionRange(0, d > 0 ? d : o.input.length); } else inp.select();
+            } else (o.danger ? cancel : ok).focus();
+        }, 0);
+    });
+}
+function fmCheckName(v, except) {
+    if (!v) return 'Введите имя.';
+    if (v === '.' || v === '..') return 'Недопустимое имя.';
+    if (/[\\/:*?"<>|]/.test(v)) return 'Имя не должно содержать символы: \\ / : * ? " < > |';
+    if (v !== except && fmItems().some(x => x.n === v)) return 'Файл или папка с таким именем уже существует.';
+    return '';
+}
+
+// ----- действия -----
+async function fmNew(isDir) {
+    const name = await fmDialog({ title: isDir ? 'Новая папка' : 'Новый файл', html: 'Введите имя:', input: '', ok: 'Создать', check: v => fmCheckName(v) });
+    if (name === null) return;
+    if (fm.live) {
+        try { await fmApi(isDir ? 'mkdir' : 'newfile', { path: fmPathStr(), name }); } catch (e) { toast(e.message); return; }
+        fm.last = name; return fmLoad([name]);
+    }
+    const cur = fmCur(), now = new Date();
+    cur.c.push(isDir ? fmD(name, [], now) : fmF(name, 0, now));
+    cur.m = now;
+    fm.sel = new Set([name]); fm.last = name;
+    fmRender();
+}
+async function fmRenameSel() {
+    const s = fmSelNodes();
+    if (s.length !== 1) { toast('Выберите один файл или папку для переименования.'); return; }
+    const n = s[0];
+    const name = await fmDialog({ title: 'Переименовать', html: 'Новое имя для «' + escapeHtml(n.n) + '»:', input: n.n, select: true, ok: 'Переименовать', check: v => fmCheckName(v, n.n) });
+    if (name === null || name === n.n) return;
+    if (fm.live) {
+        try { await fmApi('rename', { path: fmPathStr(), name: n.n, to: name }); } catch (e) { toast(e.message); return; }
+        fm.last = name; return fmLoad([name]);
+    }
+    n.n = name; n.m = new Date();
+    fm.sel = new Set([name]); fm.last = name;
+    fmRender();
+}
+async function fmDelete() {
+    const s = fmSelNodes();
+    if (!s.length) return;
+    const what = s.length === 1 ? '«' + escapeHtml(s[0].n) + '»' : fmPlural(s.length, ['элемент', 'элемента', 'элементов']);
+    const ok = await fmDialog({ title: 'Удаление', html: 'Удалить ' + what + '?<br>Это действие нельзя отменить.', ok: 'Удалить', danger: true });
+    if (!ok) return;
+    if (fm.live) {
+        try { await fmApi('delete', { path: fmPathStr(), names: s.map(x => x.n) }); } catch (e) { toast(e.message); fmLoad(); return; }
+        if (fm.clip && fm.clip.from.join('/') === fmPathStr()) fm.clip = null;
+        fm.sel = new Set(); await fmLoad(); toast('Удалено: ' + s.length); return;
+    }
+    const cur = fmCur();
+    cur.c = cur.c.filter(x => !s.includes(x));
+    if (fm.clip) fm.clip.items = fm.clip.items.filter(x => !s.includes(x));
+    if (fm.clip && !fm.clip.items.length) fm.clip = null;
+    fm.sel = new Set();
+    fmRender();
+    toast('Удалено: ' + s.length);
+}
+function fmClip(mode) {
+    const s = fmSelNodes();
+    if (!s.length) return;
+    fm.clip = { mode, items: s, names: s.map(n => n.n), from: fm.path.slice() };
+    fmRender();
+    toast((mode === 'cut' ? 'Вырезано: ' : 'Скопировано: ') + s.length);
+}
+function fmUnique(name, dir) {
+    if (!dir.c.some(x => x.n === name)) return name;
+    const dot = name.lastIndexOf('.');
+    const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+    for (let i = 1; ; i++) {
+        const cand = base + ' (копия' + (i > 1 ? ' ' + i : '') + ')' + ext;
+        if (!dir.c.some(x => x.n === cand)) return cand;
+    }
+}
+const fmClone = n => Object.assign({}, n, { m: new Date(), c: n.c ? n.c.map(fmClone) : undefined });
+const fmContains = (folder, target) => folder === target || (folder.c || []).some(x => x.d && fmContains(x, target));
+async function fmPaste() {
+    const c = fm.clip;
+    if (!c) return;
+    if (fm.live) {
+        try {
+            const j = await fmApi(c.mode === 'cut' ? 'move' : 'copy', { path: c.from.join('/'), names: c.names, dest: fmPathStr() });
+            if (c.mode === 'cut') fm.clip = null;
+            await fmLoad(j.names); toast('Вставлено: ' + j.names.length);
+        } catch (e) { toast(e.message); }
+        return;
+    }
+    const dest = fmCur(), src = fmNodeAt(c.from);
+    for (const it of c.items) {
+        if (it.d && fmContains(it, dest)) { toast('Нельзя вставить папку «' + it.n + '» внутрь самой себя.'); return; }
+    }
+    const names = [];
+    for (const it of c.items) {
+        if (c.mode === 'cut') {
+            if (src === dest) continue;
+            src.c.splice(src.c.indexOf(it), 1);
+            it.n = fmUnique(it.n, dest);
+            dest.c.push(it); names.push(it.n);
+        } else {
+            const cl = fmClone(it);
+            cl.n = fmUnique(it.n, dest);
+            dest.c.push(cl); names.push(cl.n);
+        }
+    }
+    if (c.mode === 'cut') fm.clip = null;
+    dest.m = new Date();
+    fm.sel = new Set(names);
+    fmRender();
+    if (names.length) toast('Вставлено: ' + names.length);
+}
+async function fmPerms() {
+    const s = fmSelNodes();
+    if (!s.length) return;
+    if (!fm.perms) { toast('В Windows права доступа Unix недоступны.'); return; }
+    const val = await fmDialog({
+        title: 'Права доступа', html: 'Введите права в восьмеричном виде (например 644 или 755):', input: '', ok: 'Применить',
+        check: v => /^[0-7]{3}$/.test(v) ? '' : 'Нужно три цифры от 0 до 7.'
+    });
+    if (val === null) return;
+    if (fm.live) {
+        try { await fmApi('chmod', { path: fmPathStr(), names: s.map(x => x.n), mode: val }); } catch (e) { toast(e.message); return; }
+        return fmLoad(s.map(x => x.n));
+    }
+    const str = val.split('').map(d => ((d & 4) ? 'r' : '-') + ((d & 2) ? 'w' : '-') + ((d & 1) ? 'x' : '-')).join('');
+    s.forEach(n => { n.p = str; });
+    fmRender();
+}
+async function fmProps() {
+    const s = fmSelNodes();
+    if (s.length !== 1) return;
+    const n = s[0], k = fmKind(n);
+    let size = n.s, extra = '';
+    if (n.d) {
+        let r;
+        if (fm.live) { try { r = await fmGet('dirinfo', { path: fm.path.concat(n.n).join('/') }); } catch (e) { toast(e.message); return; } }
+        else r = fmDirInfo(n);
+        size = r.size; extra = '<tr><td>Содержимое</td><td>' + fmPlural(r.files, ['файл', 'файла', 'файлов']) + ', ' + fmPlural(r.dirs, ['папка', 'папки', 'папок']) + '</td></tr>';
+    }
+    fmDialog({
+        title: 'Свойства', ok: 'Закрыть', noCancel: true,
+        html: '<table class="fm-props"><tr><td>Имя</td><td>' + escapeHtml(n.n) + '</td></tr><tr><td>Тип</td><td>' + (n.d ? 'Папка' : k.type) + '</td></tr>' +
+            '<tr><td>Расположение</td><td>/' + escapeHtml(fm.path.join('/')) + '</td></tr><tr><td>Размер</td><td>' + fmFmtSize(size) + (size >= 1024 ? ' (' + size.toLocaleString('ru-RU') + ' Б)' : '') + '</td></tr>' + extra +
+            '<tr><td>Изменён</td><td>' + fmFmtDate(n.m) + '</td></tr>' + (fm.perms ? '<tr><td>Права</td><td>' + n.p + '</td></tr>' : '') + '</table>'
+    });
+}
+function fmSaveUrl(url) {
+    const a = document.createElement('a');
+    a.href = url; a.download = ''; document.body.appendChild(a); a.click(); a.remove();
+}
+function fmDownload(forceZip) {
+    const s = fmSelNodes();
+    if (!s.length) return;
+    if (s.length === 1 && !s[0].d && !forceZip) { fmSaveUrl('/api/files/download?' + new URLSearchParams({ path: fmPathStr(), name: s[0].n })); return; }
+    const p = new URLSearchParams({ path: fmPathStr() });
+    s.forEach(x => p.append('n', x.n));
+    fmSaveUrl('/api/files/zip?' + p);
+    toast('Архив готовится и скачивается…');
+}
+async function fmArchive() {
+    const s = fmSelNodes();
+    if (!s.length) return;
+    toast('Создание архива…');
+    try { const j = await fmApi('archive', { path: fmPathStr(), names: s.map(x => x.n) }); await fmLoad([j.name]); toast('Создан архив «' + j.name + '»'); }
+    catch (e) { toast(e.message); fmLoad(); }
+}
+async function fmUnzip() {
+    const s = fmSelNodes();
+    if (s.length !== 1 || s[0].d || fmExt(s[0].n) !== 'zip') { toast('Выберите один ZIP-архив для распаковки.'); return; }
+    const n = s[0];
+    const base = n.n.replace(/\.zip$/i, '');
+    const dest = await fmDialog({
+        title: 'Распаковать архив', html: 'Распаковать «' + escapeHtml(n.n) + '» в папку (оставьте пустым, чтобы распаковать в текущую папку). Существующие файлы не перезаписываются.',
+        input: base, ok: 'Распаковать',
+        check: v => !v ? '' : (/[\\/:*?"<>|]/.test(v) || v === '.' || v === '..') ? 'Недопустимое имя папки.' : ''
+    });
+    if (dest === null) return;
+    toast('Распаковка «' + n.n + '»…');
+    try {
+        const j = await fmApi('unzip', { path: fmPathStr(), name: n.n, dest });
+        await fmLoad(dest ? [dest] : null);
+        toast('Распаковано: ' + fmPlural(j.files, ['файл', 'файла', 'файлов']) + ', ' + fmPlural(j.dirs, ['папка', 'папки', 'папок']) + (j.skipped ? '; пропущено существующих: ' + j.skipped : '') + '.');
+    } catch (e) { toast(e.message); fmLoad(); }
+}
+async function fmUploadOne(dir, file, over) {
+    const qs = new URLSearchParams({ path: dir, name: file.name });
+    if (over) qs.set('overwrite', '1');
+    let r;
+    try { r = await fetch('/api/files/upload?' + qs, { method: 'POST', headers: { 'X-Panel': '1' }, body: file }); }
+    catch (e) { throw new Error('Не удалось загрузить «' + file.name + '» (возможно, это папка).'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* не JSON */ }
+    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || ('Ошибка ' + r.status)); er.status = r.status; throw er; }
+}
+async function fmUploadFiles(files) {
+    const dir = fmPathStr(), ok = [];
+    let i = 0;
+    for (const f of files) {
+        i++; toast('Загрузка ' + i + ' из ' + files.length + ': ' + f.name);
+        try { await fmUploadOne(dir, f, false); }
+        catch (e) {
+            if (e.status !== 409) { toast(e.message); continue; }
+            const yes = await fmDialog({ title: 'Файл уже существует', html: 'Заменить «' + escapeHtml(f.name) + '»?', ok: 'Заменить', danger: true });
+            if (!yes) continue;
+            try { await fmUploadOne(dir, f, true); } catch (e2) { toast(e2.message); continue; }
+        }
+        ok.push(f.name);
+    }
+    if (dir === fmPathStr()) await fmLoad(ok);
+    if (ok.length) toast('Загружено файлов: ' + ok.length);
+}
+async function fmAct(act) {
+    fmCloseMenu();
+    const s = fmSelNodes();
+    switch (act) {
+        case 'open': if (s[0] && s[0].d) fmOpen(s[0].n); else if (s[0]) return fmEdit(s[0]); break;
+        case 'edit': if (s[0] && !s[0].d) return fmEdit(s[0]); break;
+        case 'newfile': return fmNew(false);
+        case 'newdir': return fmNew(true);
+        case 'rename': return fmRenameSel();
+        case 'delete': return fmDelete();
+        case 'copy': return fmClip('copy');
+        case 'cut': return fmClip('cut');
+        case 'paste': return fmPaste();
+        case 'perms': return fmPerms();
+        case 'props': return fmProps();
+        case 'refresh': if (fm.live) await fmLoad(Array.from(fm.sel)); else fmRender(); toast('Список обновлён.'); break;
+        case 'upload': if (fm.live) { fmEl('fm-file').click(); break; } toast(FM_LATER.upload); break;
+        case 'download': if (fm.live) return fmDownload(false); toast(FM_LATER.download); break;
+        case 'zip': if (fm.live) return fmDownload(true); toast(FM_LATER.zip); break;
+        case 'archive': if (fm.live) return fmArchive(); toast(FM_LATER.archive); break;
+        case 'unzip': if (fm.live) return fmUnzip(); toast(FM_LATER.unzip); break;
+        case 'search': return fmToggleSearch();
+        case 'hidden': fm.hidden = !fm.hidden; fmRender(); break;
+        case 'clearsel': fm.sel = new Set(); fmPaintSel(); break;
+        case 'selall': fm.sel = new Set(fm.list.map(n => n.n)); fmPaintSel(); break;
+        case 'up': return fmUp();
+        case 'back': return fmBack();
+        default: toast(FM_LATER[act] || 'Будет добавлено позже.');
+    }
+}
+
+// ----- события -----
+
+// ----- редактор файлов -----
+fm.edit = null;
+function fmEdInsert(text) {
+    const ta = fmEl('fm-ed-ta');
+    if (!document.execCommand('insertText', false, text)) {
+        ta.setRangeText(text, ta.selectionStart, ta.selectionEnd, 'end');
+        ta.dispatchEvent(new Event('input'));
+    }
+}
+function fmEdTab(back) {
+    const ta = fmEl('fm-ed-ta'), v = ta.value, a = ta.selectionStart, b = ta.selectionEnd;
+    if (!back && !v.slice(a, b).includes('\n')) { fmEdInsert('    '); return; }
+    const ls = v.lastIndexOf('\n', a - 1) + 1;
+    let le = v.indexOf('\n', b > a && v[b - 1] === '\n' ? b - 1 : b);
+    if (le < 0) le = v.length;
+    const block = v.slice(ls, le);
+    const nb = back ? block.replace(/^( {1,4}|\t)/gm, '') : block.replace(/^/gm, '    ');
+    ta.setSelectionRange(ls, le); fmEdInsert(nb); ta.setSelectionRange(ls, ls + nb.length);
+}
+function fmEdPos() {
+    const e = fm.edit;
+    if (!e) return;
+    const ta = fmEl('fm-ed-ta'), v = ta.value, p = ta.selectionStart, before = v.slice(0, p);
+    fmEl('fm-ed-pos').textContent = 'Строка ' + before.split('\n').length + ', столбец ' + (p - before.lastIndexOf('\n'));
+    fmEl('fm-ed-info').textContent = 'UTF-8 · ' + (e.eol === '\r\n' ? 'CRLF' : 'LF') + ' · ' + v.length.toLocaleString('ru-RU') + ' симв.';
+}
+function fmEdGut() {
+    const e = fm.edit, n = fmEl('fm-ed-ta').value.split('\n').length;
+    if (e.lines === n) return;
+    e.lines = n;
+    let s = '';
+    for (let i = 1; i <= n; i++) s += i + '\n';
+    fmEl('fm-ed-gut').textContent = s;
+}
+function fmEdJson() {
+    const e = fm.edit, el = fmEl('fm-ed-json');
+    if (!e || !/\.json$/i.test(e.name)) { if (el) el.textContent = ''; return; }
+    try { JSON.parse(fmEl('fm-ed-ta').value.replace(/^﻿/, '')); el.className = 'good'; el.textContent = 'JSON: корректен'; }
+    catch (x) { el.className = 'bad'; el.textContent = 'JSON: ' + x.message; }
+}
+function fmEdChanged() {
+    const e = fm.edit;
+    if (!e) return;
+    e.dirty = fmEl('fm-ed-ta').value !== e.text0;
+    fmEl('fm-ed-dot').classList.toggle('on', e.dirty);
+    fmEdGut(); fmEdPos();
+    clearTimeout(e.jt); e.jt = setTimeout(fmEdJson, 300);
+}
+function fmEdLoad(j, dir, name) {
+    const ta = fmEl('fm-ed-ta');
+    const eol = j.text.includes('\r\n') ? '\r\n' : '\n';
+    const text = j.text.replace(/\r\n/g, '\n');
+    fm.edit = { dir, name, text0: text, eol, m: j.m, dirty: false, busy: false, lines: 0, jt: null };
+    ta.value = text;
+    fmEl('fm-ed-path').textContent = '/' + dir.concat(name).join('/');
+    fmEl('fm-ed-dot').classList.remove('on');
+    fmEdGut(); fmEdPos(); fmEdJson();
+}
+let fmBackTab = null;   // если редактор открыт из другой вкладки (например, «Плагины»), после закрытия возвращаем пользователя туда
+async function fmEdit(node) {
+    fmBackTab = node.back || null;
+    if (!fm.live) { toast('Редактор доступен после подключения к панели.'); return; }
+    if (node.s > 2 * 1024 * 1024) { toast('Файл больше 2 МБ — открыть в редакторе нельзя.'); return; }
+    let j;
+    try { j = await fmGet('read', { path: fmPathStr(), name: node.n }); } catch (e) { toast(e.message); return; }
+    fmCloseMenu();
+    fmEdLoad(j, fm.path.slice(), node.n);
+    fmEl('fm-editor').classList.add('on');
+    const ta = fmEl('fm-ed-ta');
+    ta.setSelectionRange(0, 0);   // после ta.value курсор стоит в конце, и focus() прокрутил бы текст вниз
+    ta.focus({ preventScroll: true });
+    ta.scrollTop = 0; ta.scrollLeft = 0; fmEl('fm-ed-gut').scrollTop = 0;
+}
+async function fmEdSave(opt) {
+    opt = opt || {};
+    const e = fm.edit, ta = fmEl('fm-ed-ta');
+    if (!e || e.busy) return false;
+    const text = ta.value;
+    if (!opt.noJson && /\.json$/i.test(e.name)) {
+        try { JSON.parse(text.replace(/^﻿/, '')); }
+        catch (x) {
+            const ok = await fmDialog({ title: 'Ошибка в JSON', html: 'В файле ошибка: ' + escapeHtml(x.message) + '<br>Сохранить всё равно?', ok: 'Сохранить', danger: true });
+            ta.focus();
+            if (!ok) return false;
+        }
+    }
+    e.busy = true; fmEl('fm-ed-save').disabled = true;
+    try {
+        const j = await fmApi('write', { path: e.dir.join('/'), name: e.name, text: text.replace(/\n/g, e.eol), expect: opt.noExpect ? undefined : e.m });
+        e.m = j.m; e.text0 = text; e.dirty = false;
+        fmEl('fm-ed-dot').classList.remove('on');
+        toast('Сохранено: ' + e.name);
+        if (fmPathStr() === e.dir.join('/')) fmLoad(Array.from(fm.sel));
+        return true;
+    } catch (err) {
+        if (err.status === 409 && /изменён/.test(err.message)) {
+            e.busy = false; fmEl('fm-ed-save').disabled = false;
+            const yes = await fmDialog({ title: 'Файл изменился на диске', html: 'Файл «' + escapeHtml(e.name) + '» был изменён после открытия (например, сервером или плагином).<br>Перезаписать его вашей версией?', ok: 'Перезаписать', danger: true });
+            ta.focus();
+            return yes ? fmEdSave({ noJson: true, noExpect: true }) : false;
+        }
+        toast(err.message); return false;
+    } finally { e.busy = false; fmEl('fm-ed-save').disabled = false; }
+}
+async function fmEdClose() {
+    const e = fm.edit;
+    if (!e) return;
+    if (e.dirty) {
+        const ok = await fmDialog({ title: 'Несохранённые изменения', html: 'В «' + escapeHtml(e.name) + '» есть несохранённые изменения. Закрыть без сохранения?', ok: 'Закрыть без сохранения', danger: true });
+        if (!ok) { fmEl('fm-ed-ta').focus(); return; }
+    }
+    clearTimeout(e.jt);
+    fm.edit = null;
+    fmEl('fm-editor').classList.remove('on');
+    if (fmBackTab) { const t = fmBackTab; fmBackTab = null; try { parent.postMessage({ t: 'goto', tab: t }, location.origin); } catch (x) { /* страница открыта без оболочки */ } }
+}
+async function fmEdReload() {
+    const e = fm.edit;
+    if (!e) return;
+    if (e.dirty) {
+        const ok = await fmDialog({ title: 'Перечитать файл', html: 'Несохранённые изменения будут потеряны. Перечитать файл с диска?', ok: 'Перечитать', danger: true });
+        if (!ok) return;
+    }
+    try { const j = await fmGet('read', { path: e.dir.join('/'), name: e.name }); fmEdLoad(j, e.dir, e.name); toast('Файл перечитан.'); }
+    catch (x) { toast(x.message); }
+}
+function fmEdInit() {
+    const ta = fmEl('fm-ed-ta');
+    fmEl('fm-ed-back').innerHTML = fmSvg('x');
+    fmEl('fm-ed-reload').innerHTML = fmSvg('refresh') + '<span>Перечитать</span>';
+    fmEl('fm-ed-save').innerHTML = fmSvg('check') + '<span>Сохранить</span>';
+    fmEl('fm-ed-back').addEventListener('click', fmEdClose);
+    fmEl('fm-ed-reload').addEventListener('click', fmEdReload);
+    fmEl('fm-ed-save').addEventListener('click', () => fmEdSave());
+    ta.addEventListener('input', fmEdChanged);
+    ['keyup', 'click', 'select'].forEach(t => ta.addEventListener(t, fmEdPos));
+    ta.addEventListener('scroll', () => { fmEl('fm-ed-gut').scrollTop = ta.scrollTop; });
+    ta.addEventListener('keydown', ev => {
+        const ctrl = ev.ctrlKey || ev.metaKey;
+        if (ctrl && ev.code === 'KeyS') { ev.preventDefault(); fmEdSave(); }
+        else if (ev.key === 'Escape') { ev.preventDefault(); fmEdClose(); }
+        else if (ev.key === 'Tab' && !ctrl) { ev.preventDefault(); fmEdTab(ev.shiftKey); }
+        else if (ev.key === 'Enter' && !ctrl && !ev.shiftKey && !ev.altKey) {
+            const v = ta.value, a = ta.selectionStart, ls = v.lastIndexOf('\n', a - 1) + 1;
+            ev.preventDefault(); fmEdInsert('\n' + /^[ \t]*/.exec(v.slice(ls, a))[0]);
+        }
+    });
+    window.addEventListener('beforeunload', ev => { if (fm.edit && fm.edit.dirty) { ev.preventDefault(); ev.returnValue = ''; } });
+}
+function fmInit() {
+    fmEdInit();
+    fmBuildToolbar();
+    fmEl('fm-drop-ic').innerHTML = fmSvg('upload');
+    const v = fmEl('v-files'), sc = fmEl('fm-scroll');
+    fmEl('fm-b-hid').innerHTML = fmSvg('eyeoff');
+    v.querySelectorAll('.fm-pathbar button[data-act="history"]').forEach(b => { b.innerHTML = fmSvg('clock'); });
+
+    v.addEventListener('click', e => {
+        const b = e.target.closest('[data-act]');
+        if (b && !b.disabled && !b.closest('.fm-menu')) fmAct(b.dataset.act);
+        const c = e.target.closest('[data-d]');
+        if (c) fmNav(fm.path.slice(0, +c.dataset.d + 1));
+    });
+    fmEl('fm-head').addEventListener('click', e => {
+        if (e.target.closest('[data-all]')) {
+            fm.sel = fm.sel.size === fm.list.length ? new Set() : new Set(fm.list.map(n => n.n));
+            fmPaintSel(); return;
+        }
+        const h = e.target.closest('[data-sort]');
+        if (!h) return;
+        const k = h.dataset.sort;
+        if (fm.sort.k === k) fm.sort.dir = -fm.sort.dir; else fm.sort = { k, dir: 1 };
+        fmRender();
+    });
+    sc.addEventListener('click', e => {
+        const r = e.target.closest('.fm-row');
+        if (!r) { fm.sel = new Set(); fmPaintSel(); return; }
+        const i = +r.dataset.i, name = fm.list[i].n;
+        if (e.target.closest('.fm-cb') || e.ctrlKey || e.metaKey) {
+            if (fm.sel.has(name)) fm.sel.delete(name); else fm.sel.add(name);
+            fm.last = name;
+        } else if (e.shiftKey && fm.last) {
+            const j = fm.list.findIndex(n => n.n === fm.last);
+            const a = Math.min(i, j < 0 ? i : j), b = Math.max(i, j < 0 ? i : j);
+            fm.sel = new Set(fm.list.slice(a, b + 1).map(n => n.n));
+        } else { fm.sel = new Set([name]); fm.last = name; }
+        fmPaintSel();
+    });
+    sc.addEventListener('dblclick', e => {
+        const r = e.target.closest('.fm-row');
+        if (!r || e.target.closest('.fm-cb')) return;
+        const n = fm.list[+r.dataset.i];
+        if (n.d) fmOpen(n.n); else fmEdit(n);
+    });
+    sc.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const r = e.target.closest('.fm-row');
+        if (r) {
+            const name = fm.list[+r.dataset.i].n;
+            if (!fm.sel.has(name)) { fm.sel = new Set([name]); fm.last = name; fmPaintSel(); }
+        } else { fm.sel = new Set(); fmPaintSel(); }
+        fmShowMenu(e.clientX, e.clientY);
+    });
+    fmEl('fm-menu').addEventListener('click', e => {
+        const it = e.target.closest('.fm-mi');
+        if (it) fmAct(it.dataset.act);
+    });
+    document.addEventListener('mousedown', e => { if (!e.target.closest('#fm-menu')) fmCloseMenu(); });
+    window.addEventListener('resize', fmCloseMenu);
+    sc.addEventListener('scroll', fmCloseMenu);
+    fmEl('fm-q').addEventListener('input', e => { fm.q = e.target.value; fmRender(); });
+
+    document.addEventListener('keydown', ev => {
+        if (!fmEl('v-files').classList.contains('on') || fm.dlg || fm.edit) return;
+        const t = ev.target;
+        if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) {
+            if (t.id === 'fm-q' && ev.key === 'Escape') fmToggleSearch(false);
+            return;
+        }
+        const ctrl = ev.ctrlKey || ev.metaKey;
+        if (ctrl && ev.code === 'KeyA') { ev.preventDefault(); fmAct('selall'); }
+        else if (ctrl && ev.code === 'KeyC') { ev.preventDefault(); fmClip('copy'); }
+        else if (ctrl && ev.code === 'KeyX') { ev.preventDefault(); fmClip('cut'); }
+        else if (ctrl && ev.code === 'KeyV') { ev.preventDefault(); fmPaste(); }
+        else if (ev.key === 'Delete') { ev.preventDefault(); fmDelete(); }
+        else if (ev.key === 'F2') { ev.preventDefault(); fmRenameSel(); }
+        else if (ev.key === 'Enter') { const s = fmSelNodes(); if (s.length === 1) fmAct('open'); }
+        else if (ev.key === 'Backspace' || (ev.altKey && ev.key === 'ArrowLeft')) { ev.preventDefault(); fmBack(); }
+        else if (ev.altKey && ev.key === 'ArrowUp') { ev.preventDefault(); fmUp(); }
+        else if (ev.key === 'Escape') { if (fm.sel.size) { fm.sel = new Set(); fmPaintSel(); } }
+    });
+
+    const isFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+    v.addEventListener('dragenter', e => { if (!isFiles(e)) return; e.preventDefault(); fm.drag++; fmEl('fm-drop').classList.add('on'); });
+    v.addEventListener('dragover', e => { if (isFiles(e)) e.preventDefault(); });
+    v.addEventListener('dragleave', e => { if (!isFiles(e)) return; fm.drag = Math.max(0, fm.drag - 1); if (!fm.drag) fmEl('fm-drop').classList.remove('on'); });
+    v.addEventListener('drop', e => {
+        if (!isFiles(e)) return;
+        e.preventDefault(); fm.drag = 0; fmEl('fm-drop').classList.remove('on');
+        if (fm.live) {
+            const its = Array.from(e.dataTransfer.items || []);
+            if (its.some(it => it.webkitGetAsEntry && it.webkitGetAsEntry() && it.webkitGetAsEntry().isDirectory)) { toast(FM_LATER.uploaddir); return; }
+            const fl = Array.from(e.dataTransfer.files);
+            if (fl.length) fmUploadFiles(fl);
+            return;
+        }
+        const cur = fmCur(), now = new Date(), names = [];
+        Array.from(e.dataTransfer.files).forEach(f => {
+            const n = fmUnique(f.name, cur);
+            cur.c.push(fmF(n, f.size, now)); names.push(n);
+        });
+        if (names.length) { cur.m = now; fm.sel = new Set(names); fmRender(); toast('Демо: добавлено файлов — ' + names.length + ' (реальная загрузка будет позже).'); }
+    });
+    fmEl('fm-file').addEventListener('change', e => { const fl = Array.from(e.target.files); e.target.value = ''; if (fl.length) fmUploadFiles(fl); });
+    if (fm.live) { fmEl('fm-note').textContent = 'Файлы папки сервера'; fmLoad(); } else fmRender();
+}
+
+// другие вкладки могут попросить открыть файл в редакторе (или папку): { t: 'open', path: 'oxide/config/X.json', dir: false, back: 'addons' }
+addEventListener('message', (ev) => {
+    if (ev.origin !== location.origin) return;
+    const d = ev.data;
+    if (!d || d.t !== 'open' || typeof d.path !== 'string') return;
+    const parts = d.path.split('/').filter(Boolean);
+    if (fm.edit) { toast('В «Файлах» уже открыт редактор — закройте его.'); return; }
+    if (d.dir) { fmNav(parts); return; }
+    const name = parts.pop();
+    fmNav(parts);
+    fmEdit({ n: name, s: 0, back: d.back || null });
+});
+fmInit();
+
+</script>
+</body>
+</html>
