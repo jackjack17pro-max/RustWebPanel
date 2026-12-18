@@ -1,7 +1,0 @@
-{
-  "No-Steam-V2.dll": {
-    "title": "No-Steam-V2",
-    "version": "1.0",
-    "description": "Removes the «Steam authentication failed» connection error for players connecting to your server."
-  }
-}
