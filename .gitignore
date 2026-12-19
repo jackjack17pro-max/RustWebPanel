@@ -1,0 +1,10 @@
+# panel runtime data (not part of the source)
+RustWebPanelEngine/data/panel.db*
+RustWebPanelEngine/data/panel.log*
+RustWebPanelEngine/data/update-backup/
+RustWebPanelEngine/data/*.pid
+RustWebPanelEngine/backups/
+RustWebPanelEngine/node/
+RustWebPanelEngine/node_modules/
+*.bak
+Start-Panel.bat.new

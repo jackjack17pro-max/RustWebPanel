@@ -1,0 +1,4 @@
+# Batch and PowerShell files must keep CRLF line endings in the repository itself,
+# because the panel downloads them from GitHub as they are stored.
+*.bat -text
+*.ps1 -text
