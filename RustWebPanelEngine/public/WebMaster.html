@@ -24,10 +24,13 @@
     :root[data-theme="light"] .theme-b .i { --ic: url(/img/icons/moon.svg); }
     .pow-b { color: var(--bad-strong); display: inline-flex; align-items: center; padding: 6px 10px; }
     .pow-b:hover { background: var(--tint-bad2); color: var(--strong); }
-    .langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-    .lang { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 14px; font-weight: normal; }
-    .lang b { font-size: 15px; }
-    .lang .flag { width: 64px; height: 42px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(128,128,128,.45); display: block; }
+    .langs { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-bottom: 8px; }
+    .lang { flex: 0 0 calc((100% - 48px) / 4); min-height: 135px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 12px; color: var(--text); font-weight: normal; padding: 14px 8px; transition: background .2s, border-color .2s, transform .2s; }
+    .lang:hover { background: var(--hover-bg); border-color: var(--accent); transform: translateY(-4px); opacity: 1; }
+    .lang.sel { border: 2px solid var(--accent); }
+    .lang .flag { width: 64px; height: 44px; object-fit: cover; border-radius: 4px; box-shadow: 0 2px 6px rgba(0,0,0,.35); display: block; }
+    .lang .lname { font-size: 15px; font-weight: 500; color: var(--strong); }
+    @media (max-width: 650px) { .lang { flex-basis: calc((100% - 16px) / 2); } }
     .lic-box { height: 200px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--input-bg); padding: 16px 20px; }
     .lic-prog { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: 11px; color: var(--text-muted); }
     .lic-prog .bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
@@ -190,14 +193,15 @@ function render() {
     nb.disabled = S.busy || !!R.nextOff;
     nb.className = 'btn' + (R.nextBlue ? ' blue' : '');
 }
-const FLAGS = {
-    ru: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="9" height="6" fill="#fff"/><rect y="2" width="9" height="2" fill="#0039a6"/><rect y="4" width="9" height="2" fill="#d52b1e"/></svg>',
-    en: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>',
-    fr: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="3" height="6" fill="#0055a4"/><rect x="3" width="3" height="6" fill="#fff"/><rect x="6" width="3" height="6" fill="#ef4135"/></svg>',
-    it: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="3" height="6" fill="#009246"/><rect x="3" width="3" height="6" fill="#fff"/><rect x="6" width="3" height="6" fill="#ce2b37"/></svg>',
-    pt: '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ff0000"/><rect width="12" height="20" fill="#006600"/><circle cx="12" cy="10" r="4.2" fill="#ffcc00"/><circle cx="12" cy="10" r="2.6" fill="#ff0000"/></svg>'
-};
-const LANGS = [['ru', 'Русский'], ['en', 'English'], ['fr', 'Français'], ['it', 'Italiano'], ['pt', 'Português']];
+const LANGS = [
+    ['en', 'English', '<svg class="flag" viewBox="0 0 190 100" aria-hidden="true"><rect width="190" height="100" fill="#fff"/><path fill="#B22234" d=" M0 0H190V7.69H0Z M0 15.38H190V23.07H0Z M0 30.76H190V38.45H0Z M0 46.14H190V53.83H0Z M0 61.52H190V69.21H0Z M0 76.90H190V84.59H0Z M0 92.28H190V100H0Z "/><rect width="76" height="53.85" fill="#3C3B6E"/><defs><polygon id="us-star" points="0,-3.3 0.78,-1.02 3.14,-1.02 1.24,0.39 1.94,2.7 0,1.35 -1.94,2.7 -1.24,0.39 -3.14,-1.02 -0.78,-1.02" fill="#fff"/></defs><g><use href="#us-star" x="6" y="5.5"/><use href="#us-star" x="18" y="5.5"/><use href="#us-star" x="30" y="5.5"/><use href="#us-star" x="42" y="5.5"/><use href="#us-star" x="54" y="5.5"/><use href="#us-star" x="66" y="5.5"/><use href="#us-star" x="12" y="11.5"/><use href="#us-star" x="24" y="11.5"/><use href="#us-star" x="36" y="11.5"/><use href="#us-star" x="48" y="11.5"/><use href="#us-star" x="60" y="11.5"/><use href="#us-star" x="6" y="17.5"/><use href="#us-star" x="18" y="17.5"/><use href="#us-star" x="30" y="17.5"/><use href="#us-star" x="42" y="17.5"/><use href="#us-star" x="54" y="17.5"/><use href="#us-star" x="66" y="17.5"/><use href="#us-star" x="12" y="23.5"/><use href="#us-star" x="24" y="23.5"/><use href="#us-star" x="36" y="23.5"/><use href="#us-star" x="48" y="23.5"/><use href="#us-star" x="60" y="23.5"/><use href="#us-star" x="6" y="29.5"/><use href="#us-star" x="18" y="29.5"/><use href="#us-star" x="30" y="29.5"/><use href="#us-star" x="42" y="29.5"/><use href="#us-star" x="54" y="29.5"/><use href="#us-star" x="66" y="29.5"/><use href="#us-star" x="12" y="35.5"/><use href="#us-star" x="24" y="35.5"/><use href="#us-star" x="36" y="35.5"/><use href="#us-star" x="48" y="35.5"/><use href="#us-star" x="60" y="35.5"/><use href="#us-star" x="6" y="41.5"/><use href="#us-star" x="18" y="41.5"/><use href="#us-star" x="30" y="41.5"/><use href="#us-star" x="42" y="41.5"/><use href="#us-star" x="54" y="41.5"/><use href="#us-star" x="66" y="41.5"/><use href="#us-star" x="12" y="47.5"/><use href="#us-star" x="24" y="47.5"/><use href="#us-star" x="36" y="47.5"/><use href="#us-star" x="48" y="47.5"/><use href="#us-star" x="60" y="47.5"/><use href="#us-star" x="6" y="53"/><use href="#us-star" x="18" y="53"/><use href="#us-star" x="30" y="53"/><use href="#us-star" x="42" y="53"/><use href="#us-star" x="54" y="53"/><use href="#us-star" x="66" y="53"/></g></svg>'],
+    ['fr', 'Français', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#002395"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#ED2939"/></svg>'],
+    ['uk', 'Українська', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="20" fill="#0057B7"/><rect y="20" width="60" height="20" fill="#FFD700"/></svg>'],
+    ['be', 'Беларуская', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#009739"/><rect width="60" height="26.67" fill="#D22730"/><rect width="8" height="40" fill="#fff"/><defs><pattern id="belarus-ornament" width="8" height="8" patternUnits="userSpaceOnUse"><path d=" M0 0 L4 2 L8 0 M0 4 L4 2 L8 4 M0 4 L4 6 L8 4 M0 8 L4 6 L8 8 M0 2 L4 4 L8 2 M0 6 L4 4 L8 6 " fill="none" stroke="#D22730" stroke-width="1.1"/></pattern></defs><rect width="8" height="40" fill="url(#belarus-ornament)"/></svg>'],
+    ['it', 'Italiano', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="20" height="40" fill="#009246"/><rect x="20" width="20" height="40" fill="#fff"/><rect x="40" width="20" height="40" fill="#CE2B37"/></svg>'],
+    ['ru', 'Русский', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="13.33" fill="#fff"/><rect y="13.33" width="60" height="13.33" fill="#0039A6"/><rect y="26.66" width="60" height="13.34" fill="#D52B1E"/></svg>'],
+    ['pt', 'Português', '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="24" height="40" fill="#006600"/><rect x="24" width="36" height="40" fill="#FF0000"/><circle cx="24" cy="20" r="7" fill="#FFCC00"/><circle cx="24" cy="20" r="5" fill="#fff"/><circle cx="24" cy="20" r="3.5" fill="#003399"/></svg>']
+];
 function warnBox(t, red) { return '<div class="warn' + (red ? ' red' : '') + '">' + ic('warn', 'i') + '<div>' + t + '</div></div>'; }
 
 const mmss = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -230,7 +234,7 @@ const VIEWS = {
         // пока работает только русский: остальные плитки ничего не делают (языки добавим позже)
         return {
             next: 'Начать',
-            html: '<h2>Выберите язык · Choose your language</h2><div class="langs">' + LANGS.map(l => '<button class="opt lang' + (S.lang === l[0] ? ' sel' : '') + '" data-lang="' + l[0] + '" type="button">' + FLAGS[l[0]] + '<b>' + l[1] + '</b></button>').join('') + '</div>',
+            html: '<h2 style="text-align:center;font-size:22px;font-weight:500;margin:6px 0 14px">Select your language / Выберите язык</h2><div class="langs">' + LANGS.map(l => '<button class="lang' + (S.lang === l[0] ? ' sel' : '') + '" data-lang="' + l[0] + '" type="button">' + l[2] + '<span class="lname">' + l[1] + '</span></button>').join('') + '</div>',
             after() { document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang === 'ru') { S.lang = 'ru'; render(); } }); }
         };
     },
