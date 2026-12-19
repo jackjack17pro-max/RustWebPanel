@@ -161,6 +161,7 @@ if (-not $tree) {
 
 # 2. what has to be downloaded: missing files and files that differ from GitHub
 #    data\ and backups\ are the user's own: only MISSING files are downloaded there (first install), never replaced.
+#    Exception: data\icons\ holds no user data - it is updated like the program files.
 $plan = New-Object System.Collections.ArrayList
 foreach ($e in $tree) {
     if ($e.type -ne 'blob') { continue }
@@ -168,7 +169,7 @@ foreach ($e in $tree) {
     if ($p -like '*.bak') { continue }
     if (-not ($p -eq 'Start-Panel.bat' -or $p.StartsWith('RustWebPanelEngine/'))) { continue }
     $local = Join-Path $Root ($p.Replace('/', '\'))
-    $own = $p.StartsWith('RustWebPanelEngine/data/') -or $p.StartsWith('RustWebPanelEngine/backups/')
+    $own = ($p.StartsWith('RustWebPanelEngine/data/') -and -not $p.StartsWith('RustWebPanelEngine/data/icons/')) -or $p.StartsWith('RustWebPanelEngine/backups/')
     $exists = Test-Path -LiteralPath $local
     if ($exists) {
         if ($own) { continue }
