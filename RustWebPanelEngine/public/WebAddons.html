@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Дополнения</title>
+<link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/icons.css">
+<link rel="stylesheet" href="/css/common.css">
+<script src="/js/common.js"></script>
+<style>
+    .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+    .bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--card-bg); flex-wrap: wrap; }
+    .subtabs { display: flex; gap: 4px; }
+    .stab { display: inline-flex; align-items: center; gap: 7px; background: transparent; color: var(--text-muted); border: 1px solid transparent; font-weight: normal; padding: 7px 14px; font-size: 12px; }
+    .stab:hover { background: var(--hover-bg); color: var(--strong); opacity: 1; }
+    .stab.on { color: var(--strong); border-color: var(--border); background: var(--panel-bg); border-bottom: 2px solid var(--accent); font-weight: bold; }
+    .stab .cnt { background: var(--border); color: var(--text); border-radius: 9px; padding: 0 7px; font-size: 11px; min-width: 20px; text-align: center; }
+    .stab.on .cnt { background: var(--accent); color: #fff; }
+    .sp { flex: 1; }
+    .bar .btn { display: inline-flex; align-items: center; gap: 6px; }
+    .bar input.search { width: 220px; flex: none; }
+    .wrap { flex: 1; overflow: auto; }
+    table.pl { width: 100%; border-collapse: collapse; font-size: 12px; min-width: 900px; }
+    table.pl th { position: sticky; top: 0; background: var(--card-bg); color: var(--text-muted); text-transform: uppercase; font-size: 11px; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; z-index: 1; }
+    table.pl td { padding: 8px 10px; border-bottom: 1px solid var(--row-line); vertical-align: middle; }
+    table.pl tbody tr:hover { background: var(--hover-bg); }
+    tr.off td { opacity: .55; }
+    .pn { font-weight: bold; color: var(--strong); }
+    .pf { color: var(--text-muted); font-size: 11px; }
+    .pd { color: var(--text-2); max-width: 420px; }
+    .st { display: inline-block; padding: 1px 9px; border-radius: 9px; font-size: 11px; font-weight: bold; white-space: nowrap; }
+    .st-ok { background: #3f9d2b33; color: var(--ok); }
+    .st-err { background: #d23a3f33; color: var(--bad-strong); cursor: pointer; }
+    .st-off { background: var(--border); color: var(--text-muted); }
+    .st-unk { background: var(--border); color: var(--text-muted); }
+    .own.rec { background: #3f9d2b33; color: var(--ok); }
+    .own { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 8px; font-size: 10px; background: #1c9fe033; color: var(--blue); font-weight: normal; }
+    .actions { display: flex; gap: 6px; justify-content: flex-end; white-space: nowrap; }
+    .actions button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: 11px; }
+    .empty { color: var(--text-muted); font-size: 13px; padding: 28px 18px; line-height: 1.7; }
+    .empty b { color: var(--strong); }
+    .foot { padding: 6px 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); background: var(--card-bg); word-break: break-all; }
+    .term { background: var(--term-bg); color: var(--term-text); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; max-height: 300px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
+    .fld input { width: 100%; }
+    #dz { display: none; position: fixed; inset: 8px; z-index: 200; border: 3px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--panel-bg) 88%, transparent); color: var(--strong); font-size: 18px; font-weight: bold; align-items: center; justify-content: center; text-align: center; padding: 20px; pointer-events: none; }
+    #dz.on { display: flex; }
+    .lib-t { margin: 14px 0 6px; font-weight: bold; color: var(--strong); font-size: 13px; }
+    .lib-it { border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; margin-bottom: 8px; background: var(--card-bg); }
+    .lib-h { margin-bottom: 3px; }
+    .lib-b { margin-top: 8px; }
+    th.srt { cursor: pointer; user-select: none; }
+    th.srt:hover { color: var(--strong); }
+    th.srt .ar { color: var(--accent); margin-left: 4px; }
+    .nt { margin: 14px 14px 0; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--card-bg); color: var(--text-2); font-size: 12px; line-height: 1.6; }
+    .nt b { color: var(--strong); }
+    .nt.wr { border-left-color: var(--yellow); }
+    .plan { max-height: 280px; overflow: auto; background: var(--term-bg); color: var(--term-text); border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 12px; margin-top: 10px; }
+    .plan div { padding: 1px 0; word-break: break-all; }
+    .plan .r { color: var(--yellow); } .plan .x { color: var(--bad-strong); }
+    .sum { font-size: 13px; line-height: 1.7; color: var(--strong); }
+    .cb-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 10px; font-size: 12px; color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="app">
+    <div class="bar">
+        <div class="subtabs" id="subtabs"></div>
+        <div class="sp"></div>
+        <span id="tools" style="display:contents"></span>
+    </div>
+    <div class="wrap" id="wrap"><div class="empty">Загрузка…</div></div>
+    <div class="foot" id="foot"></div>
+</div>
+<input type="file" id="file" accept=".cs" multiple style="display:none">
+<input type="file" id="f-any" multiple style="display:none">
+<input type="file" id="f-dir" webkitdirectory style="display:none">
+<div class="ov" id="ov"><div class="modal wide" id="modal"></div></div>
+<div id="dz"></div>
+<div id="toast"></div>
+<script src="/js/link.js"></script>
+<script>
+const S = { tab: 'plugins', q: '', data: null, status: null, sort: { key: 'title', dir: 1 }, mods: null, hist: null, busy: false };
+const TABS = [['plugins', 'Плагины'], ['mods', 'Моды'], ['patches', 'Патчи']];
+const SHOP = 'https://umod.org/plugins?page=1&sort=downloads&sortdir=desc';
+const fmtSize = (n) => n < 1024 ? n + ' Б' : n < 1048576 ? (n / 1024).toFixed(1) + ' КБ' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' МБ' : (n / 1073741824).toFixed(2) + ' ГБ';
+const fmtTs = (t) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const serverOn = () => ['running', 'stopping', 'orphan'].includes(Link.S.proc);
+
+async function api(op, body) {
+    let r;
+    try { r = body === undefined ? await fetch('/api/addons/' + op) : await fetch('/api/addons/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Нет связи с панелью.'); }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || 'Ошибка ' + r.status); err.code = r.status; throw err; }
+    return j;
+}
+// запрос к серверу через RCON с ожиданием ответа
+const ASK = {}; let askId = 30000;
+function ask(cmd, ms) {
+    return new Promise((resolve) => {
+        const id = ++askId;
+        if (!Link.rconSend(cmd, id)) { resolve(null); return; }
+        ASK[id] = { resolve, t: setTimeout(() => { delete ASK[id]; resolve(null); }, ms || 6000) };
+    });
+}
+Link.on('rcon-msg', (d) => { const a = d && ASK[d.Identifier]; if (a) { clearTimeout(a.t); delete ASK[d.Identifier]; a.resolve(d.Message || ''); } });
+Link.on('rcon-open', refreshStatus);
+Link.on('rcon-close', () => { S.status = null; render(); });
+Link.on('state', () => { if (S.tab !== 'plugins' && S.busy !== serverOn()) { S.busy = serverOn(); render(); } });
+
+
+// После добавления, включения/выключения или перезагрузки плагина Oxide несколько секунд его компилирует, и в списке «oxide.plugins» он в это время
+// выглядит как ошибка. Поэтому в течение 15 секунд после изменения такой статус показываем как «загружается…» и опрашиваем сервер каждые 2 секунды.
+let pendUntil = 0, pendT = 0;
+function afterChange() {
+    pendUntil = Date.now() + 15000;
+    clearInterval(pendT);
+    render();
+    pendT = setInterval(async () => {
+        await refreshStatus();
+        const waiting = !S.status || (S.data && S.data.items.some(it => it.enabled && !(S.status[it.base] && S.status[it.base].ok)));
+        if (Date.now() >= pendUntil || !waiting) { clearInterval(pendT); pendUntil = 0; render(); }
+    }, 2000);
+}
+const isPending = () => pendUntil > Date.now();
+
+// «oxide.plugins»: загруженные плагины и ошибки компиляции -> по имени файла
+async function refreshStatus() {
+    const t = await ask('oxide.plugins', 6000);
+    if (t == null) { S.status = null; render(); return; }
+    const st = {};
+    for (const line of t.split('\n')) {
+        let m = /^\s*\d+\s+"[^"]*"\s+\([^)]*\)\s+by\s+.*?\s+-\s+(\S+\.cs)\s*$/.exec(line);
+        if (m) { st[m[1]] = { ok: true }; continue; }
+        m = /^\s*\d+\s+(\S+)\s+-\s+(.+)$/.exec(line);
+        if (m) st[m[1].replace(/\.cs$/i, '') + '.cs'] = { ok: false, error: m[2] };
+    }
+    S.status = st; render();
+}
+
+// ---------- шапка ----------
+function renderTabs() {
+    const cnt = { plugins: S.data && S.data.items.length, mods: S.mods && S.mods.items.length, patches: S.hist && S.hist.items.length };
+    $('#subtabs').innerHTML = TABS.map(t => '<button class="stab' + (S.tab === t[0] ? ' on' : '') + '" data-t="' + t[0] + '" type="button">' + t[1] + (cnt[t[0]] ? '<span class="cnt">' + cnt[t[0]] + '</span>' : '') + '</button>').join('');
+    document.querySelectorAll('.stab').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); loadTab(); });
+    const t = $('#tools'), cur = t.dataset.for;
+    if (cur === S.tab) return;
+    t.dataset.for = S.tab;
+    t.innerHTML = S.tab === 'plugins'
+        ? '<input type="text" class="search" id="q" placeholder="Поиск по плагинам" autocomplete="off" spellcheck="false" value="' + esc(S.q) + '"><button class="btn ghost" data-act="shop" type="button">' + ic('right') + 'Магазин плагинов</button><button class="btn ghost" data-act="lib" type="button">' + ic('gift') + 'Библиотека</button><button class="btn ghost" data-act="url" type="button">' + ic('dl') + 'Установить по ссылке</button><button class="btn" data-act="up" type="button">' + ic('fm-upload') + 'Загрузить с компьютера</button><button class="btn ghost" data-act="ref" type="button" title="Обновить список">' + ic('refresh') + '</button>'
+        : '<button class="btn ghost" data-act="lib" type="button">' + ic('gift') + 'Библиотека</button><button class="btn" data-act="files" type="button">' + ic('fm-upload') + 'Установить файлы…</button><button class="btn ghost" data-act="dir" type="button">' + ic('fm-uploaddir') + 'Установить папку…</button><button class="btn ghost" data-act="ref" type="button" title="Обновить список">' + ic('refresh') + '</button>';
+}
+$('#tools').addEventListener('input', (e) => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
+$('#tools').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'shop') window.open(SHOP, '_blank', 'noopener');
+    else if (a === 'url') installUrl();
+    else if (a === 'lib') openLibrary();
+    else if (a === 'up') $('#file').click();
+    else if (a === 'files') $('#f-any').click();
+    else if (a === 'dir') $('#f-dir').click();
+    else if (a === 'ref') { loadTab(); loadCounts(); if (S.tab === 'plugins') refreshStatus(); }
+});
+
+// ---------- плагины ----------
+const statusRank = (it) => { if (!it.enabled) return 4; if (!S.status) return 3; const s = S.status[it.base]; return !s ? 2 : s.ok ? 1 : 0; };
+function statusBadge(it) {
+    if (!it.enabled) return '<span class="st st-off">выключен</span>';
+    if (!S.status) return '<span class="st st-unk" title="Статус появится, когда сервер запущен и подключён RCON">нет данных</span>';
+    const s = S.status[it.base];
+    if (isPending() && (!s || !s.ok)) return '<span class="st st-unk" title="Oxide компилирует и загружает плагин">загружается…</span>';
+    if (!s) return '<span class="st st-unk" title="Плагина нет в списке сервера: возможно, он ещё не загрузился">не загружен</span>';
+    return s.ok ? '<span class="st st-ok">работает</span>' : '<span class="st st-err" data-err="' + esc(it.base) + '" title="Нажмите, чтобы увидеть ошибку">ошибка</span>';
+}
+const SORTS = { title: (a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()), author: (a, b) => (a.author || '').toLowerCase().localeCompare((b.author || '').toLowerCase()), status: (a, b) => statusRank(a) - statusRank(b), size: (a, b) => a.size - b.size, mtime: (a, b) => a.mtime - b.mtime };
+function th(label, key) { const on = S.sort.key === key; return '<th class="srt" data-sort="' + key + '">' + label + (on ? '<span class="ar">' + (S.sort.dir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }
+function renderPlugins(w) {
+    const d = S.data;
+    if (!d) { w.innerHTML = '<div class="empty">Загрузка…</div>'; return; }
+    $('#foot').textContent = d.dir ? 'Папка плагинов: ' + d.dir + (d.framework === 'carbon' ? '  (Carbon)' : '') : '';
+    if (d.framework === 'none') { w.innerHTML = '<div class="empty"><b>Oxide не найден на сервере.</b><br>Плагины работают только с Oxide (uMod) или Carbon. Установите Oxide на вкладке «Обновление», и эта страница заработает.</div>'; return; }
+    const q = S.q.trim().toLowerCase(), cmp = SORTS[S.sort.key];
+    const rows = d.items.filter(it => !q || (it.title + ' ' + it.file + ' ' + it.author + ' ' + it.description).toLowerCase().includes(q)).sort((a, b) => cmp(a, b) * S.sort.dir || SORTS.title(a, b));
+    if (!d.items.length) w.innerHTML = '<div class="empty"><b>Плагинов пока нет.</b><br>Откройте «Магазин плагинов», скачайте нужный плагин (файл .cs) и нажмите «Загрузить с компьютера».</div>';
+    else if (!rows.length) w.innerHTML = '<div class="empty">По запросу «' + esc(S.q) + '» ничего не найдено.</div>';
+    else w.innerHTML = '<table class="pl"><thead><tr>' + th('Плагин', 'title') + '<th>Версия</th>' + th('Автор', 'author') + '<th>Описание</th>' + th('Статус', 'status') + th('Размер', 'size') + th('Изменён', 'mtime') + '<th></th></tr></thead><tbody>' + rows.map(it =>
+        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.title) + (it.own ? '<span class="own">плагин панели</span>' : it.rec ? '<span class="own rec">Рекомендованный</span>' : '') + '</div><div class="pf">' + esc(it.file) + '</div></td><td>' + esc(it.version || '—') + '</td><td>' + esc(it.author || '—') + '</td><td class="pd">' + esc(it.description || '') + '</td><td>' + statusBadge(it) + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
+        (it.config ? '<button class="btn ghost" data-cfg="' + esc(it.config) + '" title="Открыть конфиг в редакторе" type="button">' + ic('fm-filetext') + 'Конфиг</button>' : '') +
+        (it.data ? '<button class="btn ghost" data-dat="' + esc(it.data) + '"' + (it.dataDir ? ' data-dd="1"' : '') + ' title="' + (it.dataDir ? 'Открыть папку данных' : 'Открыть файл данных в редакторе') + '" type="button">' + ic(it.dataDir ? 'fm-folder' : 'fm-file') + 'Данные</button>' : '') +
+        (it.enabled ? '<button class="btn ghost" data-re="' + esc(it.file) + '" type="button">' + ic('refresh') + 'Перезагрузить</button>' : '') +
+        '<button class="btn ghost" data-tg="' + esc(it.file) + '" type="button">' + (it.enabled ? 'Выключить' : 'Включить') + '</button>' +
+        '<button class="btn red" data-rm="' + esc(it.file) + '" title="Удалить плагин" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
+}
+
+// ---------- моды ----------
+function renderMods(w) {
+    const d = S.mods;
+    const note = '<div class="nt"><b>Моды</b> — файлы и папки, которые ставятся только в папку <b>HarmonyMods</b> сервера и изменяют сам движок игры (Unity) через Harmony. Скачайте мод из надёжного источника и установите кнопками выше. Мод — это код, который запускается внутри сервера, поэтому ставьте только то, чему доверяете. Применяется после перезапуска сервера.</div>';
+    if (!d) { w.innerHTML = note + '<div class="empty">Загрузка…</div>'; return; }
+    $('#foot').textContent = d.dir ? 'Папка модов: ' + d.dir : '';
+    if (!d.installed) { w.innerHTML = note + '<div class="empty"><b>Сервер не установлен.</b><br>Папка сервера не найдена: сначала установите сервер.</div>'; return; }
+    const busy = serverOn() ? '<div class="nt wr"><b>Сервер запущен.</b> Установка и удаление модов недоступны, пока он работает — остановите сервер.</div>' : '';
+    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">В папке HarmonyMods пока ничего нет' + (d.exists ? '' : ' (папка будет создана при первой установке)') + '.</div>'; return; }
+    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>Название</th><th>Тип</th><th>Размер</th><th>Изменён</th><th></th></tr></thead><tbody>' + d.items.map(it =>
+        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.name) + '</div></td><td>' + (it.dir ? 'папка' : (it.enabled ? 'файл' : 'файл (выключен)')) + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
+        (it.dir ? '' : '<button class="btn ghost" data-mt="' + esc(it.name) + '" type="button">' + (it.enabled ? 'Выключить' : 'Включить') + '</button>') +
+        '<button class="btn red" data-mr="' + esc(it.name) + '" title="Удалить" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
+}
+
+// ---------- патчи ----------
+function renderPatches(w) {
+    const note = '<div class="nt wr"><b>Патчи</b> — файлы и папки, которые ставятся в папку сервера и <b>заменяют</b> часть его файлов. Перед установкой панель покажет список файлов и предупредит, какие будут заменены; заменяемые файлы сохраняются в резерв, и установку можно откатить. Менять сохранения мира (папка server) патчи не могут. Нужен остановленный сервер.</div>';
+    const d = S.hist;
+    if (!d) { w.innerHTML = note + '<div class="empty">Загрузка…</div>'; return; }
+    $('#foot').textContent = 'Резервные копии заменённых файлов хранятся в папке данных панели.';
+    const busy = serverOn() ? '<div class="nt wr"><b>Сервер запущен.</b> Установка и откат патчей недоступны, пока он работает — остановите сервер.</div>' : '';
+    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">Установленных через панель патчей пока нет.</div>'; return; }
+    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>Патч</th><th>Установлен</th><th>Файлов</th><th>Заменено</th><th></th></tr></thead><tbody>' + d.items.map(it =>
+        '<tr><td><div class="pn">' + esc(it.name) + '</div></td><td>' + fmtTs(it.ts) + '</td><td>' + it.count + '</td><td>' + it.replaced + '</td><td><div class="actions"><button class="btn ghost" data-rb="' + esc(it.id) + '" type="button">' + ic('left') + 'Откатить</button></div></td></tr>').join('') + '</tbody></table>';
+}
+
+function render() {
+    renderTabs();
+    const w = $('#wrap'), st = w.scrollTop;
+    if (S.tab === 'plugins') renderPlugins(w); else if (S.tab === 'mods') renderMods(w); else renderPatches(w);
+    w.scrollTop = st;
+}
+async function loadOthers() {
+    try { if (S.tab !== 'mods') S.mods = await api('mods'); } catch (e) { /* счётчик не покажется */ }
+    try { if (S.tab !== 'patches') S.hist = await api('history?kind=patches'); } catch (e) { /* счётчик не покажется */ }
+    render();
+}
+async function loadTab() {
+    try {
+        if (S.tab === 'plugins') S.data = await api('plugins');
+        else if (S.tab === 'mods') S.mods = await api('mods');
+        else S.hist = await api('history?kind=patches');
+    } catch (e) { toast(e.message); if (S.tab === 'plugins') S.data = S.data || { items: [], framework: 'none', dir: '' }; }
+    render();
+}
+const load = loadTab;
+async function loadCounts() {
+    const set = async (k, op, f) => { try { S[k] = await api(op); } catch (e) { /* счётчик не покажется */ } };
+    await Promise.all([S.tab !== 'plugins' && set('data', 'plugins'), S.tab !== 'mods' && set('mods', 'mods'), S.tab !== 'patches' && set('hist', 'history?kind=patches')]);
+    render();
+}
+const rcon = (c) => Link.rconSend(c) || (toast('Сервер не подключён по RCON — изменения применятся при следующем запуске сервера.'), false);
+const baseOf = (f) => f.replace(/\.off$/i, '').replace(/\.cs$/i, '');
+
+$('#wrap').addEventListener('click', async (e) => {
+    const sh = e.target.closest('th[data-sort]');
+    if (sh) { const k = sh.dataset.sort; S.sort = { key: k, dir: S.sort.key === k ? -S.sort.dir : 1 }; render(); return; }
+    const b = e.target.closest('[data-re],[data-tg],[data-rm],[data-err],[data-mt],[data-mr],[data-rb],[data-cfg],[data-dat]'); if (!b) return;
+    if (b.dataset.cfg || b.dataset.dat) {   // открыть во вкладке «Файлы»; из редактора пользователь вернётся сюда
+        const dir = !!b.dataset.dd;
+        parent.postMessage({ t: 'goto', tab: 'files', open: b.dataset.cfg || b.dataset.dat, dir, back: dir ? null : 'addons' }, location.origin);
+        return;
+    }
+    if (b.dataset.err) { const s = S.status[b.dataset.err]; modal('Ошибка плагина ' + baseOf(b.dataset.err), '<div class="term">' + esc(s ? s.error : '') + '</div>'); return; }
+    if (b.dataset.re) { if (rcon('oxide.reload ' + baseOf(b.dataset.re))) { toast('Перезагрузка: ' + baseOf(b.dataset.re)); afterChange(); } return; }
+    if (b.dataset.tg) {
+        const it = S.data.items.find(x => x.file === b.dataset.tg); if (!it) return;
+        try { await api('toggle', { file: it.file }); toast((it.enabled ? 'Выключен: ' : 'Включён: ') + it.title); } catch (er) { toast(er.message); }
+        await load(); afterChange(); return;
+    }
+    if (b.dataset.rm) {
+        const it = S.data.items.find(x => x.file === b.dataset.rm); if (!it) return;
+        if (!await Dlg.confirm('Удалить плагин «' + it.title + '» (' + it.file + ') с сервера?' + (it.own ? '\n\nЭто плагин самой панели: она установит его заново при следующем запуске сервера.' : '') + '\n\nНастройки плагина (папка oxide/config и oxide/data) останутся.', { title: 'Удаление плагина', ok: 'Удалить', danger: true })) return;
+        try { await api('remove', { file: it.file }); toast('Удалён: ' + it.title); } catch (er) { toast(er.message); }
+        await load(); afterChange(); return;
+    }
+    if (b.dataset.mt) { try { await api('modtoggle', { name: b.dataset.mt }); } catch (er) { toast(er.message); } load(); return; }
+    if (b.dataset.mr) {
+        if (!await Dlg.confirm('Удалить «' + b.dataset.mr + '» из папки HarmonyMods?', { title: 'Удаление мода', ok: 'Удалить', danger: true })) return;
+        try { await api('modremove', { name: b.dataset.mr }); toast('Удалено: ' + b.dataset.mr); } catch (er) { toast(er.message); }
+        load(); return;
+    }
+    if (b.dataset.rb) {
+        const it = S.hist.items.find(x => x.id === b.dataset.rb); if (!it) return;
+        if (!await Dlg.confirm('Откатить патч «' + it.name + '»?\n\nЗамещённые файлы вернутся к прежней версии, а новые файлы патча будут удалены.', { title: 'Откат патча', ok: 'Откатить', danger: true })) return;
+        try { const j = await api('rollback', { id: it.id }); toast('Откат выполнен, файлов: ' + j.count); } catch (er) { toast(er.message); }
+        load();
+    }
+});
+
+// ---------- загрузка плагинов ----------
+$('#file').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    for (const f of files) await upload(f);
+    await load(); afterChange();
+});
+async function upload(f, overwrite) {
+    const r = await fetch('/api/addons/upload?name=' + encodeURIComponent(f.name) + (overwrite ? '&overwrite=1' : ''), { method: 'POST', headers: { 'X-Panel': '1' }, body: f }).catch(() => null);
+    const j = r && await r.json().catch(() => null);
+    if (j && j.ok) { toast('Установлен: ' + f.name + '. Oxide загрузит его сам.'); return; }
+    if (r && r.status === 409 && !overwrite) { if (await Dlg.confirm('Плагин «' + f.name + '» уже установлен. Заменить файл?', { title: 'Замена плагина', ok: 'Заменить' })) return upload(f, true); return; }
+    toast((j && j.error) || 'Не удалось загрузить ' + f.name);
+}
+async function installUrl() {
+    const url = await Dlg.prompt('Прямая ссылка на файл плагина (.cs), например:\nhttps://umod.org/plugins/AutoDoors.cs', '', { title: 'Установить по ссылке' });
+    if (!url) return;
+    try { const j = await api('url', { url }); toast('Установлен: ' + j.name); }
+    catch (e) {
+        if (e.code === 409 && await Dlg.confirm(e.message + ' Заменить?', { title: 'Замена плагина', ok: 'Заменить' })) { try { const j = await api('url', { url, overwrite: true }); toast('Заменён: ' + j.name); } catch (e2) { toast(e2.message); } }
+        else if (e.code !== 409) toast(e.message);
+    }
+    await load(); afterChange();
+}
+
+// ---------- установка модов и патчей: загрузка -> список файлов -> подтверждение ----------
+$('#f-any').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) startInstall(f.map(x => ({ f: x, rel: x.name })), false); });
+$('#f-dir').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) startInstall(f.map(x => ({ f: x, rel: x.webkitRelativePath || x.name })), true); });
+async function startInstall(files, isDir) {
+    const kind = S.tab;
+    if (serverOn()) { toast('Остановите сервер: файлы запущенного сервера заменить нельзя.'); return; }
+    const batch = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('') + 'z';
+    const name = isDir ? files[0].rel.split('/')[0] : files.length === 1 ? files[0].f.name : files.length + ' файлов';
+    let i = 0;
+    try {
+        for (const { f, rel } of files) {
+            toast('Загрузка ' + (++i) + ' из ' + files.length + ': ' + f.name);
+            const r = await fetch('/api/addons/stage?kind=' + kind + '&batch=' + batch + '&rel=' + encodeURIComponent(rel), { method: 'POST', headers: { 'X-Panel': '1' }, body: f });
+            const j = await r.json().catch(() => null);
+            if (!j || !j.ok) throw new Error((j && j.error) || 'Не удалось загрузить ' + f.name);
+        }
+        await showPlan(kind, batch, name, kind === 'patches' && isDir ? 1 : 0);
+    } catch (e) { toast(e.message); api('cancel', { batch }).catch(() => {}); }
+}
+async function showPlan(kind, batch, name, strip) {
+    const p = await api('plan', { kind, batch, strip });
+    const busy = serverOn();
+    const rows = p.items.map(i => '<div class="' + (i.blocked ? 'x' : i.exists ? 'r' : '') + '">' + (i.blocked ? '✖ запрещено: ' : i.exists ? '↻ заменит: ' : '+ ') + esc(i.rel) + '  <span class="pf">' + fmtSize(i.size) + '</span></div>').join('') + (p.total > p.items.length ? '<div class="pf">… и ещё ' + (p.total - p.items.length) + ' файлов</div>' : '');
+    let done = false;
+    const close = () => { if (!done) { done = true; api('cancel', { batch }).catch(() => {}); } };
+    modal((kind === 'mods' ? 'Установка мода: ' : 'Установка патча: ') + name,
+        '<div class="sum">Файлов: <b>' + p.total + '</b>, новых: <b>' + (p.total - p.replace - p.blocked) + '</b>, заменит существующих: <b>' + p.replace + '</b>, размер: ' + fmtSize(p.size) + '</div><div class="pf" style="margin-top:4px">Куда: ' + esc(p.base) + '</div>' +
+        '<label class="cb-row"><input type="checkbox" id="pl-strip"' + (strip ? ' checked' : '') + '><span>Убрать верхнюю папку (если внутри архива или папки лежит папка, а её содержимое должно попасть прямо в ' + (kind === 'mods' ? 'HarmonyMods' : 'корень сервера') + ')</span></label>' +
+        (p.replace ? '<div class="nt wr" style="margin:10px 0 0">Заменяемые файлы (жёлтые) будут сохранены в резерв панели' + (kind === 'patches' ? ', откатить установку можно в списке патчей' : '') + '.</div>' : '') +
+        (p.blocked ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">Есть запрещённые пути (сохранения мира и служебные папки). Попробуйте «Убрать верхнюю папку» или уберите эти файлы из патча.</div>' : '') +
+        (busy ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">Сервер запущен — остановите его, затем нажмите «Установить».</div>' : '') +
+        '<div class="plan">' + rows + '</div>',
+        '<button class="btn" id="pl-go" type="button"' + (p.blocked ? ' disabled' : '') + '>Установить</button>', () => close());
+    $('#pl-strip').onchange = async () => { done = true; try { await showPlan(kind, batch, name, $('#pl-strip').checked ? 1 : 0); } catch (e) { toast(e.message); } };
+    $('#pl-go').onclick = async () => {
+        if (serverOn()) { toast('Остановите сервер.'); return; }
+        $('#pl-go').disabled = true;
+        try { const j = await api('apply', { kind, batch, strip: $('#pl-strip').checked ? 1 : 0, name }); done = true; closeModal(true); toast('Установлено файлов: ' + j.count + (j.replaced ? ' (заменено: ' + j.replaced + ')' : '') + '. Перезапустите сервер, чтобы изменения вступили в силу.'); }
+        catch (e) { toast(e.message); $('#pl-go').disabled = false; }
+        load();
+    };
+}
+
+// ---------- библиотека: дополнения, поставляемые вместе с панелью ----------
+async function openLibrary() {
+    const kind = S.tab, T = { plugins: 'плагинов', mods: 'модов', patches: 'патчей' }[kind];
+    let j;
+    try { j = await api('library?kind=' + kind); } catch (e) { toast(e.message); return; }
+    const one = (it, group) => {
+        let st = '', btn = '';
+        if (group === 'recommended') {
+            if (kind === 'plugins') {
+                if (it.installed) st = it.outdated ? '<span class="st st-unk">установлен ' + esc(it.installedVersion || '') + ' — есть новее</span>' : '<span class="st st-ok">установлен</span>';
+                btn = '<button class="btn' + (it.installed && !it.outdated ? ' ghost' : '') + '" data-li="' + esc(it.name) + '" data-ov="' + (it.installed ? 1 : 0) + '" type="button">' + (it.outdated ? 'Обновить' : it.installed ? 'Переустановить' : 'Установить') + '</button>';
+            } else {
+                if (it.installed) st = '<span class="st st-ok">установлен</span>';
+                btn = '<button class="btn" data-li="' + esc(it.name) + '" type="button">Установить…</button>';
+            }
+        } else st = '<span class="st st-off">ставится автоматически</span>';
+        return '<div class="lib-it"><div class="lib-h"><span class="pn">' + esc(it.title) + '</span>' + (it.version ? ' <span class="pf">' + esc(it.version) + '</span>' : '') + (it.author ? ' <span class="pf">· ' + esc(it.author) + '</span>' : '') + ' ' + st + '</div><div class="pd">' + esc(it.description || '') + '</div>' + (btn ? '<div class="lib-b">' + btn + '</div>' : '') + '</div>';
+    };
+    const sect = (title, list, group, empty) => '<div class="lib-t">' + title + (group === 'recommended' ? ' <span class="own rec">Рекомендованные</span>' : '') + '</div>' + (list.length ? list.map(x => one(x, group)).join('') : '<div class="pf" style="padding:6px 2px 10px">' + empty + '</div>');
+    modal('Библиотека ' + T, (j.warnings && j.warnings.length ? '<div class="nt wr" style="margin:0 0 10px;border-left-color:var(--bad-strong)"><b>Ошибка в info.json — описания не показаны.</b><br>' + j.warnings.map(esc).join('<br>') + '<br>Частая причина: кавычки <b>"</b> внутри текста. Замените их на «ёлочки» или напишите <b>\\"</b>.</div>' : '') + '<div class="hint">Эти дополнения лежат в папке <b>Addons</b> рядом с панелью, проверены и безопасны для установки.</div>' +
+        sect('Рекомендованные — ставятся по вашему выбору', j.recommended, 'recommended', 'Пока пусто — рекомендованные дополнения появятся в следующих версиях панели.') +
+        (j.mandatory.length ? sect('Обязательные — входят в комплект панели', j.mandatory, 'mandatory', '') : ''));
+    $('#modal').classList.add('wide');
+    $('#modal .mb').onclick = async (e) => {
+        const b = e.target.closest('[data-li]'); if (!b) return;
+        const name = b.dataset.li;
+        if (kind === 'plugins') {
+            try {
+                if (b.dataset.ov === '1' && !await Dlg.confirm('Заменить установленный плагин «' + name + '» версией из библиотеки? Настройки плагина сохранятся.', { title: 'Замена плагина', ok: 'Заменить' })) return;
+                await api('libplugin', { entry: name, overwrite: b.dataset.ov === '1' }); toast('Установлен: ' + name + '. Oxide загрузит его сам.');
+                closeModal(true); await load(); afterChange();
+            } catch (er) { toast(er.message); }
+            return;
+        }
+        if (serverOn()) { toast('Остановите сервер: файлы запущенного сервера заменить нельзя.'); return; }
+        const batch = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('') + 'z';
+        try { await api('libstage', { kind, entry: name, batch }); closeModal(true); await showPlan(kind, batch, name.replace(/\.[^.]+$/, ''), 0); }
+        catch (er) { toast(er.message); api('cancel', { batch }).catch(() => {}); }
+    };
+}
+
+// ---------- перетаскивание файлов на страницу ----------
+function readEntries(dir) {   // все записи папки (readEntries отдаёт порциями)
+    return new Promise((resolve) => { const rd = dir.createReader(), all = []; const next = () => rd.readEntries((b) => { if (!b.length) resolve(all); else { all.push(...b); next(); } }, () => resolve(all)); next(); });
+}
+async function collect(entry, prefix, out) {
+    if (entry.isFile) { const f = await new Promise((res) => entry.file(res, () => res(null))); if (f) out.push({ f, rel: prefix + entry.name }); }
+    else if (entry.isDirectory) for (const e of await readEntries(entry)) { await collect(e, prefix + entry.name + '/', out); if (out.length > 5000) return; }
+}
+let dragN = 0;
+const dz = $('#dz');
+const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dz.textContent = S.tab === 'plugins' ? 'Отпустите файлы плагинов (.cs), чтобы установить' : S.tab === 'mods' ? 'Отпустите файлы или папки, чтобы установить мод' : 'Отпустите файлы или папки, чтобы установить патч'; dz.classList.add('on'); });
+addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--dragN <= 0) { dragN = 0; dz.classList.remove('on'); } });
+addEventListener('drop', async (e) => {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); dragN = 0; dz.classList.remove('on');
+    if ($('#ov').classList.contains('on')) return;    // открыто окно — не мешаем
+    const items = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+    const list = []; let anyDir = false;
+    for (const en of items) { if (en.isDirectory) anyDir = true; await collect(en, '', list); }
+    if (!items.length) for (const f of e.dataTransfer.files) list.push({ f, rel: f.name });   // браузер не отдал записи — берём плоский список файлов
+    if (!list.length) { toast('Нет файлов для установки.'); return; }
+    if (S.tab === 'plugins') {
+        const cs = list.filter(x => /\.cs$/i.test(x.f.name)), skipped = list.length - cs.length;
+        if (!cs.length) { toast('Плагины — это файлы .cs. Для модов и патчей откройте соответствующую вкладку.'); return; }
+        for (const x of cs) await upload(x.f);
+        if (skipped) toast('Пропущено файлов не .cs: ' + skipped);
+        await load(); afterChange();
+    } else startInstall(list, anyDir);
+});
+
+// ---------- окно ----------
+let onClose = null;
+function closeModal(silent) { $('#ov').classList.remove('on'); const f = onClose; onClose = null; if (f && !silent) f(); }
+function modal(title, body, foot, onclose) {
+    onClose = onclose || null;
+    $('#modal').innerHTML = '<div class="mh"><span>' + esc(title) + '</span><button class="mx" id="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + body + '</div><div class="mf"><button class="btn ghost" id="mclose" type="button">' + (onclose ? 'Отмена' : 'Закрыть') + '</button>' + (foot || '') + '</div>';
+    $('#ov').classList.add('on'); $('#mx').onclick = $('#mclose').onclick = () => closeModal();
+}
+$('#ov').addEventListener('mousedown', (e) => { if (e.target === $('#ov')) closeModal(); });
+addEventListener('message', (e) => { if (e.data && e.data.t === 'shown') { loadTab(); loadOthers(); refreshStatus(); } });
+Link.start({ rcon: true });
+render(); loadTab(); loadOthers();
+</script>
+</body>
+</html>

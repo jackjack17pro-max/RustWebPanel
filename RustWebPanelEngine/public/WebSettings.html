@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Настройки</title>
+<link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/icons.css">
+<link rel="stylesheet" href="/css/common.css">
+<link rel="stylesheet" href="/css/params.css">
+<script src="/js/common.js"></script>
+<script src="/js/params.js"></script>
+<script src="/js/md.js"></script>
+<style>
+    .term { background: var(--term-bg); color: var(--term-text); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5; }
+    .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: auto; }
+    .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--card-bg); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+    table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
+    .acts button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+    .htbl td { padding: 8px 10px; border-bottom: 1px solid var(--row-line); }
+    .page { padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+    .page > .card:first-child { grid-column: 1 / -1; }
+    #f-dir { width: 100% !important; max-width: 760px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .card h3 { font-size: 14px; color: var(--strong); }
+    .row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .row > label.lbl { width: 130px; color: var(--text-muted); font-size: 12px; flex: none; }
+    .row input[type=text], .row input[type=password] { flex: 1; min-width: 150px; max-width: 340px; }
+    input[type=password] { background: var(--input-bg); border: 1px solid var(--border); color: var(--strong); padding: 8px 10px; border-radius: 4px; outline: none; font-size: 13px; }
+    input[type=password]:focus { border-color: var(--accent); }
+    select { background: var(--input-bg); border: 1px solid var(--border); color: var(--strong); padding: 8px 10px; border-radius: 4px; outline: none; font-size: 12px; max-width: 100%; }
+    select:focus { border-color: var(--accent); }
+    .sw { position: relative; width: 40px; height: 22px; flex: none; }
+    .sw input { position: absolute; opacity: 0; width: 0; height: 0; }
+    .sw span { position: absolute; inset: 0; background: var(--border-strong); border-radius: 11px; cursor: pointer; transition: background .2s; }
+    .sw span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: transform .2s; }
+    .sw input:checked + span { background: var(--accent); }
+    .sw input:checked + span::after { transform: translateX(18px); }
+    .ttl { font-size: 13px; font-weight: bold; color: var(--strong); }
+    .launch-info { font-size: 12px; line-height: 1.6; color: var(--text-muted); background: var(--term-bg2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; word-break: break-all; }
+    .launch-info b { color: var(--strong); font-weight: normal; }
+    .li-err { color: var(--bad); }
+    .ok-t { color: var(--ok); font-size: 12px; }
+    .bad-t { color: var(--bad); font-size: 12px; }
+    textarea.secure { width: 100%; min-height: 220px; resize: vertical; font-size: 12px; line-height: 1.5; white-space: pre; transition: filter .2s, color .2s; }
+    textarea.secure:not(.reveal) { filter: blur(9px); color: transparent; text-shadow: 0 0 9px rgba(255,255,255,.55); user-select: none; -webkit-user-select: none; cursor: pointer; }
+    textarea.secure.reveal { filter: none; }
+    .secwrap .veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: var(--strong); font-size: 12px; font-weight: bold; text-shadow: 0 1px 4px #000; transition: opacity .2s; }
+    .secwrap.shown .veil { opacity: 0; }
+    .cb .bx.rd { border-radius: 50%; }
+    .cb input[type=radio]:checked + .bx.rd { background: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--input-bg); }
+    .cb input:disabled + .bx, .cb:has(input:disabled) { opacity: .5; cursor: default; }
+    .opts { display: flex; flex-direction: column; gap: 10px; }
+    .plan { font-size: 12px; line-height: 1.6; color: var(--text-muted); background: var(--term-bg2); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; word-break: break-all; max-height: 150px; overflow: auto; }
+    .plan b { color: var(--strong); font-weight: normal; }
+    .danger-card { border-color: #d23a3f66; }
+    .secwrap { position: relative; overflow: hidden; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="ov" id="bov"><div class="modal wide" id="bm"></div></div>
+<div class="app">
+  <div class="page">
+
+    <div class="card">
+        <h3>Сервер Rust</h3>
+        <div class="row"><label class="lbl" for="f-dir">Папка сервера</label><input type="text" id="f-dir" autocomplete="off" spellcheck="false" readonly tabindex="-1" style="width:520px;opacity:.75;cursor:default"></div>
+        <div class="hint">Папка сервера меняется только через мастер установки (кнопка «Запустить мастер заново» в разделе «Обслуживание»).</div>
+        <div class="hint">Строки из Start.bat, которыми запускается сервер. Панель возьмёт из них строку запуска RustDedicated; echo, title, метки, goto-цикл перезапуска и строки SteamCMD игнорируются.</div>
+        <div class="secwrap" id="sw"><textarea class="secure" id="f-bat" spellcheck="false" placeholder="@echo off&#10;RustDedicated.exe -batchmode +server.port 28015 +rcon.port 28017 +rcon.web 1 +rcon.password ..."></textarea><div class="veil" id="veil"></div></div>
+        <div class="row">
+            <label class="lbl" for="f-log">Вывод консоли</label>
+            <select id="f-log">
+                <option value="auto">Авто: вывод процесса, а если пусто — лог-файл</option>
+                <option value="pipe">Только вывод процесса</option>
+                <option value="file">Только лог-файл (-logfile)</option>
+            </select>
+        </div>
+        <div class="row"><button class="btn" id="b-save"></button><button class="btn dark" id="b-clear">Очистить</button><button class="btn blue" id="b-build" type="button"></button><span class="hint" id="save-hint"></span></div>
+        <div class="launch-info" id="launch">—</div>
+        <div class="hint">Изменения применятся при следующем запуске сервера. В строке запуска есть пароль RCON, поэтому поле размыто: кликните в него, чтобы увидеть и изменить текст; при клике в любое другое место оно снова скроется.</div>
+    </div>
+
+    <div class="card">
+        <h3>Работа сервера</h3>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-auto"><span></span></label>
+            <div><div class="ttl">Автозапуск в случае падения</div>
+            <div class="hint">Если сервер остановился не кнопкой панели (в том числе командой quit в консоли), он запустится снова через 5 с. Не больше 5 раз за 10 минут.</div></div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-start"><span></span></label>
+            <div><div class="ttl">Запускать сервер при запуске панели</div>
+            <div class="hint">Когда панель стартует (в том числе вместе с системой), сервер Rust запустится сам через несколько секунд. Если он уже работает, ничего не произойдёт.</div></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Подключение к RCON</h3>
+        <div class="row"><label class="lbl" for="f-login">Логин</label><input type="text" id="f-login" autocomplete="off"></div>
+        <div class="row"><label class="lbl" for="f-pw">Пароль</label><input type="password" id="f-pw" autocomplete="new-password" placeholder="не меняется, если пусто"></div>
+        <div class="row"><label class="lbl" for="f-port">Порт</label><input type="text" id="f-port" autocomplete="off" placeholder="из строки запуска (+rcon.port)"></div>
+        <div class="row"><button class="btn" id="b-rcon"></button><span class="hint" id="rcon-hint"></span></div>
+        <div class="hint">Пароль и порт RCON берутся из строки запуска (+rcon.password, +rcon.port) — вводить здесь нужно, только чтобы их переопределить. Пароль хранится на стороне бэкенда и в браузер не возвращается. Стандартный Rust WebRCON использует только пароль; логин сохраняется для будущей системы аккаунтов.</div>
+    </div>
+
+    <div class="card">
+        <h3>Панель</h3>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-exit"><span></span></label>
+            <div><div class="ttl">Выключать панель при закрытии вкладки</div>
+            <div class="hint">Если закрыть вкладку браузера, когда сервер Rust не запущен и ничего не выполняется (бэкап, обновление, задания), панель выключится сама. Если сервер работает или идёт операция, браузер предупредит при закрытии вкладки, а панель продолжит работу. Пока панель выключена, задания планировщика не выполняются.</div></div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-sys"><span></span></label>
+            <div><div class="ttl">Запускать панель вместе с системой</div>
+            <div class="hint" id="sys-hint">Панель стартует при входе в систему без окна и без открытия браузера; откройте её адрес вручную. Игровой сервер при этом запускается только если включено «Запускать сервер при запуске панели».</div></div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-plug"><span></span></label>
+            <div><div class="ttl">Устанавливать и обновлять системные плагины</div>
+            <div class="hint" id="plug-hint">Панель сама копирует свои плагины (карта, команды для списка игроков и другие) из своей папки <span class="mono">Addons/Mandatory</span> в папку плагинов Oxide или Carbon на сервере: после установки Oxide или Carbon, при запуске панели и перед запуском сервера. На сервере заменяется только более старая версия.</div></div>
+        </div>
+        <div class="row"><button class="btn red" id="b-down"></button><div class="hint" style="flex:1;min-width:240px" id="down-hint"></div></div>
+        <div class="hint" id="ver">—</div>
+    </div>
+
+    <div class="card">
+        <h3>О программе</h3>
+        <div class="row"><button class="btn dark" id="b-lic" type="button"></button><span class="hint" style="flex:1;min-width:240px">Лицензия панели (JNPL), сторонние компоненты, внешние сервисы и обработка данных. Полный текст также лежит в файле LICENSE в папке панели.</span></div>
+    </div>
+
+    <div class="card danger-card">
+        <h3>Обслуживание</h3>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <button class="btn red" id="b-reinst" style="flex:none"></button>
+            <div class="hint" style="flex:1">Удалить файлы сервера Rust или установить его заново (SteamCMD, при желании с Oxide или Carbon). Сервер должен быть остановлен. Перед удалением можно сделать бэкап.</div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <button class="btn red" id="b-wiz" style="flex:none"></button>
+            <div class="hint" style="flex:1">Открыть мастер установки: подключить другой сервер или установить новый, заново выбрать параметры запуска. Сервер должен быть остановлен.</div>
+        </div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <button class="btn red" id="b-reset" style="flex:none"></button>
+            <div class="hint" style="flex:1">Вернуть панель к заводскому состоянию: настройки, задания планировщика, журналы. Файлы сервера и архивы бэкапов не затрагиваются. После сброса панель выключится.</div>
+        </div>
+    </div>
+
+  </div>
+</div>
+<div class="ov" id="ov"></div>
+<div id="toast"></div>
+
+<script>
+
+async function api(op, body) {
+    let r;
+    try {
+        r = body === undefined ? await fetch('/api/settings/' + op) : await fetch('/api/settings/' + op.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error('Нет связи с панелью.'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* не JSON */ }
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+    return j;
+}
+
+// ---------- размытие строки запуска ----------
+const bat = $('#f-bat'), sw = $('#sw');
+$('#veil').textContent = 'Кликните, чтобы показать';
+function reveal(on) { bat.classList.toggle('reveal', on); sw.classList.toggle('shown', on); }
+bat.addEventListener('focus', () => reveal(true));
+bat.addEventListener('blur', () => reveal(false));
+// :focus у поля может «залипнуть», когда фокус ушёл из окна (другая вкладка панели, другое приложение) — скрываем принудительно
+window.addEventListener('blur', () => { reveal(false); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { reveal(false); if (document.activeElement === bat) bat.blur(); } });
+
+// ---------- состояние ----------
+const dirty = new Set();
+let ready = false, cfgNow = null;
+const FIELDS = { 'f-dir': 'dir', 'f-bat': 'bat', 'f-log': 'log', 'f-login': 'login', 'f-port': 'port' };
+for (const id of Object.keys(FIELDS)) $('#' + id).addEventListener('input', () => dirty.add(id));
+function setVal(id, v) { const el = document.getElementById(id); if (!dirty.has(id) && document.activeElement !== el) el.value = v; }
+
+function renderLaunch(l) {
+    const rows = [];
+    if (l.error) rows.push('<span class="li-err">' + ic('warn', 'inl') + ' ' + esc(l.error) + '</span>');
+    else rows.push('Будет запущено: <b>' + esc(l.exe) + '</b> ' + esc((l.args || []).join(' ')));
+    for (const w of l.warnings || []) rows.push('• ' + esc(w));
+    if (l.logFile) rows.push('Лог-файл: ' + esc(l.logFile));
+    if ((l.ignored || []).length) rows.push('Пропущено: ' + l.ignored.map(esc).join(' | '));
+    $('#launch').innerHTML = rows.join('<br>');
+}
+function apply(c, extra) {
+    cfgNow = c;
+    setVal('f-dir', c.serverDir || ''); setVal('f-bat', c.startBat || ''); setVal('f-log', c.logMode || 'auto');
+    setVal('f-login', c.rcon.login || ''); setVal('f-port', c.rcon.portFromBat ? '' : (c.rcon.port || ''));
+    $('#f-port').placeholder = c.rcon.portFromBat && c.rcon.port ? 'из строки запуска: ' + c.rcon.port : 'из строки запуска (+rcon.port)';
+    const h = $('#rcon-hint'); h.className = 'hint'; h.textContent = c.rcon.hasPassword ? 'Пароль задан.' : 'Пароль RCON не найден: укажите его здесь или в строке запуска (+rcon.password).';
+    $('#f-auto').checked = !!c.autoRestart;
+    $('#f-exit').checked = c.exitWhenClosed !== false;
+    $('#f-start').checked = !!c.autoStart;
+    $('#f-plug').checked = c.syncPlugins !== false;
+    renderLaunch(c.launch || {});
+    if (extra) {
+        applySys(extra.sysAutostart);
+        $('#ver').textContent = 'Версия панели ' + extra.version + '. Журнал панели: ' + extra.logFile;
+        $('#down-hint').textContent = 'Панель работает в фоне, окна у неё нет. Выключение сохранит мир, остановит сервер Rust и закроет панель. Запустить её снова можно через Start-Panel.bat.';
+    }
+}
+async function load() {
+    try { const j = await api('state?t=' + Date.now()); apply(j.config, j); ready = true; }
+    catch (e) { if (!ready) toast(e.message); }
+}
+
+$('#b-save').innerHTML = ic('save') + 'Сохранить';
+$('#b-rcon').innerHTML = ic('plug') + 'Сохранить и переподключиться';
+$('#b-down').innerHTML = ic('power') + 'Выключить панель';
+$('#b-reinst').innerHTML = ic('trash') + 'Переустановить сервер…';
+$('#b-reset').innerHTML = ic('refresh') + 'Сбросить панель…';
+$('#b-wiz').innerHTML = ic('rocket') + 'Запустить мастер заново';
+$('#b-lic').innerHTML = ic('file') + 'Лицензии';
+$('#b-lic').onclick = () => showLicense();
+
+function applySys(s) {
+    if (!s) return;
+    const el = $('#f-sys');
+    if (document.activeElement !== el) el.checked = !!s.enabled;
+    el.disabled = !s.supported;
+    if (!s.supported) $('#sys-hint').textContent = s.note || 'Автозапуск на этой системе не поддерживается.';
+}
+
+async function saveLaunch() {
+    try {
+        const j = await api('launch', { serverDir: $('#f-dir').value, startBat: bat.value, logMode: $('#f-log').value });
+        ['f-dir', 'f-bat', 'f-log'].forEach(id => dirty.delete(id));
+        apply(j.config);
+        let msg = 'Параметры запуска сохранены.';
+        if (j.file) msg += ' Файл ' + j.file.replace(/^.*[\\/]/, '') + ' в папке сервера обновлён' + (j.backup ? ' (прежний сохранён как ' + j.backup + ')' : '') + '.';
+        else if (j.fileError) msg += ' Но записать файл запуска не удалось: ' + j.fileError + '.';
+        toast(msg);
+    } catch (e) { toast(e.message); }
+}
+$('#b-save').onclick = saveLaunch;
+
+// ---------- конструктор строки запуска ----------
+$('#b-build').innerHTML = ic('gear') + 'Конструктор…';
+$('#b-build').onclick = async () => {
+    const ov = $('#bov'), m = $('#bm');
+    let model = RustParams.defaultModel(), warn = '', exeDef = 'RustDedicated.exe';
+    await RustParams.load();
+    try { const st = await (await fetch('/api/wizard/state')).json(); if (st && st.exe) exeDef = st.exe; } catch (e) { /* возьмём по умолчанию */ }
+    model.exe = exeDef;
+    const text = bat.value;
+    if (text.trim()) {
+        try {
+            const r = await (await fetch('/api/wizard/parse', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify({ text }) })).json();
+            if (r.ok) { model.exe = r.exe; RustParams.fromParsed(model, r.params, r.flags); }
+            else warn = 'Не удалось разобрать текущую строку запуска (' + (r.error || 'неизвестная ошибка') + '). Показаны значения по умолчанию: если применить их, текущий текст будет заменён.';
+        } catch (e) { warn = 'Не удалось разобрать текущую строку запуска. Показаны значения по умолчанию: если применить их, текущий текст будет заменён.'; }
+    } else warn = 'Строка запуска пока пуста — показаны значения по умолчанию (случайный сид и пароль RCON уже подставлены).';
+    m.innerHTML = '<div class="mh"><span>Конструктор строки запуска</span><button class="mx" id="bx" type="button">' + ic('x') + '</button></div><div class="mb">' +
+        (warn ? '<div class="warn">' + ic('warn', 'i') + '<div>' + esc(warn) + '</div></div>' : '') +
+        '<div class="fld"><label>Путь к RustDedicated (относительно папки сервера)</label><input type="text" id="b-exe" value="' + esc(model.exe) + '" spellcheck="false"></div><div id="bform"></div>' +
+        '<div><div class="lbl">Будет записано (пароль скрыт)</div><div class="launch-info" id="bprev">…</div></div>' +
+        '<div class="hint">Текст строки заменится на сформированный: по одному параметру на строке, строки соединены символом ^. Прочие строки Start.bat (echo, title, goto…) панель всё равно не использует и они будут убраны.</div></div>' +
+        '<div class="mf"><button class="btn ghost" id="b-cancel" type="button">Отмена</button><button class="btn" id="b-apply" type="button">' + ic('save') + 'Применить и сохранить</button></div>';
+    ov.classList.add('on');
+    const build = async () => {
+        const body = { exe: $('#b-exe').value.trim() || exeDef, params: RustParams.collect(model), flags: RustParams.flagsFromText(model.flags) };
+        const r = await fetch('/api/wizard/build', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) });
+        const j = await r.json().catch(() => null);
+        if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+        return j;
+    };
+    let t = null;
+    const preview = () => { clearTimeout(t); t = setTimeout(async () => { try { $('#bprev').textContent = (await build()).masked; } catch (e) { $('#bprev').innerHTML = '<span class="li-err">' + esc(e.message) + '</span>'; } }, 250); };
+    RustParams.builder($('#bform'), model, preview);
+    $('#b-exe').oninput = preview;
+    preview();
+    const close = () => ov.classList.remove('on');
+    $('#bx').onclick = $('#b-cancel').onclick = close;
+    $('#b-apply').onclick = async () => {
+        try {
+            const j = await build();
+            if (!model.core['rcon.password'].trim() || !model.core['rcon.port'].trim()) { if (!await Dlg.confirm('Порт или пароль RCON не заданы. Без них панель не сможет подключиться к серверу, если они не указаны отдельно в блоке «Подключение к RCON». Всё равно применить?', { title: 'RCON не задан', ok: 'Применить' })) return; }
+            bat.value = j.line; dirty.add('f-bat');
+            close(); await saveLaunch();
+        } catch (e) { toast(e.message); }
+    };
+};
+
+$('#f-auto').onchange = async (e) => {
+    try { await api('autorestart', { value: e.target.checked }); toast(e.target.checked ? 'Автозапуск включён.' : 'Автозапуск выключен.'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
+};
+$('#f-start').onchange = async (e) => {
+    try { await api('serverautostart', { value: e.target.checked }); toast(e.target.checked ? 'Сервер будет запускаться вместе с панелью.' : 'Сервер не будет запускаться вместе с панелью.'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
+};
+$('#f-plug').onchange = async (e) => {
+    try { await api('syncplugins', { value: e.target.checked }); toast(e.target.checked ? 'Плагин карты будет устанавливаться и обновляться автоматически.' : 'Автоустановка плагина карты выключена.'); load(); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
+};
+$('#f-sys').onchange = async (e) => {
+    try { await api('sysautostart', { value: e.target.checked }); toast(e.target.checked ? 'Панель будет запускаться вместе с системой.' : 'Автозапуск панели выключен.'); }
+    catch (err) { e.target.checked = !e.target.checked; Dlg.alert(err.message, { title: 'Автозапуск не изменён' }); }
+};
+$('#f-exit').onchange = async (e) => {
+    try { await api('panel', { exitWhenClosed: e.target.checked }); toast(e.target.checked ? 'Панель будет выключаться при закрытии вкладки.' : 'Панель продолжит работать после закрытия вкладки.'); }
+    catch (err) { e.target.checked = !e.target.checked; toast(err.message); }
+};
+$('#b-rcon').onclick = async () => {
+    const pw = $('#f-pw').value;
+    try {
+        const j = await api('rcon', { login: $('#f-login').value, port: $('#f-port').value.trim(), password: pw || undefined });
+        $('#f-pw').value = ''; ['f-login', 'f-port'].forEach(id => dirty.delete(id));
+        apply(j.config); toast('Данные RCON сохранены, переподключаюсь.');
+    } catch (e) { toast(e.message); }
+};
+
+// ---------- подтверждения ----------
+const ov = $('#ov');
+function confirmBox(title, text, okText, danger, onOk) {
+    ov.innerHTML = '<div class="modal small"><div class="mh"><span>' + title + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + text + '</div><div class="mf"><button class="btn ghost" type="button" id="c-no">Отмена</button><button class="btn ' + (danger ? 'red' : '') + '" type="button" id="c-ok">' + okText + '</button></div></div>';
+    ov.classList.add('on');
+    const close = () => { ov.classList.remove('on'); ov.innerHTML = ''; };
+    $('.mx', ov).onclick = close; $('#c-no').onclick = close; $('#c-no').focus();
+    $('#c-ok').onclick = () => { close(); onOk(); };
+}
+ov.addEventListener('mousedown', e => { if (e.target === ov) { ov.classList.remove('on'); ov.innerHTML = ''; } });
+$('#b-clear').onclick = () => confirmBox('Очистить строку запуска', 'Очистить поле Start.bat и сохранить? Без строки запуска сервер из панели не запустится.', 'Очистить', true, () => { bat.value = ''; dirty.add('f-bat'); saveLaunch(); });
+$('#b-down').onclick = () => {
+    confirmBox('Выключить панель', 'Выключить панель? Если сервер Rust запущен, он будет сохранён и остановлен, затем панель закроется. Запустить её снова можно через Start-Panel.bat.', 'Выключить', true, async () => {
+        try { await api('shutdown', {}); toast('Панель выключается…'); } catch (e) { toast(e.message); }
+    });
+};
+
+// ---------- сброс панели ----------
+$('#b-wiz').onclick = async () => {
+    if (!await Dlg.confirm('Открыть мастер установки заново?\n\nНастройки изменятся только когда вы пройдёте мастер до конца и подтвердите применение.', { title: 'Мастер установки', ok: 'Открыть' })) return;
+    try {
+        const r = await fetch('/api/wizard/reopen', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: '{}' });
+        if (!r.ok) throw new Error('Ошибка ' + r.status);
+        (window.top || window).location.href = '/WebMaster.html';
+    } catch (e) { toast(e.message); }
+};
+$('#b-reset').onclick = async () => {
+    const ok = await Dlg.confirm('Сбросить панель к заводскому состоянию?\n\nБудут удалены: настройки (папка сервера, строка запуска, RCON, автозапуск), задания планировщика и их история, журналы бэкапов и обновлений, настройки бэкапов и обновления. Автозапуск панели с системой будет снят.\n\nНе затрагиваются: файлы сервера Rust и уже созданные архивы бэкапов.\n\nПосле сброса панель выключится — запустите её снова через Start-Panel.bat и заново задайте настройки.', { title: 'Сброс панели', ok: 'Продолжить', danger: true });
+    if (!ok) return;
+    const w = await Dlg.prompt('Подтвердите сброс: введите слово СБРОС.', '', { title: 'Сброс панели — подтверждение', ok: 'Сбросить', danger: true });
+    if (w === null) return;
+    if (w.trim().toUpperCase() !== 'СБРОС') { toast('Слово введено неверно — сброс отменён.'); return; }
+    try { await api('reset', { confirm: 'СБРОС' }); toast('Панель сброшена и выключается…'); }
+    catch (e) { Dlg.alert(e.message, { title: 'Сброс невозможен' }); }
+};
+
+// ---------- удаление / переустановка сервера ----------
+async function uapi(op, body) {
+    let r;
+    try { r = body === undefined ? await fetch('/api/update/' + op) : await fetch('/api/update/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error('Нет связи с панелью.'); }
+    let j = null; try { j = await r.json(); } catch (e) { /* не JSON */ }
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+    return j;
+}
+const radio = (name, val, label, small, on, dis) => '<label class="cb"><input type="radio" name="' + name + '" value="' + val + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><span class="bx rd"></span><span>' + label + (small ? '<small>' + small + '</small>' : '') + '</span></label>';
+const rv = (name) => { const e = document.querySelector('input[name="' + name + '"]:checked'); return e ? e.value : ''; };
+function closeOv() { ov.classList.remove('on'); ov.innerHTML = ''; }
+
+$('#b-reinst').onclick = async () => {
+    let plan;
+    try { plan = await uapi('wipe-plan?t=' + Date.now()); }
+    catch (e) { Dlg.alert(e.message, { title: 'Переустановка недоступна' }); return; }
+    const p = plan.plan, run = plan.serverRunning;
+    const names = (a) => a.map(x => '<b>' + esc(x.name) + (x.dir ? '/' : '') + '</b>').join(', ');
+    const info = p.found
+        ? 'Папка: <b>' + esc(p.installDir) + '</b><br>Будет удалено всё содержимое (игра, мир, данные игроков, Oxide или Carbon и плагины): ' + (p.remove.length ? names(p.remove) : 'ничего') +
+          (p.keep.length ? '<br>Останется: ' + p.keep.map(k => '<b>' + esc(k.name) + '</b> (' + esc(k.why) + ')').join(', ') : '')
+        : 'Установленный сервер в <b>' + esc(p.installDir) + '</b> не найден — удалять нечего. Можно только установить с нуля.';
+    ov.innerHTML = '<div class="modal"><div class="mh"><span>Переустановить сервер</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' +
+        (run ? '<div class="warn red">' + ic('warn') + '<div><b>Сервер запущен</b>Сначала остановите сервер Rust во вкладке «Управление».</div></div>' : '') +
+        '<div class="fld"><label>Действие</label><div class="opts">' +
+        radio('ri-mode', 'reinstall', 'Переустановить с нуля', 'Удалить файлы сервера и скачать его заново через SteamCMD.', true) +
+        radio('ri-mode', 'delete', 'Только удалить сервер', 'Файлы будут удалены, ничего устанавливаться не будет.', false, !p.found) +
+        '</div></div>' +
+        '<div id="ri-ox"><label class="cb"><input type="checkbox" id="ri-oxide" checked><span class="bx">' + ic('check') + '</span><span>Установить Oxide или Carbon<small>Последний релиз ставится сразу после игры.</small></span></label></div>' +
+        (p.found ? '<div class="fld"><label>Бэкап перед удалением</label><div class="opts">' +
+            radio('ri-bk', 'data', 'Только данные', 'Мир, игроки, плагины и конфиги, без файлов игры (быстро).', true) +
+            radio('ri-bk', 'full', 'Вся папка сервера', 'Ничего не теряется, но архив получится большим.', false) +
+            radio('ri-bk', 'none', 'Не делать бэкап', 'Мир и данные игроков будут потеряны безвозвратно.', false) + '</div></div>' : '') +
+        '<div class="plan">' + info + '</div>' +
+        '<div class="warn red">' + ic('warn') + '<div><b>Это действие необратимо</b>Удалённые файлы не попадают в корзину. Дальше потребуется ещё одно подтверждение.</div></div>' +
+        '</div><div class="mf"><button class="btn ghost" type="button" id="ri-no">Отмена</button><button class="btn red" type="button" id="ri-ok"' + (run ? ' disabled' : '') + '>Продолжить</button></div></div>';
+    ov.classList.add('on');
+    $('.mx', ov).onclick = closeOv; $('#ri-no').onclick = closeOv;
+    const sync = () => { $('#ri-ox').style.display = rv('ri-mode') === 'reinstall' ? '' : 'none'; };
+    document.querySelectorAll('input[name="ri-mode"]').forEach(r => r.onchange = sync);
+    if (!p.found) sync();
+    $('#ri-ok').onclick = async () => {
+        const mode = rv('ri-mode'), backup = p.found ? rv('ri-bk') : 'none', oxide = $('#ri-oxide').checked;
+        closeOv();
+        const what = mode === 'delete' ? 'УДАЛИТЬ сервер без установки' : 'УДАЛИТЬ сервер и установить его заново' + (oxide ? ' (с Oxide или Carbon)' : ' (без Oxide и Carbon)');
+        const w = await Dlg.prompt('Вы собираетесь ' + what + (p.found ? ' (папка ' + p.installDir + ').' : '.') + (p.found && backup === 'none' ? '\nБэкап не создаётся — мир и данные игроков пропадут.' : '') + '\n\nДля подтверждения введите слово УДАЛИТЬ.', '', { title: 'Подтверждение', ok: mode === 'delete' ? 'Удалить' : 'Переустановить', danger: true });
+        if (w === null) return;
+        if (w.trim().toUpperCase() !== 'УДАЛИТЬ') { toast('Слово введено неверно — действие отменено.'); return; }
+        try {
+            await uapi('reinstall', { confirm: 'УДАЛИТЬ', mode, backup, oxide });
+            toast('Запущено. Ход выполнения — во вкладке «Обновление».');
+            try { parent.postMessage({ t: 'goto', tab: 'update' }, location.origin); } catch (e) { /* открыто не из оболочки */ }
+        } catch (e) { Dlg.alert(e.message, { title: 'Не удалось начать' }); }
+    };
+};
+
+load();
+setInterval(load, 10000);
+</script>
+</body>
+</html>

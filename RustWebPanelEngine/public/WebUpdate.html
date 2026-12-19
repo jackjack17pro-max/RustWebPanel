@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Обновление</title>
+<link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/icons.css">
+<link rel="stylesheet" href="/css/common.css">
+<script src="/js/common.js"></script>
+<style>
+    .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: auto; }
+    .bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--card-bg); flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+    table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
+    .acts button { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; font-size: 11px; white-space: nowrap; }
+    .htbl td { padding: 8px 10px; border-bottom: 1px solid var(--row-line); }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; padding: 12px; }
+    .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .card h3 { font-size: 14px; color: var(--strong); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 10px; font-size: 12px; line-height: 1.5; }
+    .kv .k { color: var(--text-muted); }
+    .kv .v { color: var(--text); word-break: break-all; }
+    .badge.new { background: #c28a12; }
+    .badge.okc { background: #3f9d2b; }
+    .badge.none { background: var(--btn-off); }
+    .badge.bad { background: #d23a3f; }
+    .runbox { margin: 0 12px 12px; background: var(--card-bg); border: 1px solid var(--border); border-radius: 6px; padding: 14px; display: none; flex-direction: column; gap: 10px; }
+    .runbox.on { display: flex; }
+    .runbox .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .runbox .ttl { font-size: 14px; color: var(--strong); font-weight: bold; }
+    .pbar { height: 8px; background: var(--term-bg); border: 1px solid var(--border); border-radius: 4px; overflow: hidden; }
+    .pbar i { display: block; height: 100%; width: 0; background: var(--blue); transition: width .3s; }
+    .pbar.ind i { width: 35%; animation: ind 1.2s linear infinite; }
+    @keyframes ind {
+        0% { margin-left: -35%; }
+        100% { margin-left: 100%; }
+    }
+    .term { background: var(--term-bg); color: var(--term-text); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; max-height: 340px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5; min-height: 120px; }
+    .rb { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; line-height: 1.4; }
+    .rb input { display: none; }
+    .rb .dt2 { width: 16px; height: 16px; flex: none; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--input-bg); position: relative; }
+    .rb input:checked + .dt2 { border-color: var(--accent); }
+    .rb input:checked + .dt2::after { content: ''; position: absolute; inset: 3px; border-radius: 50%; background: var(--accent); }
+    .rb small { display: block; color: var(--text-muted); font-size: 11px; margin-top: 2px; }
+    .grp { display: flex; flex-direction: column; gap: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+    <div class="bar">
+        <button class="btn" id="b-upd"></button>
+        <button class="btn blue" id="b-chk"></button>
+        <button class="btn dark" id="b-set"></button>
+        <span class="badge-srv" id="srv"></span>
+    </div>
+    <div class="cards" id="cards"></div>
+    <div class="runbox" id="run">
+        <div class="top"><span class="ttl" id="r-ttl"></span><button class="btn red" id="r-cancel" style="display:none"></button></div>
+        <div class="pbar" id="r-bar"><i></i></div>
+        <div class="term" id="r-term"></div>
+    </div>
+    <div class="sec"><h3>История</h3><div class="meta" id="h-meta"></div></div>
+    <div class="tw"><table class="tbl"><thead><tr><th>Когда</th><th>Что</th><th>Запуск</th><th>Состояние</th><th>Результат</th><th>Журнал</th></tr></thead><tbody id="h-rows"></tbody></table>
+        <div class="empty-ic" id="h-empty"><span id="h-ic"></span><span>Обновлений пока не было</span></div></div>
+    <div style="height:16px"></div>
+</div>
+<div class="ov" id="ov"></div>
+<div id="toast"></div>
+
+<script>
+const pad = (n, l) => String(n).padStart(l || 2, '0');
+const fmtDT = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+const WORD = 'ОБНОВИТЬ';
+const WHAT_T = { all: 'Rust и Oxide', rust: 'Rust', oxide: 'Oxide', steamcmd: 'SteamCMD', wipe: 'Удаление сервера' };
+const SRC_T = { manual: 'вручную', schedule: 'по расписанию' };
+const ST_T = { ok: 'Успешно', err: 'Ошибка', run: 'Выполняется' };
+
+// ---------- связь с бэкендом ----------
+const S = { st: null, settings: null, job: null, history: [], lines: [], jobId: null, total: 0, loaded: false, checking: false };
+async function api(op, body) {
+    let r;
+    try {
+        r = body === undefined ? await fetch('/api/update/' + op) : await fetch('/api/update/' + op.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error('Запрос к панели не прошёл. Если панель запущена, возможно, его блокирует расширение браузера (блокировщик рекламы) — отключите его для этого адреса.'); }
+    let j = null;
+    try { j = await r.json(); } catch (e) { /* не JSON */ }
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+    return j;
+}
+let pollT = null, wasRun = false;
+async function load(manual) {
+    clearTimeout(pollT);
+    try {
+        // запрашиваем журнал с предпоследней строки: строка прогресса на сервере обновляется «на месте»
+        const since = S.jobId ? Math.max(0, S.total - 1) : 0;
+        const j = await api('state?since=' + since + '&t=' + Date.now());
+        S.st = j.status; S.settings = j.settings; S.history = j.history; S.loaded = true;
+        if (j.job && S.jobId !== j.job.id) { S.jobId = j.job.id; S.lines = []; S.total = 0; if (j.job.from > 0) return load(); }
+        if (j.job) {
+            S.lines = S.lines.slice(0, j.job.from).concat(j.job.lines);
+            S.total = j.job.total;
+            S.job = { id: j.job.id, what: j.job.what, src: j.job.src, started: j.job.started, end: j.job.end, st: j.job.st, step: j.job.step, percent: j.job.percent, result: j.job.result };
+        } else S.job = null;
+        renderAll();
+        const running = !!(S.job && S.job.st === 'run');
+        if (wasRun && !running && S.job) toast(S.job.st === 'ok' ? S.job.result : 'Ошибка: ' + S.job.result);
+        wasRun = running;
+        if (manual) toast('Обновлено.');
+    } catch (e) { if (manual || !S.loaded) toast(e.message); }
+    pollT = setTimeout(load, S.job && S.job.st === 'run' ? 1000 : 15000);
+}
+const busy = () => !!(S.job && S.job.st === 'run');
+const guard = () => { if (busy()) { toast('Сейчас выполняется операция — дождитесь её завершения.'); return true; } return false; };
+
+// ---------- отрисовка ----------
+function ago(ms) {
+    const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (s < 60) return 'только что';
+    const m = Math.floor(s / 60); if (m < 60) return m + ' мин назад';
+    const h = Math.floor(m / 60); if (h < 24) return h + ' ч назад';
+    const d = Math.floor(h / 24); return d + ' дн. назад';
+}
+function renderAll() {
+    const st = S.st, run = busy();
+    $('#b-upd').innerHTML = ic('dl') + (st && !st.rust.exists ? 'Установить сервер…' : 'Обновить…');
+    $('#b-chk').innerHTML = ic('refresh') + (S.checking ? 'Проверяю…' : 'Проверить обновления');
+    $('#b-set').innerHTML = ic('gear') + 'Настройки';
+    $('#b-upd').disabled = run || !st; $('#b-chk').disabled = run || S.checking || !st;
+    $('#h-ic').innerHTML = ic('inbox');
+    const srv = $('#srv'); srv.textContent = st && st.serverRunning ? 'сервер запущен' : 'сервер остановлен'; srv.classList.toggle('off', !(st && st.serverRunning));
+    if (st) renderCards(st);
+    renderRun();
+    $('#h-rows').innerHTML = S.history.slice().sort((a, b) => b.started - a.started).map(h => '<tr><td class="mono">' + fmtDT(new Date(h.started)) + '</td><td>' + esc(WHAT_T[h.what] || h.what) + '</td><td>' + esc(SRC_T[h.src] || h.src) + '</td>' +
+        '<td><span class="badge ' + h.st + '">' + ST_T[h.st] + '</span></td><td class="l">' + esc(h.result || '') + '</td><td><button class="btn dark sm-ghost" data-log="' + h.id + '">' + ic('term') + 'Журнал</button></td></tr>').join('');
+    $('#h-empty').style.display = S.history.length ? 'none' : 'flex';
+    $('#h-rows').closest('table').style.display = S.history.length ? '' : 'none';
+    $('#h-meta').textContent = S.history.length ? 'последнее: ' + ago(Math.max(...S.history.map(h => h.started))) : '';
+}
+function renderCards(st) {
+    const c = st.check, p = st.paths, r = st.rust, o = st.oxide;
+    const ce = c && c.errors || {};
+    let rb, ob;
+    if (!r.exists) rb = '<span class="badge none">не установлен</span>';
+    else if (st.rustNew) rb = '<span class="badge new">есть обновление</span>';
+    else if (c && c.rust) rb = '<span class="badge okc">актуальная версия</span>';
+    else rb = '<span class="badge none">не проверялось</span>';
+    if (!o.exists) ob = '<span class="badge none">не установлен</span>';
+    else if (st.oxideNew) ob = '<span class="badge new">есть обновление</span>';
+    else if (c && c.oxide) ob = '<span class="badge okc">актуальная версия</span>';
+    else ob = '<span class="badge none">не проверялось</span>';
+    const kv = rows => '<div class="kv">' + rows.map(x => '<div class="k">' + x[0] + '</div><div class="v">' + x[1] + '</div>').join('') + '</div>';
+    const dt = ms => ms ? fmtDT(new Date(ms)) : '—';
+    $('#cards').innerHTML =
+        '<div class="card"><h3>Сервер Rust ' + rb + '</h3>' + kv([
+            ['Установлено', r.exists ? (r.buildid ? 'build ' + esc(r.buildid) : 'версия неизвестна') : '—'],
+            ['Ветка', r.exists ? esc(r.branch || '—') : esc(S.settings.branch)],
+            ['Обновлено', r.exists ? dt(r.updated) : '—'],
+            ['Последняя в Steam', c && c.rust ? 'build ' + esc(c.rust.buildid) + (c.rust.updated ? ' · ' + dt(c.rust.updated) : '') : (ce.rust ? '<span style="color:var(--bad)">' + esc(ce.rust) + '</span>' : '—')]
+        ]) + '</div>' +
+        '<div class="card"><h3>Oxide ' + ob + '</h3>' + kv([
+            ['Установлено', o.exists ? (o.version ? esc(o.version) : 'версия неизвестна (установлен не через панель)') : '—'],
+            ['Канал', S.settings.oxideChannel === 'prerelease' ? 'включая предварительные' : 'релизы'],
+            ['Последняя на GitHub', c && c.oxide ? esc(c.oxide.tag) + (c.oxide.published ? ' · ' + dt(c.oxide.published) : '') : (ce.oxide ? '<span style="color:var(--bad)">' + esc(ce.oxide) + '</span>' : '—')],
+            ['Управление', S.settings.oxide ? 'обновляется вместе с сервером' : '<span style="color:var(--text-muted)">отключено в настройках</span>']
+        ]) + '</div>' +
+        '<div class="card"><h3>Папки и SteamCMD ' + (st.steamcmd ? '<span class="badge okc">SteamCMD найден</span>' : '<span class="badge none">SteamCMD не найден</span>') + '</h3>' + kv([
+            ['Папка сервера', p.serverDir ? '<span class="mono">' + esc(p.serverDir) + '</span>' : '<span style="color:var(--bad)">не задана</span>'],
+            ['Установка Rust', p.installDir ? '<span class="mono">' + esc(p.installDir) + '</span>' : '—'],
+            ['SteamCMD', p.steamDir ? '<span class="mono">' + esc(p.steamDir) + '</span>' : '—']
+        ]) + '<div class="hint" style="margin:0">Папка сервера задаётся во вкладке «Настройки». ' + (st.steamcmd ? '' : 'SteamCMD будет скачан автоматически при первой установке или обновлении (с сайта Valve), либо нажмите «Установить SteamCMD». ') + '</div>' +
+        (st.steamcmd ? '' : '<div><button class="btn dark" id="b-steam"' + (busy() || !p.serverDir ? ' disabled' : '') + '>' + ic('dl') + 'Установить SteamCMD</button></div>') + '</div>';
+    const bs = $('#b-steam'); if (bs) bs.onclick = installSteam;
+}
+function renderRun() {
+    const box = $('#run'), j = S.job;
+    box.classList.toggle('on', !!j);
+    if (!j) return;
+    const run = j.st === 'run';
+    $('#r-ttl').textContent = (run ? 'Выполняется: ' : (j.st === 'ok' ? 'Готово: ' : 'Ошибка: ')) + (WHAT_T[j.what] || j.what) + (run && j.step ? ' — ' + j.step : (j.result && !run ? ' — ' + j.result : ''));
+    const cb = $('#r-cancel'); cb.style.display = run ? '' : 'none'; cb.innerHTML = ic('x') + 'Отменить';
+    const bar = $('#r-bar'); bar.style.display = run ? '' : 'none';
+    bar.classList.toggle('ind', run && j.percent === null);
+    $('i', bar).style.width = j.percent === null ? '' : j.percent + '%';
+    const term = $('#r-term'), atEnd = term.scrollTop + term.clientHeight >= term.scrollHeight - 30;
+    term.textContent = S.lines.join('\n');
+    if (atEnd) term.scrollTop = term.scrollHeight;
+}
+$('#r-cancel').onclick = async () => { try { await api('cancel', {}); toast('Отмена запрошена.'); load(); } catch (e) { toast(e.message); } };
+$('#h-rows').addEventListener('click', async e => {
+    const b = e.target.closest('[data-log]'); if (!b) return;
+    try {
+        const j = await api('job?id=' + b.dataset.log);
+        showModal(head('Журнал операции') + '<div class="mb"><div class="term" style="max-height:60vh">' + esc(j.lines.join('\n')) + '</div></div><div class="mf"><button class="btn ghost" type="button" id="l-ok">Закрыть</button></div>', 'wide');
+        $('#l-ok').onclick = hideModal;
+    } catch (err) { toast(err.message); }
+});
+$('#b-chk').onclick = async () => {
+    if (guard()) return;
+    S.checking = true; renderAll();
+    try { const j = await api('check', {}); const e = j.check.errors || {}; const bad = Object.keys(e).map(k => (k === 'rust' ? 'Rust' : 'Oxide') + ': ' + e[k]); toast(bad.length ? 'Проверка завершилась с ошибкой — ' + bad.join('; ') : 'Проверка завершена.'); }
+    catch (e) { toast(e.message); }
+    S.checking = false; load();
+};
+async function installSteam() { try { await api('install-steamcmd', {}); toast('Скачиваю SteamCMD…'); load(); } catch (e) { toast(e.message); } }
+
+// ---------- модальные окна ----------
+const ov = $('#ov');
+function showModal(html, cls) { ov.innerHTML = '<div class="modal ' + (cls || '') + '">' + html + '</div>'; ov.classList.add('on'); ov.scrollTop = 0; $('.mx', ov) && ($('.mx', ov).onclick = hideModal); }
+function hideModal() { ov.classList.remove('on'); ov.innerHTML = ''; }
+ov.addEventListener('mousedown', e => { if (e.target === ov) hideModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classList.contains('on')) hideModal(); });
+const head = t => '<div class="mh"><span>' + t + '</span><button class="mx" type="button">' + ic('x') + '</button></div>';
+const checkbox = (id, label, small, on) => '<label class="cb"><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '><span class="bx">' + ic('check') + '</span><span>' + label + (small ? '<small>' + small + '</small>' : '') + '</span></label>';
+const radio = (name, val, label, small, on) => '<label class="rb"><input type="radio" name="' + name + '" value="' + val + '"' + (on ? ' checked' : '') + '><span class="dt2"></span><span>' + label + (small ? '<small>' + small + '</small>' : '') + '</span></label>';
+const radioVal = name => { const x = ov.querySelector('input[name=' + name + ']:checked'); return x ? x.value : null; };
+
+// ---- обновление: два подтверждения ----
+function openUpdate() {
+    if (guard() || !S.st) return;
+    const st = S.st, fresh = !st.rust.exists, run = st.serverRunning, s = S.settings;
+    if (!st.paths.serverDir) { toast('Сначала задайте папку сервера во вкладке «Настройки».'); return; }
+    showModal(head(fresh ? 'Установка сервера' : 'Обновление сервера') + '<div class="mb">' +
+        (fresh ? '<div class="warn">' + ic('warn') + '<div><b>Сервер ещё не установлен</b>SteamCMD скачает сервер Rust (около 10 ГБ) в папку <span class="mono">' + esc(st.paths.installDir) + '</span>. Строку запуска сервера нужно будет задать во вкладке «Настройки».</div></div>' : '') +
+        '<div class="grp"><span class="lbl">Что обновить</span>' +
+        radio('what', 'all', 'Rust и Oxide', 'Rust через SteamCMD, затем Oxide с GitHub (после обновления Rust Oxide нужно ставить заново).', true) +
+        (fresh ? '' : radio('what', 'rust', 'Только Rust', 'Без Oxide: Oxide после этого придётся установить отдельно.', false)) +
+        (s.oxide ? radio('what', 'oxide', 'Только Oxide', 'Скачать последний релиз Oxide и распаковать поверх файлов сервера.', false) : '') + '</div>' +
+        (fresh ? '' : '<div class="grp"><span class="lbl">Бэкап перед обновлением</span>' +
+        radio('bk', 'data', 'Только данные (рекомендуется)', 'Сохранения, карта, плагины, конфиги Oxide и всё, что не скачивается из Steam. Быстро и компактно.', s.scheduleBackup !== 'full' && s.scheduleBackup !== 'none') +
+        radio('bk', 'full', 'Вся папка сервера', 'Полная копия, включая файлы игры (несколько гигабайт, дольше).', s.scheduleBackup === 'full') +
+        radio('bk', 'none', 'Не делать бэкап', 'Если обновление пойдёт не так, вернуться будет не к чему.', false) + '</div>') +
+        (run ? '<div class="warn">' + ic('warn') + '<div><b>Сервер запущен</b>Перед обновлением мир будет сохранён, а сервер остановлен. Если обновление завершится без ошибок, сервер запустится снова. Если сбой случится после начала замены файлов, сервер останется остановленным.</div></div>' : '') +
+        checkbox('u-only', 'Обновлять, только если есть новые версии', 'Сначала проверить версии. Если всё актуально, сервер не будет остановлен.', false) +
+        '<div class="err" id="u-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="u-no">Отмена</button><button type="button" id="u-ok">Далее…</button></div>');
+    $('#u-no').onclick = hideModal;
+    $('#u-ok').onclick = () => {
+        const o = { what: radioVal('what') || 'all', backup: fresh ? 'none' : radioVal('bk'), onlyNeeded: $('#u-only').checked };
+        if (!o.backup) { $('#u-err').textContent = 'Выберите, делать ли бэкап.'; return; }
+        confirmUpdate(o, fresh, run);
+    };
+}
+function confirmUpdate(o, fresh, run) {
+    const bk = { data: 'Перед обновлением будет создан бэкап данных.', full: 'Перед обновлением будет создан полный бэкап папки сервера.', none: 'Бэкап создаваться НЕ будет.' }[o.backup];
+    showModal(head('Подтвердите ' + (fresh ? 'установку' : 'обновление')) + '<div class="mb">' +
+        '<div class="warn red">' + ic('warn') + '<div><b>Файлы сервера будут заменены</b>' + (o.what === 'oxide' ? 'Файлы Oxide будут перезаписаны файлами из свежего релиза (ваши плагины, данные и конфиги в oxide/ не затрагиваются).' : 'SteamCMD заменит файлы сервера' + (S.settings.validate ? ' и проверит их целостность (изменённые файлы игры вернутся к оригиналам)' : '') + (o.what === 'all' ? ', затем будет установлен Oxide' : '') + '.') + ' ' + bk + (run ? ' Сервер будет остановлен.' : '') + '</div></div>' +
+        '<div class="fld"><label>Для подтверждения введите слово <b style="color:#fff">' + WORD + '</b></label><input type="text" id="x-word" class="typed" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="err" id="x-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="x-back">Назад</button><button class="btn red" type="button" id="x-ok" disabled>' + (fresh ? 'Установить' : 'Обновить') + '</button></div>');
+    const w = $('#x-word');
+    w.oninput = () => { $('#x-ok').disabled = w.value.trim().toUpperCase() !== WORD; };
+    $('#x-back').onclick = openUpdate;
+    $('#x-ok').onclick = async () => {
+        $('#x-ok').disabled = true;
+        try { await api('run', { confirm: true, what: o.what, backup: o.backup, onlyNeeded: o.onlyNeeded }); hideModal(); toast('Запущено.'); S.jobId = null; S.lines = []; load(); }
+        catch (e) { $('#x-err').textContent = e.message; $('#x-ok').disabled = false; }
+    };
+    w.focus();
+}
+$('#b-upd').onclick = openUpdate;
+
+// ---- настройки ----
+function openSettings() {
+    if (guard() || !S.settings) return;
+    const s = S.settings;
+    showModal(head('Настройки обновления') + '<div class="mb">' +
+        '<div class="fld"><label>Ветка Steam</label><input type="text" id="s-branch" autocomplete="off" spellcheck="false" value="' + esc(s.branch) + '"><div class="hint"><span class="mono">public</span> — обычная. Для предварительных версий укажите имя ветки, например <span class="mono">staging</span>.</div></div>' +
+        '<div class="fld"><label>Пароль ветки</label><input type="text" id="s-bpw" autocomplete="off" spellcheck="false" placeholder="' + (s.hasBranchPassword ? 'задан — не меняется, если пусто' : 'не нужен для обычных веток') + '"></div>' +
+        checkbox('s-val', 'Проверять файлы (validate)', 'Как в вашем update_script: докачивает повреждённые файлы, но возвращает к оригиналу изменённые файлы игры.', s.validate) +
+        checkbox('s-ox', 'Устанавливать и обновлять Oxide', 'Скачивается с GitHub (OxideMod/Oxide.Rust). Ваши плагины, данные и конфиги в oxide/ не перезаписываются.', s.oxide) +
+        '<div class="grp"><span class="lbl">Канал Oxide</span>' + radio('ch', 'release', 'Релизы', 'Последний стабильный релиз.', s.oxideChannel !== 'prerelease') + radio('ch', 'prerelease', 'Включая предварительные', 'Самая свежая версия, в том числе пробная.', s.oxideChannel === 'prerelease') + '</div>' +
+        checkbox('s-chk', 'Проверять наличие обновлений при запуске панели', 'Панель один раз проверит версии Rust и Oxide при старте. Если выключено, проверка только по кнопке «Проверить обновления».', s.checkOnStart !== false) +
+        checkbox('s-start', 'Запускать сервер после обновления', 'Если сервер был запущен до обновления.', s.startAfter) +
+        '<div class="fld"><label>Папка установки Rust (необязательно)</label><input type="text" id="s-inst" autocomplete="off" spellcheck="false" value="' + esc(s.installDir) + '"><div class="hint">Пусто — взять из строки запуска (Настройки), иначе <span class="mono">rustds</span> внутри папки сервера. Относительный путь считается от папки сервера.</div></div>' +
+        '<div class="fld"><label>Папка SteamCMD (необязательно)</label><input type="text" id="s-steam" autocomplete="off" spellcheck="false" value="' + esc(s.steamDir) + '"><div class="hint">Пусто — <span class="mono">steam</span> внутри папки сервера.</div></div>' +
+        '<div class="grp"><span class="lbl">Обновление по расписанию (задание «Обновление» в планировщике)</span>' +
+        radio('sb', 'data', 'Бэкап: только данные', '', s.scheduleBackup === 'data') + radio('sb', 'full', 'Бэкап: вся папка сервера', '', s.scheduleBackup === 'full') + radio('sb', 'none', 'Без бэкапа', '', s.scheduleBackup === 'none') + '</div>' +
+        checkbox('s-only', 'По расписанию обновлять, только если есть новые версии', 'Иначе задание перезапускает сервер при каждом запуске.', s.scheduleOnlyNeeded) +
+        '<div class="err" id="s-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="s-no">Отмена</button><button type="button" id="s-ok">Сохранить</button></div>');
+    $('#s-no').onclick = hideModal;
+    $('#s-ok').onclick = async () => {
+        const v = { branch: $('#s-branch').value.trim() || 'public', validate: $('#s-val').checked, oxide: $('#s-ox').checked, oxideChannel: radioVal('ch'), checkOnStart: $('#s-chk').checked, startAfter: $('#s-start').checked,
+            installDir: $('#s-inst').value.trim(), steamDir: $('#s-steam').value.trim(), scheduleBackup: radioVal('sb'), scheduleOnlyNeeded: $('#s-only').checked };
+        const pw = $('#s-bpw').value.trim(); if (pw) v.branchPassword = pw;
+        try { await api('settings', { settings: v }); hideModal(); toast('Настройки сохранены.'); load(); }
+        catch (e) { $('#s-err').textContent = e.message; }
+    };
+}
+$('#b-set').onclick = openSettings;
+
+load();
+</script>
+</body>
+</html>
