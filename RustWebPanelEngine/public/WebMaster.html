@@ -22,6 +22,12 @@
     .theme-b:hover { background: var(--hover-bg); opacity: 1; }
     .theme-b .i { width: 16px; height: 16px; --ic: url(/img/icons/sun.svg); }
     :root[data-theme="light"] .theme-b .i { --ic: url(/img/icons/moon.svg); }
+    .pow-b { color: var(--bad-strong); display: inline-flex; align-items: center; padding: 6px 10px; }
+    .pow-b:hover { background: var(--tint-bad2); color: var(--strong); }
+    .langs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+    .lang { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 10px 14px; font-weight: normal; }
+    .lang b { font-size: 15px; }
+    .lang .flag { width: 64px; height: 42px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(128,128,128,.45); display: block; }
     .lic-box { height: 200px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--border); border-radius: 8px; background: var(--input-bg); padding: 16px 20px; }
     .lic-prog { display: flex; align-items: center; gap: 10px; margin: 10px 0 6px; font-size: 11px; color: var(--text-muted); }
     .lic-prog .bar { flex: 1; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
@@ -88,6 +94,8 @@
     .dirs div { padding: 7px 10px; cursor: pointer; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--row-line); }
     .dirs div:hover { background: var(--hover-bg); }
     .dirs .i { width: 15px; height: 15px; color: var(--dir); }
+    .wz-card h2.ok-t { color: var(--ok); display: flex; align-items: center; gap: 8px; }
+    .ok-i { width: 22px; height: 22px; }
     .ok-t { color: var(--ok); } .bad-t { color: var(--bad); }
     ul.ck { padding-left: 18px; line-height: 1.7; }
     textarea { width: 100%; min-height: 110px; font-size: 12px; resize: vertical; }
@@ -96,9 +104,10 @@
 <body>
 <div class="wz">
     <div class="wz-top">
-        <div class="wz-logo"><b>Rust</b>Panel · мастер установки</div>
+        <div class="wz-logo"><b>RUST</b> WebPanel · мастер установки</div>
         <div class="sp"></div>
         <button class="theme-b" id="theme" title="Сменить тему: тёмная / светлая"><span class="i"></span></button>
+        <button class="theme-b pow-b" id="power" title="Выключить панель (сервер Rust будет сохранён и остановлен)"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg></button>
     </div>
     <div class="steps" id="steps"></div>
     <div class="wz-card" id="card"></div>
@@ -112,15 +121,15 @@
 const isWin = false;
 const CORE = ['server.hostname', 'server.identity', 'server.seed', 'server.worldsize', 'server.maxplayers', 'server.port', 'server.queryport', 'rcon.port', 'rcon.password', 'rcon.web'];
 const S = {
-    step: 'welcome', mode: null, mod: 'vanilla', dir: '', chk: null, bats: [], batIdx: -1, batText: '', rconMissing: false, flags: [], exe: '',
+    step: 'lang', lang: 'ru', mode: null, mod: 'vanilla', dir: '', chk: null, bats: [], batIdx: -1, batText: '', rconMissing: false, flags: [], exe: '',
     core: { 'server.hostname': 'My Rust Server', 'server.identity': 'rust_server', 'server.seed': RustParams.randomSeed(), 'server.worldsize': '3000', 'server.maxplayers': '10', 'server.port': '28015', 'server.queryport': '28016', 'rcon.port': '28017', 'rcon.password': RustParams.genPassword() },
     extras: { list: [{ key: 'server.level', value: 'Procedural Map' }] },
     prefs: { sysAutostart: false, serverAutostart: false, exitWhenClosed: true, syncPlugins: true },
     licMax: 0, licOk: false, licScroll: 0, egg: false, licHtml: '',
     srv: null, busy: false, job: null, lines: [], total: 0, jobId: null, showPw: false, installErr: '', applied: false
 };
-const STEP_NAMES = { welcome: 'Начало', license: 'Лицензия', goal: 'Цель', status: 'Сервер', install: 'Установка', existing: 'Папка сервера', params: 'Параметры', panel: 'Панель', confirm: 'Проверка', progress: 'Загрузка', finish: 'Готово' };
-const order = () => S.mode === 'existing' ? ['welcome', 'license', 'goal', 'status', 'existing', 'params', 'panel', 'confirm', 'finish'] : ['welcome', 'license', 'goal', 'status', 'install', 'params', 'panel', 'confirm', 'progress', 'finish'];
+const STEP_NAMES = { lang: 'Язык', welcome: 'Начало', license: 'Лицензия', goal: 'Цель', status: 'Сервер', install: 'Установка', existing: 'Папка сервера', params: 'Параметры', panel: 'Панель', confirm: 'Проверка', progress: 'Загрузка', finish: 'Готово' };
+const order = () => S.mode === 'existing' ? ['lang', 'welcome', 'license', 'goal', 'status', 'existing', 'params', 'panel', 'confirm', 'finish'] : ['lang', 'welcome', 'license', 'goal', 'status', 'install', 'params', 'panel', 'confirm', 'progress', 'finish'];
 
 async function api(op, body) {
     let r;
@@ -165,13 +174,14 @@ function fillFrom(params, flags) {
 
 // ---------- отрисовка ----------
 function render() {
-    const ord = order();
-    $('#steps').innerHTML = ord.map((s, i) => '<span class="' + (s === S.step ? 'on' : i < ord.indexOf(S.step) ? 'done' : '') + '">' + (i + 1) + '. ' + STEP_NAMES[s] + '</span>').join('');
+    const ord = order(), shown = ord.filter(s => s !== 'lang');   // страница выбора языка в нумерацию шагов не входит
+    $('#steps').style.display = S.step === 'lang' ? 'none' : '';
+    $('#steps').innerHTML = shown.map((s, i) => '<span class="' + (s === S.step ? 'on' : i < shown.indexOf(S.step) ? 'done' : '') + '">' + (i + 1) + '. ' + STEP_NAMES[s] + '</span>').join('');
     document.documentElement.style.overflow = '';
     const R = VIEWS[S.step]();
     $('#card').innerHTML = R.html;
     if (R.after) R.after();
-    const first = S.step === 'welcome', last = S.step === 'finish';
+    const first = S.step === 'lang', last = S.step === 'finish';
     const fromPanel = !!(S.srv && S.srv.done);   // мастер открыт из уже настроенной панели — можно вернуться
     $('#back').style.visibility = (first && !fromPanel) || last || (S.step === 'progress' && S.job && S.job.st === 'run') ? 'hidden' : 'visible';
     $('#back').innerHTML = ic('left') + (first ? 'Вернуться в панель' : 'Назад');
@@ -180,6 +190,14 @@ function render() {
     nb.disabled = S.busy || !!R.nextOff;
     nb.className = 'btn' + (R.nextBlue ? ' blue' : '');
 }
+const FLAGS = {
+    ru: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="9" height="6" fill="#fff"/><rect y="2" width="9" height="2" fill="#0039a6"/><rect y="4" width="9" height="2" fill="#d52b1e"/></svg>',
+    en: '<svg class="flag" viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="13"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>',
+    fr: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="3" height="6" fill="#0055a4"/><rect x="3" width="3" height="6" fill="#fff"/><rect x="6" width="3" height="6" fill="#ef4135"/></svg>',
+    it: '<svg class="flag" viewBox="0 0 9 6" aria-hidden="true"><rect width="3" height="6" fill="#009246"/><rect x="3" width="3" height="6" fill="#fff"/><rect x="6" width="3" height="6" fill="#ce2b37"/></svg>',
+    pt: '<svg class="flag" viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="#ff0000"/><rect width="12" height="20" fill="#006600"/><circle cx="12" cy="10" r="4.2" fill="#ffcc00"/><circle cx="12" cy="10" r="2.6" fill="#ff0000"/></svg>'
+};
+const LANGS = [['ru', 'Русский'], ['en', 'English'], ['fr', 'Français'], ['it', 'Italiano'], ['pt', 'Português']];
 function warnBox(t, red) { return '<div class="warn' + (red ? ' red' : '') + '">' + ic('warn', 'i') + '<div>' + t + '</div></div>'; }
 
 const mmss = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
@@ -208,8 +226,16 @@ function updateProgress() {
 setInterval(() => { const e = $('#elapsed'); if (e && S.job && S.job.st === 'run') e.textContent = mmss(Date.now() - (S.job.started || Date.now())); }, 1000);
 
 const VIEWS = {
+    lang() {
+        // пока работает только русский: остальные плитки ничего не делают (языки добавим позже)
+        return {
+            next: 'Начать',
+            html: '<h2>Выберите язык · Choose your language</h2><div class="langs">' + LANGS.map(l => '<button class="opt lang' + (S.lang === l[0] ? ' sel' : '') + '" data-lang="' + l[0] + '" type="button">' + FLAGS[l[0]] + '<b>' + l[1] + '</b></button>').join('') + '</div>',
+            after() { document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => { if (b.dataset.lang === 'ru') { S.lang = 'ru'; render(); } }); }
+        };
+    },
     welcome() {
-        return { next: 'Начать', html: '<h2>Добро пожаловать в RustPanel</h2><p>Этот мастер за несколько шагов настроит панель и сервер Rust: найдёт или установит сервер, задаст параметры запуска и подключит к нему панель. После этого вам останется нажать кнопку «Запустить».</p><ul class="ck"><li>Можно подключить уже установленный сервер или установить новый.</li><li>Новый сервер скачивается через SteamCMD (это 6–12 ГБ), при желании сразу с Oxide или Carbon.</li><li>Все настройки потом можно изменить во вкладке «Настройки».</li></ul>' };
+        return { html: '<h2>Добро пожаловать в RUST WebPanel</h2><p>Этот мастер за несколько шагов настроит панель и сервер Rust: найдёт или установит сервер, задаст параметры запуска и подключит к нему панель. После этого вам останется нажать кнопку «Запустить».</p><ul class="ck"><li>Можно подключить уже установленный сервер или установить новый.</li><li>Новый сервер скачивается через SteamCMD (это 6–12 ГБ), при желании сразу с Oxide или Carbon.</li><li>Все настройки потом можно изменить во вкладке «Настройки».</li></ul>' };
     },
     license() {
         return {
@@ -226,7 +252,7 @@ const VIEWS = {
     },
     status() {
         return {
-            nextOff: !S.mode, html: '<h2>Есть ли у вас сервер Rust на этом компьютере?</h2><div class="opts"><button class="opt' + (S.mode === 'existing' ? ' sel' : '') + '" data-m="existing" type="button"><b>' + ic('folder') + 'Да, сервер уже установлен</b><span class="muted">Укажите папку: мастер найдёт RustDedicated, прочитает параметры из вашего Start.bat и подключит панель.</span></button><button class="opt' + (S.mode === 'install' ? ' sel' : '') + '" data-m="install" type="button"><b>' + ic('dl') + 'Нет, установить новый сервер</b><span class="muted">Мастер скачает сервер Rust (и Oxide, если выберете) и настроит его.</span></button></div>',
+            nextOff: !S.mode, html: '<h2>Есть ли у вас сервер Rust на этом компьютере?</h2><div class="opts"><button class="opt' + (S.mode === 'existing' ? ' sel' : '') + '" data-m="existing" type="button"><b>' + ic('folder') + 'Да, сервер уже установлен</b><span class="muted">Укажите папку: мастер найдёт RustDedicated, прочитает параметры из вашего Start.bat и подключит панель.</span></button><button class="opt' + (S.mode === 'install' ? ' sel' : '') + '" data-m="install" type="button"><b>' + ic('dl') + 'Нет, установить новый сервер</b><span class="muted">Мастер скачает сервер Rust (и Oxide/Carbon, если выберете) и настроит его.</span></button></div>',
             after() { document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { S.mode = b.dataset.m; S.chk = null; render(); }); }
         };
     },
@@ -323,7 +349,7 @@ const VIEWS = {
         const pct = j && j.percent != null ? j.percent : null;
         return {
             next: 'Далее', nextOff: !ok,
-            html: '<h2><span id="pspin">' + (run ? '<span class="spin"></span>' : '') + '</span><span id="ptitle">' + progTitle() + '</span></h2>' +
+            html: '<h2' + (ok ? ' class="ok-t"' : '') + '><span id="pspin">' + (run ? '<span class="spin"></span>' : ok ? ic('check', 'ok-i') : '') + '</span><span id="ptitle">' + progTitle() + '</span></h2>' +
                 '<div id="pstep">' + progStep() + '</div>' +
                 '<div class="pbar' + (run ? (pct == null ? ' run ind' : ' run') : '') + '" id="pbar" data-st="' + (j ? j.st : 'none') + '"><div style="' + (run && pct == null ? '' : 'width:' + (ok ? 100 : pct || 0) + '%') + '"></div></div>' +
                 '<div class="now" id="pnow">' + esc(lastLine()) + '</div>' +
@@ -531,13 +557,29 @@ async function next() {
     if (S.step === 'progress') pollJob();
 }
 function back() {
-    if (S.step === 'welcome') { location.href = '/'; return; }
+    if (S.step === 'lang') { location.href = '/'; return; }
     const ord = order(), i = ord.indexOf(S.step);
     if (i > 0) { S.step = ord[i - 1]; render(); }
 }
 $('#next').onclick = next;
 $('#back').onclick = back;
 $('#theme').onclick = () => PanelTheme.toggle();
+// выключение панели прямо из мастера (как кнопка в самой панели)
+$('#power').onclick = async () => {
+    if (!Link.S.ctlUp) { toast('Нет связи с панелью.'); return; }
+    const p = Link.S.proc, srv = p === 'running' || p === 'orphan' || p === 'stopping', inst = S.job && S.job.st === 'run';
+    const msg = (inst ? 'Сейчас идёт установка сервера — она будет прервана.\n\n' : '') + (srv
+        ? 'Выключить панель? Сервер Rust будет сохранён и остановлен, затем панель закроется. Запустить её снова можно через Start-Panel.bat.'
+        : 'Выключить панель? Запустить её снова можно через Start-Panel.bat.');
+    if (!(await Dlg.confirm(msg, { title: 'Выключить панель', ok: 'Выключить', danger: true }))) return;
+    Link.send({ t: 'shutdown' });
+};
+let wasUp = false;
+Link.on('bye', () => toast('Панель выключается…'));
+Link.on('state', () => {
+    if (Link.S.bye && wasUp && !Link.S.ctlUp) toast('Панель выключена. Чтобы запустить её снова, откройте Start-Panel.bat.');
+    wasUp = Link.S.ctlUp;
+});
 
 (async function init() {
     Link.start();   // соединение с бэкендом: пока страница мастера открыта, панель не считает, что вкладок не осталось
