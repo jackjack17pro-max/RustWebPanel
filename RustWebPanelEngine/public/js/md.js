@@ -1,7 +1,7 @@
 'use strict';
 // Мини-отрисовщик Markdown для лицензионных текстов (заголовки, абзацы, списки, таблицы, **жирный**, *курсив*, `код`, <ссылки>)
 // + окно «Лицензия» с полным текстом (файл LICENSE в папке панели). Требует common.js (esc).
-const LICENSE_META = { '[GITHUB-URL]': 'будет опубликован позже', '[КОНТАКТ]': 'будет указан позже' };   // заполните, когда появятся репозиторий и контакт
+const LICENSE_META = { '[GITHUB-URL]': () => tt('common.license.githubSoon', 'будет опубликован позже'), '[КОНТАКТ]': () => tt('common.license.contactSoon', 'будет указан позже') };   // заполните, когда появятся репозиторий и контакт
 
 function mdInline(t) {
     return t.split('`').map((seg, i) => {
@@ -16,7 +16,7 @@ function mdInline(t) {
 // opts.egg — HTML, который раскрывается галочкой в строке, начинающейся с «☐ » (шуточный пункт)
 function mdRender(text, opts) {
     opts = opts || {};
-    for (const k in LICENSE_META) text = text.split(k).join(LICENSE_META[k]);
+    for (const k in LICENSE_META) text = text.split(k).join(LICENSE_META[k]());
     const L = String(text).replace(/\r/g, '').split('\n'), out = [];
     let para = [], list = [];
     const flush = () => {

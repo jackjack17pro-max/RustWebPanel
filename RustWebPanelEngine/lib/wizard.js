@@ -7,6 +7,7 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const { parse, tokenize, maskArgs } = require('./startbat');
+const { tr, setLang } = require('./i18n');
 
 const isWin = process.platform === 'win32';
 const EXE = isWin ? 'RustDedicated.exe' : 'RustDedicated';
@@ -59,15 +60,15 @@ function buildLine(exe, flags, params) {
 }
 
 function cleanParams(list) {
-    if (!Array.isArray(list)) throw new HttpErr(400, 'Неверный список параметров.');
+    if (!Array.isArray(list)) throw new HttpErr(400, tr('wizard_server.badParamList'));
     const out = [], seen = new Set();
     for (const p of list.slice(0, 300)) {
         const key = String(p && p.key || '').trim().replace(/^\+/, '');
         if (!key) continue;
-        if (!KEY_RE.test(key)) throw new HttpErr(400, 'Недопустимое имя параметра: «' + key + '». Имя — латиница, цифры, точка, дефис и подчёркивание, без пробелов.');
+        if (!KEY_RE.test(key)) throw new HttpErr(400, tr('wizard_server.badParamName', { key }));
         const value = String(p.value === undefined || p.value === null ? '' : p.value);
-        if (value.length > 500 || /[\r\n]/.test(value)) throw new HttpErr(400, 'Недопустимое значение параметра «' + key + '».');
-        if (seen.has(key.toLowerCase())) throw new HttpErr(400, 'Параметр «' + key + '» указан дважды.');
+        if (value.length > 500 || /[\r\n]/.test(value)) throw new HttpErr(400, tr('wizard_server.badParamValue', { key }));
+        if (seen.has(key.toLowerCase())) throw new HttpErr(400, tr('wizard_server.dupParam', { key }));
         seen.add(key.toLowerCase());
         out.push({ key, value });
     }
@@ -79,9 +80,9 @@ function cleanFlags(list) {
     for (const f of list.slice(0, 50)) {
         const name = String(f && f.name || '').trim();
         if (!name) continue;
-        if (!FLAG_RE.test(name)) throw new HttpErr(400, 'Недопустимый флаг: «' + name + '».');
+        if (!FLAG_RE.test(name)) throw new HttpErr(400, tr('wizard_server.badFlag', { name }));
         const value = String(f.value || '');
-        if (value.length > 500 || /[\r\n]/.test(value)) throw new HttpErr(400, 'Недопустимое значение флага «' + name + '».');
+        if (value.length > 500 || /[\r\n]/.test(value)) throw new HttpErr(400, tr('wizard_server.badFlagValue', { name }));
         out.push({ name, value });
     }
     return out;
@@ -129,19 +130,19 @@ class Wizard {
             if (isWin) { for (let c = 67; c <= 90; c++) { const d = String.fromCharCode(c) + ':\\'; if (fs.existsSync(d)) places.push({ name: d, path: d }); } }
             else places.push({ name: '/', path: '/' });
             const home = require('os').homedir();
-            if (home && fs.existsSync(home)) places.unshift({ name: 'Домашняя папка', path: home });
+            if (home && fs.existsSync(home)) places.unshift({ name: tr('wizard_server.placeHome'), path: home });
             // рабочий стол: у пользователей с OneDrive он лежит внутри OneDrive и может называться «Рабочий стол»
             const od = process.env.OneDrive || process.env.OneDriveConsumer || '';
             const desk = [od && path.join(od, 'Desktop'), od && path.join(od, 'Рабочий стол'), path.join(home, 'Desktop'), path.join(home, 'Рабочий стол')].filter(Boolean).find(d => { try { return fs.statSync(d).isDirectory(); } catch (e) { return false; } });
-            if (desk) places.unshift({ name: 'Рабочий стол', path: desk });
+            if (desk) places.unshift({ name: tr('wizard_server.placeDesktop'), path: desk });
             const par = path.dirname(this.root);
-            places.unshift({ name: 'Рядом с панелью', path: par });
+            places.unshift({ name: tr('wizard_server.placeBeside'), path: par });
             return { path: '', parent: null, dirs: places, places: true };
         }
         const abs = path.resolve(p);
         let ents;
         try { ents = await fsp.readdir(abs, { withFileTypes: true }); }
-        catch (e) { throw new HttpErr(400, e.code === 'ENOENT' ? 'Папка не найдена: ' + abs : e.code === 'EACCES' || e.code === 'EPERM' ? 'Нет доступа к папке: ' + abs : 'Не удалось открыть папку: ' + (e.message || e.code)); }
+        catch (e) { throw new HttpErr(400, e.code === 'ENOENT' ? tr('wizard_server.dirNotFound', { path: abs }) : e.code === 'EACCES' || e.code === 'EPERM' ? tr('wizard_server.noAccess', { path: abs }) : tr('wizard_server.cannotOpen', { err: e.message || e.code })); }
         const dirs = ents.filter(e => e.isDirectory() && !e.name.startsWith('$') && e.name !== 'System Volume Information')
             .map(e => ({ name: e.name, path: path.join(abs, e.name) })).sort((a, b) => a.name.localeCompare(b.name, 'ru')).slice(0, 1000);
         const parent = isRoot(abs) ? '' : path.dirname(abs);
@@ -151,14 +152,14 @@ class Wizard {
     // ---- проверка выбранной папки ----
     async check(mode, p) {
         p = String(p || '').trim();
-        if (!p) throw new HttpErr(400, 'Укажите папку.');
-        if (!path.isAbsolute(p)) throw new HttpErr(400, 'Нужен полный путь, например ' + (isWin ? 'D:\\RustServer' : '/srv/rust') + '.');
+        if (!p) throw new HttpErr(400, tr('wizard_server.needFolder'));
+        if (!path.isAbsolute(p)) throw new HttpErr(400, tr('wizard_server.needAbsolute', { example: isWin ? 'D:\\RustServer' : '/srv/rust' }));
         const abs = path.resolve(p);
         const out = { ok: true, path: abs, warnings: [], exists: fs.existsSync(abs) };
         if (mode === 'existing') {
-            if (!out.exists || !fs.statSync(abs).isDirectory()) throw new HttpErr(400, 'Папка не найдена: ' + abs);
+            if (!out.exists || !fs.statSync(abs).isDirectory()) throw new HttpErr(400, tr('wizard_server.dirNotFound', { path: abs }));
             const found = this._findExe(abs);
-            if (!found) throw new HttpErr(400, 'В этой папке не найден ' + EXE + ' (искал в самой папке и на один уровень глубже). Укажите папку, где лежит сервер.');
+            if (!found) throw new HttpErr(400, tr('wizard_server.noExe', { exe: EXE }));
             out.exe = found.rel; out.installDir = found.dir;
             // выбрана сама папка с RustDedicated (например D:\rust_server\rustds), а файл запуска лежит на уровень выше: рабочей папкой сервера
             // делаем родительскую (там Start.bat, backups и т.п.), а путь к exe считаем от неё
@@ -167,7 +168,7 @@ class Wizard {
                 const upBats = this._scanBats(up);
                 if (upBats.length) {
                     out.path = up; out.exe = path.basename(abs) + path.sep + EXE; out.bats = upBats;
-                    out.note = 'Файл запуска лежит выше, поэтому папкой сервера выбрана ' + up + ' (сам сервер: ' + abs + ').';
+                    out.note = tr('wizard_server.noteBatAbove', { up, path: abs });
                     out.oxide = fs.existsSync(path.join(abs, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll'));
                     return out;
                 }
@@ -176,24 +177,24 @@ class Wizard {
             out.bats = this._scanBats(abs);
             return out;
         }
-        if (isRoot(abs)) throw new HttpErr(400, 'Нельзя ставить сервер в корень диска. Выберите или создайте папку, например ' + path.join(abs, 'RustServer') + '.');
+        if (isRoot(abs)) throw new HttpErr(400, tr('wizard_server.noRoot', { example: path.join(abs, 'RustServer') }));
         if (out.exists) {
             const st = fs.statSync(abs);
-            if (!st.isDirectory()) throw new HttpErr(400, 'Это файл, а не папка: ' + abs);
+            if (!st.isDirectory()) throw new HttpErr(400, tr('wizard_server.isFile', { path: abs }));
             const names = fs.readdirSync(abs);
             out.empty = names.length === 0;
             if (names.some(n => n.toLowerCase() === EXE.toLowerCase()) || fs.existsSync(path.join(abs, 'rustds', EXE))) out.hasServer = true;
-            else if (!out.empty) out.warnings.push('Папка не пуста (файлов и папок: ' + names.length + '). Сервер будет установлен в подпапку rustds, остальные файлы не затрагиваются.');
+            else if (!out.empty) out.warnings.push(tr('wizard_server.warnNotEmpty', { n: names.length }));
         } else out.empty = true;
         const anc = nearestExisting(abs);
-        if (!anc) throw new HttpErr(400, 'Путь недоступен: ' + abs);
-        try { fs.accessSync(anc, fs.constants.W_OK); } catch (e) { throw new HttpErr(400, 'Нет прав на запись в ' + anc + '. Выберите другую папку.'); }
+        if (!anc) throw new HttpErr(400, tr('wizard_server.pathUnavailable', { path: abs }));
+        try { fs.accessSync(anc, fs.constants.W_OK); } catch (e) { throw new HttpErr(400, tr('wizard_server.noWrite', { path: anc })); }
         // SteamCMD не умеет работать с такими путями (установка заканчивается ошибкой), поэтому это ошибка, а не предупреждение
-        if (/[^\x00-\x7F]/.test(abs)) throw new HttpErr(400, 'В пути есть не латинские символы (например, русские буквы): ' + abs + '\nSteamCMD не сможет установить сервер в такую папку. Выберите или создайте папку, в пути которой только латиница, цифры и знаки _ - (например, D:\\RustServer).');
-        if (/\s/.test(abs)) throw new HttpErr(400, 'В пути есть пробелы: ' + abs + '\nSteamCMD не сможет установить сервер в такую папку. Выберите или создайте папку без пробелов (например, D:\\RustServer).');
+        if (/[^\x00-\x7F]/.test(abs)) throw new HttpErr(400, tr('wizard_server.nonLatin', { path: abs }));
+        if (/\s/.test(abs)) throw new HttpErr(400, tr('wizard_server.spaces', { path: abs }));
         out.free = await freeSpace(abs);
         out.need = NEED_FREE;
-        if (out.free !== null && out.free < NEED_FREE) throw new HttpErr(400, 'Мало места на диске: свободно ' + Math.round(out.free / 1073741824 * 10) / 10 + ' ГБ, нужно не меньше ' + NEED_FREE / 1073741824 + ' ГБ.');
+        if (out.free !== null && out.free < NEED_FREE) throw new HttpErr(400, tr('wizard_server.lowSpace', { free: Math.round(out.free / 1073741824 * 10) / 10, need: NEED_FREE / 1073741824 }));
         return out;
     }
     _findExe(dir) {
@@ -223,9 +224,9 @@ class Wizard {
     // ---- разбор текста Start.bat ----
     parseText(text) {
         const r = parse(String(text || '').slice(0, 300000));
-        if (!r.exe) return { ok: false, error: 'В файле не найдена строка запуска RustDedicated.' };
+        if (!r.exe) return { ok: false, error: tr('wizard_server.batNoRust') };
         const { params, flags } = splitArgs(r.args);
-        if (!params.length) return { ok: false, error: 'Строка запуска найдена, но параметров вида +server.port в ней нет.' };
+        if (!params.length) return { ok: false, error: tr('wizard_server.batNoParams') };
         return { ok: true, exe: r.exe, params, flags, warnings: r.warnings };
     }
 
@@ -241,12 +242,12 @@ class Wizard {
     // ---- создание папки из окна выбора ----
     async mkdir(parent, name) {
         parent = String(parent || '').trim(); name = String(name || '').trim();
-        if (!parent || !path.isAbsolute(parent)) throw new HttpErr(400, 'Сначала откройте диск или папку, в которой нужно создать новую.');
-        if (!name) throw new HttpErr(400, 'Введите имя папки.');
-        if (name.length > 100 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || name === '.' || name === '..' || /[. ]$/.test(name)) throw new HttpErr(400, 'Недопустимое имя папки. Нельзя использовать символы < > : " / \\ | ? *, а также заканчивать имя точкой или пробелом.');
+        if (!parent || !path.isAbsolute(parent)) throw new HttpErr(400, tr('wizard_server.mkdirFirst'));
+        if (!name) throw new HttpErr(400, tr('wizard_server.mkdirName'));
+        if (name.length > 100 || /[<>:"/\\|?*\x00-\x1f]/.test(name) || name === '.' || name === '..' || /[. ]$/.test(name)) throw new HttpErr(400, tr('wizard_server.mkdirBad'));
         const abs = path.join(path.resolve(parent), name);
         try { await fsp.mkdir(abs); }
-        catch (e) { throw new HttpErr(400, e.code === 'EEXIST' ? 'Папка «' + name + '» уже существует.' : e.code === 'EACCES' || e.code === 'EPERM' ? 'Нет прав на создание папки здесь.' : 'Не удалось создать папку: ' + (e.message || e.code)); }
+        catch (e) { throw new HttpErr(400, e.code === 'EEXIST' ? tr('wizard_server.mkdirExists', { name }) : e.code === 'EACCES' || e.code === 'EPERM' ? tr('wizard_server.mkdirNoRights') : tr('wizard_server.mkdirFail', { err: e.message || e.code })); }
         return { ok: true, path: abs };
     }
 
@@ -254,32 +255,32 @@ class Wizard {
     async wipe(dir) {
         const abs = path.resolve(dir), panel = path.resolve(this.root);
         const inside = (a, b) => { const r = path.relative(a, b); return r === '' || (!!r && !r.startsWith('..') && !path.isAbsolute(r)); };
-        if (isRoot(abs)) throw new HttpErr(400, 'Корень диска очищать нельзя.');
-        if (inside(abs, panel)) throw new HttpErr(400, 'Эта папка содержит саму панель — очищать её нельзя. Выберите другую папку для сервера.');
-        if (inside(abs, require('os').homedir())) throw new HttpErr(400, 'Эту папку очищать нельзя (это ваша домашняя папка или она её содержит).');
-        if (!fs.existsSync(path.join(abs, EXE)) && !fs.existsSync(path.join(abs, 'rustds', EXE))) throw new HttpErr(400, 'В папке не найден сервер Rust — очистка отменена.');
-        let ents; try { ents = await fsp.readdir(abs); } catch (e) { throw new HttpErr(400, 'Не удалось прочитать папку: ' + e.message); }
+        if (isRoot(abs)) throw new HttpErr(400, tr('wizard_server.wipeRoot'));
+        if (inside(abs, panel)) throw new HttpErr(400, tr('wizard_server.wipePanel'));
+        if (inside(abs, require('os').homedir())) throw new HttpErr(400, tr('wizard_server.wipeHome'));
+        if (!fs.existsSync(path.join(abs, EXE)) && !fs.existsSync(path.join(abs, 'rustds', EXE))) throw new HttpErr(400, tr('wizard_server.wipeNoServer'));
+        let ents; try { ents = await fsp.readdir(abs); } catch (e) { throw new HttpErr(400, tr('wizard_server.wipeReadFail', { err: e.message })); }
         for (const n of ents) {
             try { await fsp.rm(path.join(abs, n), { recursive: true, force: true, maxRetries: 3, retryDelay: 300 }); }
-            catch (e) { throw new HttpErr(400, 'Не удалось удалить «' + n + '»: ' + (e.code === 'EBUSY' || e.code === 'EPERM' ? 'файл занят (закройте программы, использующие папку, и сервер Rust)' : e.message)); }
+            catch (e) { throw new HttpErr(400, tr('wizard_server.wipeDelFail', { name: n, reason: e.code === 'EBUSY' || e.code === 'EPERM' ? tr('wizard_server.wipeBusy') : e.message })); }
         }
     }
 
     // ---- применение настроек ----
     async apply(body) {
         const mode = body.mode === 'existing' ? 'existing' : body.mode === 'install' ? 'install' : null;
-        if (!mode) throw new HttpErr(400, 'Не выбран вариант: существующий сервер или установка.');
-        if (this.proc.state !== 'stopped') throw new HttpErr(409, 'Сначала остановите сервер Rust.');
-        if (this.updater.job && this.updater.job.st === 'run') throw new HttpErr(409, 'Сейчас выполняется установка или обновление.');
+        if (!mode) throw new HttpErr(400, tr('wizard_server.noMode'));
+        if (this.proc.state !== 'stopped') throw new HttpErr(409, tr('wizard_server.stopServer'));
+        if (this.updater.job && this.updater.job.st === 'run') throw new HttpErr(409, tr('wizard_server.jobRunning'));
         const chk = await this.check(mode, body.dir);
         const params = cleanParams(body.params), flags = cleanFlags(body.flags);
         const find = (k) => params.find(p => p.key.toLowerCase() === k);
         const pw = find('rcon.password'), port = find('rcon.port');
-        if (!pw || !pw.value) throw new HttpErr(400, 'Не задан пароль RCON (rcon.password): без него панель не сможет управлять сервером.');
-        if (!port || !/^\d{1,5}$/.test(port.value) || +port.value < 1 || +port.value > 65535) throw new HttpErr(400, 'Укажите корректный порт RCON (rcon.port, 1–65535).');
+        if (!pw || !pw.value) throw new HttpErr(400, tr('wizard_server.noRconPw'));
+        if (!port || !/^\d{1,5}$/.test(port.value) || +port.value < 1 || +port.value > 65535) throw new HttpErr(400, tr('wizard_server.badRconPort'));
         let exe;
         if (mode === 'install') {
-            if (body.mod === 'carbon') throw new HttpErr(400, 'Установка Carbon пока недоступна.');
+            if (body.mod === 'carbon') throw new HttpErr(400, tr('wizard_server.carbonNA'));
             if (body.wipe && chk.hasServer) await this.wipe(chk.path);
             exe = 'rustds' + path.sep + EXE;
             await fsp.mkdir(path.join(chk.path, 'rustds'), { recursive: true });
@@ -304,11 +305,11 @@ class Wizard {
     // Запуск установки Rust (+ Oxide): тот же Updater, что во вкладке «Обновление»; ход виден в /api/update/state
     async install() {
         const w = this.db.getSetting('wizard', null) || {};
-        if (w.mode !== 'install') throw new HttpErr(400, 'Установка не подготовлена: сначала примените настройки.');
-        if (this.updater.job && this.updater.job.st === 'run') throw new HttpErr(409, 'Установка уже выполняется.');
-        if (this.proc.state !== 'stopped') throw new HttpErr(409, 'Сначала остановите сервер Rust.');
+        if (w.mode !== 'install') throw new HttpErr(400, tr('wizard_server.notPrepared'));
+        if (this.updater.job && this.updater.job.st === 'run') throw new HttpErr(409, tr('wizard_server.installRunning'));
+        if (this.proc.state !== 'stopped') throw new HttpErr(409, tr('wizard_server.stopServer'));
         const p = this.updater.paths();
-        if (!p.serverDir || !fs.existsSync(p.serverDir)) throw new HttpErr(400, 'Папка сервера не найдена: ' + p.serverDir);
+        if (!p.serverDir || !fs.existsSync(p.serverDir)) throw new HttpErr(400, tr('wizard_server.serverDirMissing', { path: p.serverDir }));
         const run = this.updater.run({ what: 'all', backup: 'none', src: 'manual', oxide: !!w.oxide, save: false });
         let early = null;
         run.catch((e) => { early = e; });             // ошибки самой установки видны в журнале; здесь ловим только отказ на старте
@@ -329,19 +330,20 @@ class Wizard {
     async handle(req, res) {
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
+            setLang(req.headers['x-lang']);
             const u = new URL(req.url, 'http://localhost');
             const op = u.pathname.slice('/api/wizard/'.length);
             if (req.method === 'GET') {
                 if (op === 'state') return json(200, this.state());
                 if (op === 'browse') return json(200, Object.assign({ ok: true }, await this.browse(u.searchParams.get('path'))));
-                throw new HttpErr(404, 'Неизвестная операция.');
+                throw new HttpErr(404, tr('wizard_server.unknownOp'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('wizard_server.badMethod'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 512 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 512 * 1024) { reject(new HttpErr(413, tr('wizard_server.tooBig'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('wizard_server.badRequest'))); } });
                 req.on('error', reject);
             });
             if (op === 'mkdir') return json(200, await this.mkdir(body.parent, body.name));
@@ -352,9 +354,9 @@ class Wizard {
             if (op === 'install') return json(200, await this.install());
             if (op === 'finish') return json(200, this.finish());
             if (op === 'reopen') return json(200, this.reopen());
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('wizard_server.unknownOp'));
         } catch (e) {
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('wizard_server.errorPrefix', { msg: e && e.message }));
             if (res.headersSent) { res.destroy(); return; }
             json(err.code, { ok: false, error: err.message });
         }

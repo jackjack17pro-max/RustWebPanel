@@ -51,6 +51,7 @@ function createWeb(publicDir, getHttpCfg, getInfo, files, sched, backups, update
         if (worldmap && (req.url.startsWith('/api/worldmap/') || req.url.startsWith('/api/lang/'))) { worldmap.handle(req, res); return; }
         if (players && req.url.startsWith('/api/players/')) { players.handle(req, res); return; }
         if (addons && req.url.startsWith('/api/addons/')) { addons.handle(req, res); return; }
+        if (req.url === '/api/locales') { res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify({ list: require('./i18n').list() })); return; }
         if (wizard && req.url.startsWith('/api/wizard/')) { wizard.handle(req, res); return; }
         if (settings && req.url.startsWith('/api/settings/')) { settings.handle(req, res); return; }
         if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }

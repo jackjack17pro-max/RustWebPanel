@@ -20,7 +20,7 @@
     function info(key) {
         const c = (catalog || {})[key] || {};
         const pretty = key.split(/[._]/).filter(Boolean).map((p, i) => i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(' · ');
-        return { label: c.label || pretty || 'Новый параметр', desc: c.desc || 'Дополнительный параметр Rust. Его точное назначение зависит от версии сервера.', accepted: c.accepted || '', def: c.default === undefined ? '' : c.default, known: !!c.label || !!c.desc };
+        return { label: c.label || pretty || tt('params.newParam', 'Новый параметр'), desc: c.desc || tt('params.newParamDesc', 'Дополнительный параметр Rust. Его точное назначение зависит от версии сервера.'), accepted: c.accepted || '', def: c.default === undefined ? '' : c.default, known: !!c.label || !!c.desc };
     }
     function keys() { return Object.keys(catalog || {}).sort(); }
 
@@ -30,17 +30,17 @@
         const dl = 'pdl-' + Math.random().toString(36).slice(2);
         function render() {
             const rows = state.list.map((p, i) => hidden(p.key) ? '' :
-                '<div class="pe-row" data-i="' + i + '"><div class="pe-k"><input type="text" class="pk" value="' + esc(p.key) + '" list="' + dl + '" spellcheck="false" placeholder="имя параметра"></div>' +
-                '<div class="pe-v"><input type="text" class="pv" value="' + esc(p.value) + '" spellcheck="false" placeholder="значение"></div>' +
-                '<button type="button" class="btn ghost pd" title="Убрать параметр">' + ic('x') + '</button>' +
+                '<div class="pe-row" data-i="' + i + '"><div class="pe-k"><input type="text" class="pk" value="' + esc(p.key) + '" list="' + dl + '" spellcheck="false" placeholder="' + tt('params.keyPh', 'имя параметра') + '"></div>' +
+                '<div class="pe-v"><input type="text" class="pv" value="' + esc(p.value) + '" spellcheck="false" placeholder="' + tt('params.valuePh', 'значение') + '"></div>' +
+                '<button type="button" class="btn ghost pd" title="' + tt('params.remove', 'Убрать параметр') + '">' + ic('x') + '</button>' +
                 '<div class="pe-d hint">' + describe(p.key) + '</div></div>').join('');
             box.innerHTML = '<datalist id="' + dl + '">' + keys().map(k => '<option value="' + esc(k) + '">' + esc(info(k).label) + '</option>').join('') + '</datalist>' +
-                '<div class="pe-list">' + (rows || '<div class="hint">Дополнительных параметров нет.</div>') + '</div>' +
-                '<div class="pe-add"><input type="text" id="pa-k" list="' + dl + '" spellcheck="false" placeholder="Добавить параметр, например server.saveinterval"><button type="button" class="btn ghost" id="pa-b">' + ic('plus') + 'Добавить</button></div>';
+                '<div class="pe-list">' + (rows || '<div class="hint">' + tt('params.none', 'Дополнительных параметров нет.') + '</div>') + '</div>' +
+                '<div class="pe-add"><input type="text" id="pa-k" list="' + dl + '" spellcheck="false" placeholder="' + tt('params.addPh', 'Добавить параметр, например server.saveinterval') + '"><button type="button" class="btn ghost" id="pa-b">' + ic('plus') + tt('params.add', 'Добавить') + '</button></div>';
         }
         function describe(key) {
             const f = info(key);
-            return '<b>' + esc(f.label) + '.</b> ' + esc(f.desc) + (f.accepted ? ' <i>Допустимо: ' + esc(f.accepted) + (f.def !== '' ? '; по умолчанию: ' + esc(f.def) : '') + '.</i>' : '');
+            return '<b>' + esc(f.label) + '.</b> ' + esc(f.desc) + (f.accepted ? ' <i>' + esc(tt('params.allowed', 'Допустимо: {v}', { v: f.accepted })) + (f.def !== '' ? '; ' + esc(tt('params.default', 'по умолчанию: {v}', { v: f.def })) : '') + '.</i>' : '');
         }
         box.addEventListener('input', (e) => {
             const row = e.target.closest('.pe-row'); if (!row) return;
@@ -60,8 +60,8 @@
         function add() {
             const el = box.querySelector('#pa-k'); const k = el.value.trim().replace(/^\+/, '');
             if (!k) return;
-            if (!/^[A-Za-z0-9_.-]+$/.test(k)) { toast('Имя параметра — латиница, цифры, точка, дефис и подчёркивание.'); return; }
-            if (state.list.some(p => p.key.toLowerCase() === k.toLowerCase())) { toast('Параметр «' + k + '» уже есть.'); return; }
+            if (!/^[A-Za-z0-9_.-]+$/.test(k)) { toast(tt('params.badName', 'Имя параметра — латиница, цифры, точка, дефис и подчёркивание.')); return; }
+            if (state.list.some(p => p.key.toLowerCase() === k.toLowerCase())) { toast(tt('params.exists', 'Параметр «{k}» уже есть.', { k })); return; }
             const f = info(k);
             state.list.push({ key: k, value: f.known && f.def !== '' ? String(f.def).replace(/^TRUE$/, 'true').replace(/^FALSE$/, 'false') : '' });
             render();

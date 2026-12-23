@@ -39,7 +39,7 @@ const pubmap = require('./lib/pubmap');
 const worldmap = require('./lib/worldmap');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.12.5';
+const VERSION = '0.13.0';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });

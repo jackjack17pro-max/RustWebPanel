@@ -13,6 +13,8 @@
     };
 })();
 
+// Перевод с запасным русским текстом: страницы, которые ещё не перешли на I18n (не вызвали I18n.load), показывают русский
+const tt = (key, ru, params) => (window.I18n && I18n.ready ? window.t(key, params) : ru.replace(/\{(\w+)\}/g, (m, k) => params && params[k] !== undefined ? params[k] : m));
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Иконка = файл /img/icons/<имя>.svg (одноцветный), красится цветом текста (currentColor).
@@ -73,8 +75,8 @@ const Dlg = (() => {
         return p;
     }
     return {
-        alert: (text, o) => open(Object.assign({ title: 'Сообщение', text: String(text), ok: 'ОК' }, o)),
-        confirm: (text, o) => open(Object.assign({ title: 'Подтверждение', text: String(text), ok: 'ОК', cancel: 'Отмена' }, o)),
-        prompt: (text, value, o) => open(Object.assign({ title: 'Ввод', text: String(text), value: value == null ? '' : String(value), input: true, ok: 'ОК', cancel: 'Отмена' }, o))
+        alert: (text, o) => open(Object.assign({ title: tt('common.dlgMessage', 'Сообщение'), text: String(text), ok: tt('common.ok', 'ОК') }, o)),
+        confirm: (text, o) => open(Object.assign({ title: tt('common.dlgConfirm', 'Подтверждение'), text: String(text), ok: tt('common.ok', 'ОК'), cancel: tt('common.cancel', 'Отмена') }, o)),
+        prompt: (text, value, o) => open(Object.assign({ title: tt('common.dlgInput', 'Ввод'), text: String(text), value: value == null ? '' : String(value), input: true, ok: tt('common.ok', 'ОК'), cancel: tt('common.cancel', 'Отмена') }, o))
     };
 })();
