@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Управление</title>
+<title data-i18n="control.title">Управление</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/base.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .ctl-bar { flex: none; display: flex; align-items: center; gap: 8px; padding: 12px 14px; }
@@ -81,17 +82,17 @@
 </head>
 <body>
     <div class="box ctl-bar">
-        <button id="btn-start" class="btn-act btn-start" onclick="serverAction('start')"><span class="i " style="--ic:url(/img/icons/play.svg)"></span>Запуск</button>
-        <button id="btn-stop" class="btn-act btn-stop" onclick="serverAction('stop')" disabled><span class="i " style="--ic:url(/img/icons/stop.svg)"></span>Остановка</button>
-        <button id="btn-kill" class="btn-act btn-kill" onclick="serverAction('kill')" disabled><span class="i " style="--ic:url(/img/icons/x.svg)"></span>Резкая остановка</button>
-        <button id="btn-restart" class="btn-act btn-restart" onclick="serverAction('restart')" disabled><span class="i " style="--ic:url(/img/icons/refresh.svg)"></span>Перезапуск</button>
-        <button id="btn-save" class="btn-act btn-neutral" onclick="serverSave()" disabled title="Команда server.save"><span class="i " style="--ic:url(/img/icons/save.svg)"></span>Сохранить мир</button>
+        <button id="btn-start" class="btn-act btn-start" onclick="serverAction('start')"><span class="i " style="--ic:url(/img/icons/play.svg)"></span><span data-i18n="control.start">Запуск</span></button>
+        <button id="btn-stop" class="btn-act btn-stop" onclick="serverAction('stop')" disabled><span class="i " style="--ic:url(/img/icons/stop.svg)"></span><span data-i18n="control.stop">Остановка</span></button>
+        <button id="btn-kill" class="btn-act btn-kill" onclick="serverAction('kill')" disabled><span class="i " style="--ic:url(/img/icons/x.svg)"></span><span data-i18n="control.kill">Резкая остановка</span></button>
+        <button id="btn-restart" class="btn-act btn-restart" onclick="serverAction('restart')" disabled><span class="i " style="--ic:url(/img/icons/refresh.svg)"></span><span data-i18n="control.restart">Перезапуск</span></button>
+        <button id="btn-save" class="btn-act btn-neutral" onclick="serverSave()" disabled data-i18n-title="control.saveTip" title="Команда server.save"><span class="i " style="--ic:url(/img/icons/save.svg)"></span><span data-i18n="control.save">Сохранить мир</span></button>
         <div class="addr" id="addr">
-            <button type="button" class="addr-btn" id="addr-btn" onclick="addrToggle(event)" title="Адрес для подключения к серверу"><span class="i" id="addr-ic" style="--ic:url(/img/icons/globe.svg)"></span><span class="mono" id="addr-val">—</span><span class="i" style="--ic:url(/img/icons/down.svg)"></span></button>
-            <button type="button" class="addr-copy" id="addr-copy" onclick="addrCopy()" title="Скопировать адрес с портом"><span class="i" id="addr-cic" style="--ic:url(/img/icons/fm-copy.svg)"></span></button>
+            <button type="button" class="addr-btn" id="addr-btn" onclick="addrToggle(event)" data-i18n-title="control.addrTip" title="Адрес для подключения к серверу"><span class="i" id="addr-ic" style="--ic:url(/img/icons/globe.svg)"></span><span class="mono" id="addr-val">—</span><span class="i" style="--ic:url(/img/icons/down.svg)"></span></button>
+            <button type="button" class="addr-copy" id="addr-copy" onclick="addrCopy()" data-i18n-title="control.addrCopyTip" title="Скопировать адрес с портом"><span class="i" id="addr-cic" style="--ic:url(/img/icons/fm-copy.svg)"></span></button>
             <div class="addr-list" id="addr-list"></div>
         </div>
-        <div id="status-indicator" class="status disconnected">Выключен</div>
+        <div id="status-indicator" class="status disconnected" data-i18n="control.status.off">Выключен</div>
     </div>
 
     <div class="box res-strip">
@@ -105,36 +106,36 @@
         <div class="res-cell">
             <div class="res-head">NET</div>
             <div class="res-val"><span id="net-in">↓ —</span><span id="net-out">↑ —</span></div>
-            <div class="res-sub" id="net-tot">получено — · отдано —</div>
+            <div class="res-sub" id="net-tot" data-i18n="control.res.netTotalNone">получено — · отдано —</div>
         </div>
         <div class="res-cell">
             <div class="res-head">DISK</div>
             <div class="res-val"><span id="disk-r">R —</span><span id="disk-w">W —</span></div>
-            <div class="res-sub" id="disk-tot">прочитано — · записано —</div>
+            <div class="res-sub" id="disk-tot" data-i18n="control.res.diskTotalNone">прочитано — · записано —</div>
         </div>
-        <button class="btn-graph" onclick="toggleCharts(true)" title="Графики нагрузки"><span class="i " style="--ic:url(/img/icons/chart.svg)"></span></button>
+        <button class="btn-graph" onclick="toggleCharts(true)" data-i18n-title="control.res.graphTip" title="Графики нагрузки"><span class="i " style="--ic:url(/img/icons/chart.svg)"></span></button>
     </div>
 
     <div class="dashboard-grid">
         <div class="card">
-            <div class="card-title">Игроки онлайн</div>
+            <div class="card-title" data-i18n="control.cards.players">Игроки онлайн</div>
             <div class="card-value" id="val-players">- / -</div>
-            <div class="card-subtext" id="val-joining">В очереди: -</div>
+            <div class="card-subtext" id="val-joining">-</div>
         </div>
         <div class="card">
-            <div class="card-title">Производительность</div>
+            <div class="card-title" data-i18n="control.cards.perf">Производительность</div>
             <div class="card-value" id="val-fps">- FPS</div>
-            <div class="card-subtext" id="val-entities">Объектов: -</div>
+            <div class="card-subtext" id="val-entities">-</div>
         </div>
         <div class="card">
-            <div class="card-title">Сервер</div>
+            <div class="card-title" data-i18n="control.cards.server">Сервер</div>
             <div class="card-value" id="val-hostname">---</div>
-            <div class="card-subtext" id="val-uptime">Аптайм: --</div>
+            <div class="card-subtext" id="val-uptime" data-i18n="control.cards.uptimeNone">Аптайм: --</div>
         </div>
         <div class="card">
-            <div class="card-title">Карта</div>
+            <div class="card-title" data-i18n="control.cards.map">Карта</div>
             <div class="card-value" id="val-map">---</div>
-            <div class="card-subtext" id="val-seed">Seed: --</div>
+            <div class="card-subtext" id="val-seed" data-i18n="control.cards.seedNone">Seed: --</div>
         </div>
     </div>
 
@@ -142,19 +143,19 @@
     <div class="proc-console">
         <div class="dots"><i></i><i></i><i></i></div>
         <div class="proc-log" id="proc-log"></div>
-        <div class="proc-input"><span>Rust:&gt;</span><input type="text" id="proc-cmd" placeholder="Введите команду ..." onkeydown="procCmdKey(event)" disabled></div>
-        <div class="proc-foot"><input type="checkbox" id="proc-auto" checked> <b>Автопрокрутка</b></div>
+        <div class="proc-input"><span>Rust:&gt;</span><input type="text" id="proc-cmd" data-i18n-ph="control.console.placeholder" placeholder="Введите команду ..." onkeydown="procCmdKey(event)" disabled></div>
+        <div class="proc-foot"><input type="checkbox" id="proc-auto" checked> <b data-i18n="control.console.autoscroll">Автопрокрутка</b></div>
     </div>
 
 <!-- Графики нагрузки -->
 <div id="chart-modal" onclick="if (event.target === this) toggleCharts(false)">
     <div class="chart-box">
-        <div class="chart-head">Нагрузка сервера<button onclick="toggleCharts(false)"><span class="i " style="--ic:url(/img/icons/x.svg)"></span></button></div>
+        <div class="chart-head"><span data-i18n="control.charts.title">Нагрузка сервера</span><button onclick="toggleCharts(false)"><span class="i " style="--ic:url(/img/icons/x.svg)"></span></button></div>
         <div class="chart-grid">
             <div class="chart-card"><div class="ct">CPU</div><canvas id="ch-cpu"></canvas></div>
             <div class="chart-card"><div class="ct">MEM</div><canvas id="ch-mem"></canvas></div>
-            <div class="chart-card"><div class="ct">NET <span style="color:var(--ok2)">↓ входящая</span><span style="color:var(--yellow)">↑ исходящая</span></div><canvas id="ch-net"></canvas></div>
-            <div class="chart-card"><div class="ct">DISK <span style="color:var(--ok2)">R чтение</span><span style="color:var(--yellow)">W запись</span></div><canvas id="ch-disk"></canvas></div>
+            <div class="chart-card"><div class="ct">NET <span style="color:var(--ok2)" data-i18n="control.charts.in">↓ входящая</span><span style="color:var(--yellow)" data-i18n="control.charts.out">↑ исходящая</span></div><canvas id="ch-net"></canvas></div>
+            <div class="chart-card"><div class="ct">DISK <span style="color:var(--ok2)" data-i18n="control.charts.read">R чтение</span><span style="color:var(--yellow)" data-i18n="control.charts.write">W запись</span></div><canvas id="ch-disk"></canvas></div>
         </div>
     </div>
 </div>
@@ -173,13 +174,13 @@ const executeRcon = (cmd) => Link.rconSend(cmd);
 function setServerStatus(state) {
     const indicator = document.getElementById('status-indicator');
     const view = {
-        running: ['Работает', 'connected'],
-        loading: ['Загружается', 'loading'],
-        stopping: ['Останавливается', 'loading'],
-        nobackend: ['Нет связи с панелью', 'disconnected'],
-        paneloff: ['Панель выключена', 'disconnected'],
-        off: ['Выключен', 'disconnected']
-    }[state] || ['Выключен', 'disconnected'];
+        running: [t('control.status.running'), 'connected'],
+        loading: [t('control.status.loading'), 'loading'],
+        stopping: [t('control.status.stopping'), 'loading'],
+        nobackend: [t('control.status.nobackend'), 'disconnected'],
+        paneloff: [t('control.status.paneloff'), 'disconnected'],
+        off: [t('control.status.off'), 'disconnected']
+    }[state] || [t('control.status.off'), 'disconnected'];
     indicator.textContent = view[0];
     indicator.className = 'status ' + view[1];
 }
@@ -212,12 +213,12 @@ function refreshAll() { refreshStatus(); updateServerControls(); }
 async function serverAction(action) {
     const messages = {
         start: null,
-        stop: 'Сервер сохранит мир и остановится. Продолжить?',
-        kill: 'Резкая остановка немедленно завершит процесс сервера. Несохранённые данные будут потеряны. Продолжить?',
-        restart: 'Сервер будет сохранён, остановлен и запущен заново. Продолжить?'
+        stop: t('control.confirm.stop'),
+        kill: t('control.confirm.kill'),
+        restart: t('control.confirm.restart')
     };
-    const titles = { stop: 'Остановка сервера', kill: 'Резкая остановка', restart: 'Перезапуск сервера' };
-    if (messages[action] && !(await Dlg.confirm(messages[action], { title: titles[action], ok: 'Продолжить', danger: action !== 'restart' }))) return;
+    const titles = { stop: t('control.confirm.stopTitle'), kill: t('control.confirm.killTitle'), restart: t('control.confirm.restartTitle') };
+    if (messages[action] && !(await Dlg.confirm(messages[action], { title: titles[action], ok: t('control.confirm.ok'), danger: action !== 'restart' }))) return;
     // сервер запущен не из панели: управлять процессом нельзя, можно только попросить его выйти
     if (action === 'stop' && Link.S.proc === 'stopped') { executeRcon('quit'); return; }
     Link.send({ t: action });
@@ -226,7 +227,7 @@ async function serverAction(action) {
 function serverSave() {
     if (!rconOpen()) return;
     executeRcon('server.save');
-    toast('Команда сохранения мира отправлена.');
+    toast(t('control.saveSent'));
 }
 
 // ---------- Нагрузка: CPU, MEM, NET, DISK ----------
@@ -238,13 +239,13 @@ const netAcc = { inT: 0, outT: 0, t: 0 };
 
 function fmtBytes(n) {
     if (n == null || isNaN(n)) return '—';
-    const u = ['B', 'KiB', 'MiB', 'GiB', 'TiB'];
+    const u = ['b', 'kib', 'mib', 'gib', 'tib'].map(k => t('common.units.' + k));
     let i = 0;
     while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
     return n.toFixed(i === 0 ? 0 : 1) + ' ' + u[i];
 }
 
-const fmtSpeed = (n) => n == null ? '—' : fmtBytes(n) + '/s';
+const fmtSpeed = (n) => n == null ? '—' : t('common.units.perSec', { v: fmtBytes(n) });
 const fmtPct = (n) => n.toFixed(0) + '%';
 
 // Принимает любые из полей hs; отсутствующие остаются прежними. Байты и байты/с.
@@ -262,10 +263,10 @@ function renderStats() {
     document.getElementById('mem-txt').textContent = fmtBytes(hs.mem);
     document.getElementById('net-in').textContent = '↓ ' + fmtSpeed(hs.netIn);
     document.getElementById('net-out').textContent = '↑ ' + fmtSpeed(hs.netOut);
-    document.getElementById('net-tot').textContent = `получено ${fmtBytes(hs.netInTotal)} · отдано ${fmtBytes(hs.netOutTotal)}`;
+    document.getElementById('net-tot').textContent = t('control.res.netTotal', { in: fmtBytes(hs.netInTotal), out: fmtBytes(hs.netOutTotal) });
     document.getElementById('disk-r').textContent = 'R ' + fmtSpeed(hs.diskR);
     document.getElementById('disk-w').textContent = 'W ' + fmtSpeed(hs.diskW);
-    document.getElementById('disk-tot').textContent = `прочитано ${fmtBytes(hs.diskRTotal)} · записано ${fmtBytes(hs.diskWTotal)}`;
+    document.getElementById('disk-tot').textContent = t('control.res.diskTotal', { r: fmtBytes(hs.diskRTotal), w: fmtBytes(hs.diskWTotal) });
     if (document.getElementById('chart-modal').classList.contains('open')) drawCharts();
 }
 
@@ -289,7 +290,7 @@ function drawChart(cv, series, fmt, fixedMax) {
     c.font = '10px Consolas';
     if (!any) {
         c.fillStyle = '#8a8d9b'; c.textAlign = 'center';
-        c.fillText('нет данных', w / 2, h / 2);
+        c.fillText(t('control.charts.noData'), w / 2, h / 2);
         return;
     }
     if (!max) max = 1; else if (!fixedMax) max *= 1.15;
@@ -353,7 +354,7 @@ function procAppend(lines) {
         ts.className = 'pl-ts';
         ts.textContent = '[' + fmtClock(l.ts) + '] ';
         d.appendChild(ts);
-        d.appendChild(document.createTextNode(l.src === 'sys' ? '[панель] ' + l.text : l.text));
+        d.appendChild(document.createTextNode(l.src === 'sys' ? t('control.console.panelPrefix') + ' ' + l.text : l.text));
         frag.appendChild(d);
     }
     procLogEl.appendChild(frag);
@@ -373,7 +374,7 @@ function adDraw() {
     document.getElementById('addr-ic').style.setProperty('--ic', 'url(/img/icons/' + (cur && cur.pub ? 'globe' : 'home') + '.svg)');
     document.getElementById('addr-list').innerHTML = AD.items.map((it, i) =>
         '<button type="button" class="addr-it' + (it.ip ? '' : ' na') + (cur && it.ip === cur.ip ? ' sel' : '') + '" data-i="' + i + '"' + (it.name ? ' title="' + it.name.replace(/"/g, '') + '"' : '') + '>' +
-        '<span class="i" style="--ic:url(/img/icons/' + (it.pub ? 'globe' : 'home') + '.svg)"></span><span>' + it.label + '</span><span class="ip">' + (it.ip || 'не определён') + '</span></button>').join('');
+        '<span class="i" style="--ic:url(/img/icons/' + (it.pub ? 'globe' : 'home') + '.svg)"></span><span>' + it.label + '</span><span class="ip">' + (it.ip || t('control.addrNone')) + '</span></button>').join('');
 }
 async function adLoad(refresh) {
     try {
@@ -381,8 +382,8 @@ async function adLoad(refresh) {
         if (!r.ok) return;
         AD.port = r.port;
         const keepPub = AD.items.find(x => x.pub);
-        AD.items = [{ pub: true, label: 'Публичный', ip: keepPub ? keepPub.ip : '' }];
-        r.local.forEach((x, i) => AD.items.push({ label: 'Локальный' + (i ? ' #' + (i + 1) : ''), ip: x.ip, name: x.name }));
+        AD.items = [{ pub: true, label: t('control.addrPublic'), ip: keepPub ? keepPub.ip : '' }];
+        r.local.forEach((x, i) => AD.items.push({ label: t('control.addrLocal') + (i ? ' #' + (i + 1) : ''), ip: x.ip, name: x.name }));
         adDraw();
     } catch { return; }
     try {
@@ -421,17 +422,17 @@ function procCmdKey(e) {
 }
 
 function renderSeed() {
-    document.getElementById('val-seed').textContent = mapSeed == null ? 'Seed: --' : `Seed: ${mapSeed}` + (mapSize ? ` (${mapSize}m)` : '');
+    document.getElementById('val-seed').textContent = mapSeed == null ? t('control.cards.seedNone') : t('control.cards.seed', { seed: mapSeed }) + (mapSize ? ` (${mapSize}m)` : '');
 }
 
 // Пока сервер не запущен (или остановился) показываем прочерки, а не последние значения
 function resetInfo() {
     mapSeed = mapSize = null;
     const set = (id, t) => { document.getElementById(id).textContent = t; };
-    set('val-players', '- / -'); set('val-joining', 'В очереди: -');
-    set('val-fps', '- FPS'); set('val-entities', 'Объектов: -');
-    set('val-hostname', '---'); set('val-uptime', 'Аптайм: --');
-    set('val-map', '---'); set('val-seed', 'Seed: --');
+    set('val-players', '- / -'); set('val-joining', t('control.cards.queue', { q: '-' }));
+    set('val-fps', '- FPS'); set('val-entities', t('control.cards.entities', { n: '-' }));
+    set('val-hostname', '---'); set('val-uptime', t('control.cards.uptimeNone'));
+    set('val-map', '---'); set('val-seed', t('control.cards.seedNone'));
 }
 
 function pollServer() {
@@ -450,14 +451,14 @@ function parseServerInfo(jsonStr) {
         }
 
         document.getElementById('val-players').textContent = `${info.Players} / ${info.MaxPlayers}`;
-        document.getElementById('val-joining').textContent = `В очереди: ${info.Queued != null ? info.Queued : 0} · Подключается: ${info.Joining}`;
+        document.getElementById('val-joining').textContent = t('control.cards.queueFull', { q: info.Queued != null ? info.Queued : 0, j: info.Joining });
         document.getElementById('val-fps').textContent = `${info.Framerate} FPS`;
-        document.getElementById('val-entities').textContent = `Объектов: ${info.EntityCount}`;
+        document.getElementById('val-entities').textContent = t('control.cards.entities', { n: info.EntityCount });
         document.getElementById('val-hostname').textContent = info.Hostname || 'Rust Server';
 
         const hours = Math.floor(info.Uptime / 3600);
         const mins = Math.floor((info.Uptime % 3600) / 60);
-        document.getElementById('val-uptime').textContent = `Аптайм: ${hours}ч ${mins}м`;
+        document.getElementById('val-uptime').textContent = t('control.cards.uptime', { h: hours, m: mins });
 
         document.getElementById('val-map').textContent = info.Map || 'Procedural';
         renderSeed();
@@ -511,6 +512,7 @@ Link.on('rcon-msg', (data) => {
 });
 
 // ---------- запуск ----------
+resetInfo();
 setServerStatus(Link.HAS_BACKEND ? 'loading' : 'nobackend');
 renderStats();
 updateServerControls();

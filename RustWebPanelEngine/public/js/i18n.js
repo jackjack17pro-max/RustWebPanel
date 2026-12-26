@@ -57,6 +57,17 @@
             root.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = fmt(e.dataset.i18nPh); });
         }
     };
+    // Первичная загрузка синхронная (маленькие локальные файлы): страницы могут сразу пользоваться t() без await.
+    function syncJson(code) {
+        try { const x = new XMLHttpRequest(); x.open('GET', '/locales/' + code.toUpperCase() + '.json', false); x.send(); if (x.status === 200) return JSON.parse(x.responseText); } catch (e) { /* нет файла */ }
+        return null;
+    }
+    (function init() {
+        cur = get(); ref = syncJson(REF) || {};
+        dict = cur === REF ? ref : (syncJson(cur) || (cur = REF, ref));
+        document.documentElement.lang = cur; ready = true;
+        document.addEventListener('DOMContentLoaded', () => window.I18n.apply(document));
+    })();
     window.t = (key, params) => fmt(key, params, false);
     window.tH = (key, params) => fmt(key, params, true);
 })();
