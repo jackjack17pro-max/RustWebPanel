@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
 const U = require('./util');
+const { tr, setLang } = require('./i18n');
 
 const GRACE_MS = 120 * 1000;          // опоздание больше этого — запуск считается пропущенным (панель была выключена)
 const HISTORY_MAX = 50;               // запусков в истории одного задания
@@ -15,8 +16,8 @@ const UPDATE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const CMDS = ['restart', 'start', 'stop', 'update', 'backup', 'rcon'];
 const REPEATS = ['none', 'forever', 'custom'];
 const UNITS = ['minute', 'hour', 'day', 'week', 'month'];
-const CMD_NAME = { restart: 'Перезапуск', start: 'Запуск', stop: 'Остановка', update: 'Обновление', backup: 'Бэкап', rcon: 'RCON-команда' };
-const WARN_TEXT = { restart: 'Сервер перезапустится через {min} мин.', stop: 'Сервер будет остановлен через {min} мин.', update: 'Сервер будет остановлен для обновления через {min} мин.' };
+const cmdName = (c) => tr('sched_server.cmd.' + c);
+const WARN_KEYS = { restart: 'sched_server.warn.restart', stop: 'sched_server.warn.stop', update: 'sched_server.warn.update' };
 
 class HttpErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
@@ -102,7 +103,7 @@ class Scheduler {
         this._load();
         // запуски, прерванные остановкой панели
         for (const id of Object.keys(this.history)) for (const r of this.history[id]) {
-            if (r.st === 'run') { r.st = 'err'; r.end = r.end || Date.now(); r.code = r.code === null ? -1 : r.code; r.out += '\n[Прервано: панель была остановлена во время выполнения]'; }
+            if (r.st === 'run') { r.st = 'err'; r.end = r.end || Date.now(); r.code = r.code === null ? -1 : r.code; r.out += '\n' + tr('sched_server.interrupted'); }
         }
         this._catchUp();
         this._flush();
@@ -115,13 +116,13 @@ class Scheduler {
             const j = this.db.loadSched();
             this.tasks = j.tasks.filter(t => t && typeof t.id === 'string' && CMDS.includes(t.cmd) && parseWall(t.wall));
             this.history = j.history;
-        } catch (e) { U.log('[планировщик] не удалось прочитать базу: ' + e.message); }
+        } catch (e) { U.log(tr('sched_server.logReadFail', { msg: e.message })); }
     }
     _save() { clearTimeout(this.saveT); this.saveT = setTimeout(() => this._flush(), 500); }
     _flush() {
         clearTimeout(this.saveT);
         try { this.db.saveSched(this.tasks, this.history); }
-        catch (e) { U.log('[планировщик] не удалось сохранить: ' + e.message); }
+        catch (e) { U.log(tr('sched_server.logSaveFail', { msg: e.message })); }
     }
 
     pub(t) {
@@ -134,7 +135,7 @@ class Scheduler {
     // ---- изменение заданий ----
     validate(b, old) {
         const bad = (m) => { throw new HttpErr(400, m); };
-        if (!b || typeof b !== 'object') bad('Некорректные данные.');
+        if (!b || typeof b !== 'object') bad(tr('sched_server.m01'));
         const t = {
             name: typeof b.name === 'string' ? b.name.trim() : '', cmd: b.cmd, rcon: typeof b.rcon === 'string' ? b.rcon.trim() : '', active: !!b.active,
             wall: String(b.wall || '').trim(), tz: b.tz || 'local', repeat: b.repeat, count: parseInt(b.count, 10), period: parseInt(b.period, 10), unit: b.unit,
@@ -143,25 +144,25 @@ class Scheduler {
             bkInclude: Array.isArray(b.bkInclude) ? b.bkInclude.filter(x => typeof x === 'string' && x && x.length < 260).slice(0, 200) : [],
             bkForce: b.bkForce !== false
         };
-        if (t.cmd === 'backup' && t.bkScope === 'custom' && !t.bkInclude.length) bad('Отметьте хотя бы одну папку для бэкапа.');
-        if (t.name.length > 128) bad('Название длиннее 128 символов.');
-        if (!CMDS.includes(t.cmd)) bad('Неизвестная команда.');
-        if (t.cmd === 'rcon' && (!t.rcon || t.rcon.length > 1000)) bad('Введите RCON-команду (до 1000 символов).');
-        if (!parseWall(t.wall)) bad('Дата должна быть в формате ГГГГ-ММ-ДД ЧЧ:ММ:СС.');
-        if (typeof t.tz !== 'string' || !validTz(t.tz)) bad('Неизвестный часовой пояс.');
-        if (!REPEATS.includes(t.repeat)) bad('Неверный режим повтора.');
-        if (!UNITS.includes(t.unit)) bad('Неверная единица периода.');
-        if (!(t.period >= 1 && t.period <= 10000)) bad('Период повтора: от 1 до 10000.');
-        if (!(t.count >= 1 && t.count <= 100000)) bad('Количество повторов: от 1 до 100000.');
-        if (!(t.warn >= 0 && t.warn <= 1440)) bad('Предупреждение: от 0 до 1440 минут.');
-        if (t.msg.length > 200) bad('Сообщение игрокам длиннее 200 символов.');
-        if (t.repeat === 'none' && t.active && wallToEpoch(t.wall, t.tz) < Date.now() - 1000 && (!old || old.wall !== t.wall || old.tz !== t.tz || old.done)) bad('Эта дата уже прошла: укажите время в будущем или включите повтор.');
+        if (t.cmd === 'backup' && t.bkScope === 'custom' && !t.bkInclude.length) bad(tr('sched_server.m02'));
+        if (t.name.length > 128) bad(tr('sched_server.m03'));
+        if (!CMDS.includes(t.cmd)) bad(tr('sched_server.m04'));
+        if (t.cmd === 'rcon' && (!t.rcon || t.rcon.length > 1000)) bad(tr('sched_server.m05'));
+        if (!parseWall(t.wall)) bad(tr('sched_server.m06'));
+        if (typeof t.tz !== 'string' || !validTz(t.tz)) bad(tr('sched_server.m07'));
+        if (!REPEATS.includes(t.repeat)) bad(tr('sched_server.m08'));
+        if (!UNITS.includes(t.unit)) bad(tr('sched_server.m09'));
+        if (!(t.period >= 1 && t.period <= 10000)) bad(tr('sched_server.m10'));
+        if (!(t.count >= 1 && t.count <= 100000)) bad(tr('sched_server.m11'));
+        if (!(t.warn >= 0 && t.warn <= 1440)) bad(tr('sched_server.m12'));
+        if (t.msg.length > 200) bad(tr('sched_server.m13'));
+        if (t.repeat === 'none' && t.active && wallToEpoch(t.wall, t.tz) < Date.now() - 1000 && (!old || old.wall !== t.wall || old.tz !== t.tz || old.done)) bad(tr('sched_server.m14'));
         return t;
     }
     save(body) {
         const old = body && body.id ? this.tasks.find(x => x.id === body.id) : null;
-        if (body && body.id && !old) throw new HttpErr(404, 'Задание не найдено.');
-        if (!old && this.tasks.length >= TASKS_MAX) throw new HttpErr(400, 'Слишком много заданий.');
+        if (body && body.id && !old) throw new HttpErr(404, tr('sched_server.m15'));
+        if (!old && this.tasks.length >= TASKS_MAX) throw new HttpErr(400, tr('sched_server.m16'));
         const nt = this.validate(body, old);
         const t = old || { id: 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), created: Date.now() };
         Object.assign(t, nt, { runsDone: 0, done: false });
@@ -173,7 +174,7 @@ class Scheduler {
     }
     remove(id) {
         const i = this.tasks.findIndex(x => x.id === id);
-        if (i < 0) throw new HttpErr(404, 'Задание не найдено.');
+        if (i < 0) throw new HttpErr(404, tr('sched_server.m15'));
         this.tasks.splice(i, 1); delete this.history[id];
         this._save();
     }
@@ -188,7 +189,7 @@ class Scheduler {
         }
     }
     _missed(t, now) {
-        this._addRun(t, { st: 'skip', start: t._at, end: now, code: null, src: 'Расписание', out: 'Запуск пропущен: панель была выключена в запланированное время.' });
+        this._addRun(t, { st: 'skip', start: t._at, end: now, code: null, src: 'schedule', out: tr('sched_server.missed') });
         this._finishOccurrence(t, now);
     }
     _finishOccurrence(t, now) {     // после запуска или пропуска: что дальше
@@ -203,11 +204,11 @@ class Scheduler {
         for (const t of this.tasks) {
             if (!t.active || t.done) continue;
             if (t._k !== t.wall + '|' + t.tz) this._cache(t);
-            if (t.warn > 0 && WARN_TEXT[t.cmd] && now < t._at) this._warnCheck(t, now);
+            if (t.warn > 0 && WARN_KEYS[t.cmd] && now < t._at) this._warnCheck(t, now);
             if (now < t._at) continue;
             if (this.running.has(t.id)) continue;
             if (now - t._at > GRACE_MS) { this._missed(t, now); continue; }
-            this.run(t, 'Расписание', true);
+            this.run(t, 'schedule', true);
         }
     }
     _warnCheck(t, now) {
@@ -223,14 +224,14 @@ class Scheduler {
     }
     _say(t, mins) {
         if (this.proc.state === 'stopped' || !this.rcon.isOpen) return;
-        const text = (t.msg || WARN_TEXT[t.cmd]).replace(/\{min\}/g, String(mins)).replace(/["\r\n]/g, ' ');
+        const text = (t.msg || tr(WARN_KEYS[t.cmd])).replace(/\{min\}/g, String(mins)).replace(/["\r\n]/g, ' ');
         this.rcon.command('say "' + text + '"', 5000).catch(() => {});
-        U.log('[планировщик] предупреждение игрокам: ' + text);
+        U.log(tr('sched_server.logWarn', { text }));
     }
 
     // ---- выполнение ----
     _addRun(t, r) {
-        const run = Object.assign({ id: Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12), st: 'run', start: Date.now(), end: null, code: null, src: 'Расписание', out: '' }, r);
+        const run = Object.assign({ id: Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12), st: 'run', start: Date.now(), end: null, code: null, src: 'schedule', out: '' }, r);
         const h = this.history[t.id] || (this.history[t.id] = []);
         h.push(run);
         if (h.length > HISTORY_MAX) h.splice(0, h.length - HISTORY_MAX);
@@ -238,10 +239,10 @@ class Scheduler {
         return run;
     }
     run(t, src, scheduled) {
-        if (this.running.has(t.id)) throw new HttpErr(409, 'Это задание уже выполняется.');
+        if (this.running.has(t.id)) throw new HttpErr(409, tr('sched_server.m17'));
         this.running.add(t.id);
         const run = this._addRun(t, { src });
-        const say = (line) => { if (run.out.length < OUT_MAX) run.out += (run.out ? '\n' : '') + line; if (run.out.length >= OUT_MAX) run.out = run.out.slice(0, OUT_MAX) + '\n[вывод обрезан]'; };
+        const say = (line) => { if (run.out.length < OUT_MAX) run.out += (run.out ? '\n' : '') + line; if (run.out.length >= OUT_MAX) run.out = run.out.slice(0, OUT_MAX) + '\n' + tr('sched_server.outCut'); };
         const when = Date.now();
         this.queue = this.queue.then(async () => {
             let code = 0, st = 'ok';
@@ -250,60 +251,60 @@ class Scheduler {
                 if (r && r.skip) st = 'skip';
             } catch (e) {
                 st = 'err'; code = e && typeof e.exitCode === 'number' ? e.exitCode : 1;
-                say('Ошибка: ' + (e && e.message ? e.message : e));
+                say(tr('sched_server.error', { msg: String(e && e.message ? e.message : e) }));
             }
             run.st = st; run.code = st === 'skip' ? null : code; run.end = Date.now();
             this.running.delete(t.id);
             if (scheduled && this.tasks.includes(t)) this._finishOccurrence(t, Date.now());
             this._flush();
-            U.log('[планировщик] «' + (t.name || CMD_NAME[t.cmd]) + '»: ' + (st === 'ok' ? 'выполнено' : st === 'skip' ? 'пропущено' : 'ошибка') + ' (' + Math.round((run.end - when) / 1000) + ' с)');
+            U.log(tr('sched_server.logDone', { name: t.name || cmdName(t.cmd), st: tr('sched_server.st.' + (st === 'ok' || st === 'skip' ? st : 'err')), s: Math.round((run.end - when) / 1000) }));
         });
         return run;
     }
     async _exec(t, say) {
         const proc = this.proc, running = () => proc.state !== 'stopped';
         const needsServer = ['restart', 'stop', 'update', 'rcon', 'backup'].includes(t.cmd);
-        if (t.skipOff && needsServer && !running()) { say('Сервер выключен — задание пропущено (включён пропуск).'); return { skip: true }; }
+        if (t.skipOff && needsServer && !running()) { say(tr('sched_server.m22')); return { skip: true }; }
         const stopOpts = { save: t.save };
         switch (t.cmd) {
             case 'start': {
-                if (running()) { say('Сервер уже запущен.'); return; }
+                if (running()) { say(tr('sched_server.m23')); return; }
                 const r = proc.start(true);
-                if (!r.ok) throw new Error(r.error || 'не удалось запустить');
-                say('Сервер запускается (PID ' + proc.pid + ').');
+                if (!r.ok) throw new Error(r.error || tr('sched_server.startFail'));
+                say(tr('sched_server.starting', { pid: proc.pid }));
                 return;
             }
             case 'stop': {
-                if (!running()) { say('Сервер уже остановлен.'); return; }
-                say('Останавливаю сервер…');
+                if (!running()) { say(tr('sched_server.m24')); return; }
+                say(tr('sched_server.m25'));
                 await proc.stop(stopOpts);
-                if (proc.state !== 'stopped') throw new Error('сервер не остановился');
-                say('Сервер остановлен.');
+                if (proc.state !== 'stopped') throw new Error(tr('sched_server.m28'));
+                say(tr('sched_server.m26'));
                 return;
             }
             case 'restart': {
-                say(running() ? 'Перезапускаю сервер…' : 'Сервер был выключен — запускаю.');
-                const r = running() ? (await proc.stop(stopOpts), proc.state === 'stopped' ? await this._startWait() : { ok: false, error: 'сервер не остановился' }) : proc.start(true);
-                if (!r.ok) throw new Error(r.error || 'не удалось запустить');
-                say('Сервер запущен (PID ' + proc.pid + ').');
+                say(tr(running() ? 'sched_server.restarting' : 'sched_server.wasOff'));
+                const r = running() ? (await proc.stop(stopOpts), proc.state === 'stopped' ? await this._startWait() : { ok: false, error: tr('sched_server.m28') }) : proc.start(true);
+                if (!r.ok) throw new Error(r.error || tr('sched_server.startFail'));
+                say(tr('sched_server.started', { pid: proc.pid }));
                 return;
             }
             case 'rcon': {
-                if (!this.rcon.isOpen) throw new Error('RCON не подключён (сервер выключен или не отвечает).');
+                if (!this.rcon.isOpen) throw new Error(tr('sched_server.m29'));
                 const m = await this.rcon.command(t.rcon, 15000);
                 say('> ' + t.rcon);
                 const text = m && typeof m === 'object' ? (m.Message !== undefined ? m.Message : JSON.stringify(m)) : String(m || '');
-                say(text ? String(text).trim() : '(пустой ответ)');
+                say(text ? String(text).trim() : tr('sched_server.emptyReply'));
                 return;
             }
             case 'update': return this._update(t, say);
             case 'backup': {
-                if (!this.backups) throw new Error('Менеджер бэкапов недоступен.');
-                if (t.bkForce === false && running()) { say('Сервер запущен — бэкап пропущен (не включено «Всё равно создать бэкап»).'); return { skip: true }; }
+                if (!this.backups) throw new Error(tr('sched_server.m30'));
+                if (t.bkForce === false && running()) { say(tr('sched_server.m27')); return { skip: true }; }
                 const include = t.bkScope === 'oxide' ? ['oxide'] : (t.bkScope === 'custom' && t.bkInclude && t.bkInclude.length ? t.bkInclude : undefined);
-                say(include ? 'Создаю бэкап: ' + include.join(', ') + '…' : 'Создаю бэкап папки сервера…');
+                say(include ? tr('sched_server.backupInc', { list: include.join(', ') }) : tr('sched_server.backupAll'));
                 const r = await this.backups.create({ src: 'schedule', note: t.name || '', force: true, include, save: t.save !== false, wait: true, log: say });
-                say('Готово: бэкап ' + r.id + '.');
+                say(tr('sched_server.backupDone', { id: r.id }));
                 return;
             }
         }
@@ -313,43 +314,44 @@ class Scheduler {
         return this.proc.start(true);
     }
     async _update(t, say) {
-        if (!this.updater) throw new Error('Модуль обновления недоступен.');
+        if (!this.updater) throw new Error(tr('sched_server.m31'));
         const st = this.updater.settings;
-        say('Обновление сервера: бэкап — ' + ({ none: 'не делать', data: 'только данные', full: 'вся папка сервера' }[st.scheduleBackup]) + (st.scheduleOnlyNeeded ? ', только если есть новые версии' : '') + '.');
+        say(tr('sched_server.updInfo', { backup: tr('sched_server.bk.' + (['none', 'data', 'full'].includes(st.scheduleBackup) ? st.scheduleBackup : 'none')), only: st.scheduleOnlyNeeded ? tr('sched_server.onlyNew') : '' }));
         const r = await this.updater.run({ what: 'all', backup: st.scheduleBackup, onlyNeeded: st.scheduleOnlyNeeded, src: 'schedule', save: t.save !== false, log: say });
         if (r && r.skipped) return { skip: true };
     }
 
     // ---- HTTP ----
     async handle(req, res) {
+        setLang(req.headers['x-lang']);
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
             const u = new URL(req.url, 'http://localhost');
             const op = u.pathname.slice('/api/sched/'.length);
             if (req.method === 'GET') {
                 if (op === 'list') return json(200, { ok: true, now: Date.now(), tasks: this.list() });
-                if (op === 'history') { const id = u.searchParams.get('id'); if (!this.tasks.some(x => x.id === id)) throw new HttpErr(404, 'Задание не найдено.'); return json(200, { ok: true, runs: this.getHistory(id) }); }
-                throw new HttpErr(404, 'Неизвестная операция.');
+                if (op === 'history') { const id = u.searchParams.get('id'); if (!this.tasks.some(x => x.id === id)) throw new HttpErr(404, tr('sched_server.m15')); return json(200, { ok: true, runs: this.getHistory(id) }); }
+                throw new HttpErr(404, tr('sched_server.m18'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('sched_server.m19'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 256 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 256 * 1024) { reject(new HttpErr(413, tr('sched_server.m20'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('sched_server.m21'))); } });
                 req.on('error', reject);
             });
             if (op === 'save') return json(200, { ok: true, task: this.save(body.task) });
             if (op === 'delete') { this.remove(body.id); return json(200, { ok: true }); }
             if (op === 'run') {
                 const t = this.tasks.find(x => x.id === body.id);
-                if (!t) throw new HttpErr(404, 'Задание не найдено.');
-                this.run(t, 'Вручную', false);
+                if (!t) throw new HttpErr(404, tr('sched_server.m15'));
+                this.run(t, 'manual', false);
                 return json(200, { ok: true });
             }
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('sched_server.m18'));
         } catch (e) {
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('sched_server.error', { msg: String(e && e.message) }));
             if (res.headersSent) { res.destroy(); return; }
             json(err.code, { ok: false, error: err.message });
         }

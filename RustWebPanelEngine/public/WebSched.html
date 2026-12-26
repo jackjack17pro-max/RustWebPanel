@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Планировщик задач</title>
+<title data-i18n="sched.title">Планировщик задач</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/common.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -36,20 +37,21 @@
     <div class="bar">
         <button class="btn" id="b-add"></button>
         <button class="btn ghost" id="b-ref"></button>
-        <span class="note">Задания выполняются, пока запущена панель. Если панель была выключена в назначенное время, запуск пропускается</span>
+        <span class="note" data-i18n="sched.note">Задания выполняются, пока запущена панель. Если панель была выключена в назначенное время, запуск пропускается</span>
     </div>
     <div class="tbl-wrap">
         <table class="tbl">
-            <thead><tr><th>Задание</th><th>Расписание</th><th class="c-rep">Повтор</th><th>Статус</th><th>Действия</th></tr></thead>
+            <thead><tr><th data-i18n="sched.th.task">Задание</th><th data-i18n="sched.th.schedule">Расписание</th><th class="c-rep" data-i18n="sched.th.repeat">Повтор</th><th data-i18n="sched.th.status">Статус</th><th data-i18n="sched.th.actions">Действия</th></tr></thead>
             <tbody id="rows"></tbody>
         </table>
-        <div class="empty" id="empty">Заданий пока нет. Нажмите «Добавить», чтобы создать первое.</div>
+        <div class="empty" id="empty" data-i18n="sched.empty">Заданий пока нет. Нажмите «Добавить», чтобы создать первое.</div>
     </div>
 </div>
 <div class="ov" id="ov"></div>
 <div id="toast"></div>
 
 <script>
+const T = window.t, TH = window.tH;
 'use strict';
 // ---------- мелочи ----------
 const pad = (n, l) => String(n).padStart(l || 2, '0');
@@ -65,21 +67,20 @@ const rid = () => Math.random().toString(36).slice(2, 12) + Math.random().toStri
 
 // ---------- справочники ----------
 const CMDS = {
-    restart: { t: 'Перезапуск', col: '#f26b1d', ic: 'refresh', hint: 'Сохранит мир, остановит сервер и запустит его снова.' },
-    start: { t: 'Запуск', col: '#3f9d2b', ic: 'play', hint: 'Запустит сервер, если он выключен.' },
-    stop: { t: 'Остановка', col: '#d23a3f', ic: 'stop', hint: 'Сохранит мир и остановит сервер.' },
-    update: { t: 'Обновление', col: '#1c9fe0', ic: 'dl', hint: 'Сделает бэкап, остановит сервер, обновит Rust (SteamCMD) и Oxide и снова включит сервер. Параметры — на вкладке «Обновление».' },
-    backup: { t: 'Бэкап', col: '#8b5cf6', ic: 'arc', hint: 'Создаст резервную копию (по настройкам вкладки «Бэкапы»).' },
-    rcon: { t: 'RCON-команда', col: '#5b6070', ic: 'term', hint: 'Отправит указанную команду на сервер через RCON.' }
+    restart: { t: T('sched.cmd.restart'), col: '#f26b1d', ic: 'refresh', hint: T('sched.hint.restart') },
+    start: { t: T('sched.cmd.start'), col: '#3f9d2b', ic: 'play', hint: T('sched.hint.start') },
+    stop: { t: T('sched.cmd.stop'), col: '#d23a3f', ic: 'stop', hint: T('sched.hint.stop') },
+    update: { t: T('sched.cmd.update'), col: '#1c9fe0', ic: 'dl', hint: T('sched.hint.update') },
+    backup: { t: T('sched.cmd.backup'), col: '#8b5cf6', ic: 'arc', hint: T('sched.hint.backup') },
+    rcon: { t: T('sched.cmd.rcon'), col: '#5b6070', ic: 'term', hint: T('sched.hint.rcon') }
 };
 const CMD_OPTS = Object.keys(CMDS).map(k => [k, CMDS[k].t]);
-const TZ_OPTS = [['local', 'Время сервера (локальное)'], ['UTC', 'UTC'], ['Europe/Minsk', 'Europe/Minsk (UTC+3)'], ['Europe/Moscow', 'Europe/Moscow (UTC+3)'], ['Europe/Kyiv', 'Europe/Kyiv'],
+const TZ_OPTS = [['local', T('sched.tz.local')], ['UTC', 'UTC'], ['Europe/Minsk', 'Europe/Minsk (UTC+3)'], ['Europe/Moscow', 'Europe/Moscow (UTC+3)'], ['Europe/Kyiv', 'Europe/Kyiv'],
     ['Europe/Berlin', 'Europe/Berlin'], ['Europe/London', 'Europe/London'], ['Asia/Almaty', 'Asia/Almaty'], ['Asia/Yekaterinburg', 'Asia/Yekaterinburg'],
     ['Asia/Novosibirsk', 'Asia/Novosibirsk'], ['Asia/Vladivostok', 'Asia/Vladivostok'], ['America/New_York', 'America/New_York']];
-const UNIT_OPTS = [['minute', 'минута'], ['hour', 'час'], ['day', 'день'], ['week', 'неделя'], ['month', 'месяц']];
-const UNIT_F = { minute: ['минуту', 'минуты', 'минут'], hour: ['час', 'часа', 'часов'], day: ['день', 'дня', 'дней'], week: ['неделю', 'недели', 'недель'], month: ['месяц', 'месяца', 'месяцев'] };
-const STAT_OPTS = [['', 'Все статусы'], ['ok', 'Успешно'], ['err', 'Ошибка'], ['skip', 'Пропущено'], ['run', 'Выполняется']];
-const STAT_T = { ok: 'Успешно', err: 'Ошибка', skip: 'Пропущено', run: 'Выполняется' };
+const UNIT_OPTS = ['minute', 'hour', 'day', 'week', 'month'].map(u => [u, T('sched.unit.' + u)]);
+const STAT_OPTS = [['', T('sched.st.all')], ['ok', T('sched.st.ok')], ['err', T('sched.st.err')], ['skip', T('sched.st.skip')], ['run', T('sched.st.run')]];
+const STAT_T = { ok: T('sched.st.ok'), err: T('sched.st.err'), skip: T('sched.st.skip'), run: T('sched.st.run') };
 
 // ---------- данные (хранятся и выполняются бэкендом панели) ----------
 let tasks = [];
@@ -87,16 +88,16 @@ let loadErr = '';
 async function api(method, op, data) {
     let r;
     try {
-        if (method === 'GET') r = await fetch('/api/sched/' + op + (data ? '?' + new URLSearchParams(data) : ''), { cache: 'no-store' });
-        else r = await fetch('/api/sched/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(data || {}) });
-    } catch (e) { throw new Error('Нет связи с панелью.'); }
+        if (method === 'GET') r = await fetch('/api/sched/' + op + (data ? '?' + new URLSearchParams(data) : ''), { cache: 'no-store', headers: { 'X-Lang': I18n.lang } });
+        else r = await fetch('/api/sched/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(data || {}) });
+    } catch (e) { throw new Error(T('common.noLink')); }
     let j = null;
     try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || ('Ошибка ' + r.status));
+    if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
     return j;
 }
 async function load(manual) {
-    try { tasks = (await api('GET', 'list')).tasks; loadErr = ''; if (manual) toast('Список обновлён.'); }
+    try { tasks = (await api('GET', 'list')).tasks; loadErr = ''; if (manual) toast(T('sched.m.01')); }
     catch (e) { loadErr = e.message; if (manual) toast(e.message); }
     render();
 }
@@ -140,20 +141,20 @@ function Num(host, min, val) {
     return { get: () => { clamp(); return +inp.value; }, set: v => { inp.value = v; }, disable(b) { host.classList.toggle('dis', b); inp.disabled = b; bm.disabled = b; bp.disabled = b; } };
 }
 
-const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const MONTHS = T('sched.months').split('\n');
 function DateTime(host, val) {
     host.classList.add('dt');
-    host.innerHTML = '<div class="dt-in"><input type="text" placeholder="ГГГГ-ММ-ДД ЧЧ:ММ:СС" autocomplete="off"><button type="button" tabindex="-1">' + ic('cal') + '</button></div>' +
-        '<div class="dt-pop"><div class="dt-top"><input type="text" class="pd" placeholder="ГГГГ-ММ-ДД"><input type="text" class="pt" placeholder="ЧЧ:ММ:СС"></div>' +
+    host.innerHTML = '<div class="dt-in"><input type="text" placeholder="' + T('sched.m.02') + '" autocomplete="off"><button type="button" tabindex="-1">' + ic('cal') + '</button></div>' +
+        '<div class="dt-pop"><div class="dt-top"><input type="text" class="pd" placeholder="' + T('sched.m.03') + '"><input type="text" class="pt" placeholder="' + T('sched.m.04') + '"></div>' +
         '<div class="dt-nav"><span><button type="button" data-n="-12">' + ic('dleft') + '</button><button type="button" data-n="-1">' + ic('left') + '</button></span><b class="pm"></b><span><button type="button" data-n="1">' + ic('right') + '</button><button type="button" data-n="12">' + ic('dright') + '</button></span></div>' +
-        '<div class="dt-grid"></div><div class="dt-foot"><button type="button" class="btn ghost" data-a="clear">Очистить</button><button type="button" class="btn ghost" data-a="now">Сейчас</button><button type="button" data-a="ok">Подтвердить</button></div></div>';
+        '<div class="dt-grid"></div><div class="dt-foot"><button type="button" class="btn ghost" data-a="clear">' + T('sched.m.05') + '</button><button type="button" class="btn ghost" data-a="now">' + T('sched.m.06') + '</button><button type="button" data-a="ok">' + T('sched.m.07') + '</button></div></div>';
     const main = $('.dt-in input', host), pd = $('.pd', host), pt = $('.pt', host), grid = $('.dt-grid', host), pm = $('.pm', host);
     let view = new Date(), chosen = null;   // chosen — {y,m,d}
     main.value = val || '';
     const render = () => {
         pm.textContent = MONTHS[view.getMonth()] + ' ' + view.getFullYear();
         const first = new Date(view.getFullYear(), view.getMonth(), 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
-        let h = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map(w => '<div class="wd">' + w + '</div>').join('');
+        let h = T('sched.weekdays').split('\n').map(w => '<div class="wd">' + w + '</div>').join('');
         const today = new Date();
         for (let i = 0; i < 42; i++) {
             const d = new Date(start); d.setDate(start.getDate() + i);
@@ -183,7 +184,7 @@ function DateTime(host, val) {
         else if (a.dataset.a === 'now') { const d = new Date(); chosen = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); view = new Date(d.getFullYear(), d.getMonth(), 1); pd.value = chosen; pt.value = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); render(); }
         else {
             const d = parseDT((pd.value + ' ' + pt.value).trim());
-            if (!d) { toast('Введите дату и время в формате ГГГГ-ММ-ДД ЧЧ:ММ:СС.'); return; }
+            if (!d) { toast(T('sched.m.08')); return; }
             main.value = fmtDT(d); host.classList.remove('open');
         }
     });
@@ -193,22 +194,22 @@ function DateTime(host, val) {
 
 // ---------- таблица ----------
 function repText(t) {
-    if (t.repeat === 'none') return ['Не повторяется', ''];
-    const sub = t.period === 1 ? 'раз в ' + UNIT_F[t.unit][0] : 'каждые ' + t.period + ' ' + UNIT_F[t.unit][plural(t.period, [0, 1, 2])];
-    return [t.repeat === 'forever' ? 'Бесконечно' : 'Повторов: ' + t.count, sub];
+    if (t.repeat === 'none') return [T('sched.rep.none'), ''];
+    const sub = t.period === 1 ? T('sched.once.' + t.unit) : T('sched.every.' + t.unit, { n: t.period });
+    return [t.repeat === 'forever' ? T('sched.rep.forever') : T('sched.rep.count', { n: t.count }), sub];
 }
 function render() {
     $('#rows').innerHTML = tasks.map(t => {
         const c = CMDS[t.cmd], r = repText(t);
-        const st = !t.active ? '<span class="badge off">Отключено</span>' : t.running ? '<span class="badge run">Выполняется</span>' : t.done ? '<span class="badge done">Выполнено</span>' : '<span class="badge on">Активно</span>';
+        const st = !t.active ? '<span class="badge off">' + T('sched.m.09') + '</span>' : t.running ? '<span class="badge run">' + T('sched.m.10') + '</span>' : t.done ? '<span class="badge done">' + T('sched.m.11') + '</span>' : '<span class="badge on">' + T('sched.m.12') + '</span>';
         return '<tr data-id="' + t.id + '"><td><div class="task"><div class="cic" style="background:' + c.col + '">' + ic(c.ic) + '</div><div><div class="tname">' + esc(t.name || c.t) + '</div>' +
             (t.name ? '<div class="sub">' + esc(c.t) + (t.cmd === 'rcon' ? ': ' + esc(t.rcon) : '') + '</div>' : t.cmd === 'rcon' ? '<div class="sub">' + esc(t.rcon) + '</div>' : '') + '</div></div></td>' +
             '<td><div class="mono">' + esc(t.wall) + '</div>' + (t.tz !== 'local' ? '<div class="sub">' + esc(t.tz) + '</div>' : '') + '</td><td class="c-rep"><div>' + r[0] + '</div><div class="sub">' + r[1] + '</div></td><td>' + st + '</td>' +
-            '<td><div class="acts"><button class="btn blue" data-a="edit">' + ic('edit') + 'Редактировать</button><button class="btn dark" data-a="hist">' + ic('eye') + 'Запуски</button><button class="btn red" data-a="del">' + ic('trash') + 'Удалить</button></div></td></tr>';
+            '<td><div class="acts"><button class="btn blue" data-a="edit">' + ic('edit') + T('sched.m.13') + '</button><button class="btn dark" data-a="hist">' + ic('eye') + T('sched.m.14') + '</button><button class="btn red" data-a="del">' + ic('trash') + T('sched.m.15') + '</button></div></td></tr>';
     }).join('');
     const em = $('#empty');
     em.style.display = tasks.length ? 'none' : 'block';
-    em.textContent = loadErr || 'Заданий пока нет. Нажмите «Добавить», чтобы создать первое.';
+    em.textContent = loadErr || T('sched.empty');
 }
 $('#rows').addEventListener('click', e => {
     const b = e.target.closest('[data-a]');
@@ -217,8 +218,8 @@ $('#rows').addEventListener('click', e => {
     if (!t) return;
     if (b.dataset.a === 'edit') openEdit(t); else if (b.dataset.a === 'hist') openHist(t); else confirmDel(t);
 });
-$('#b-add').innerHTML = ic('plus') + 'Добавить';
-$('#b-ref').innerHTML = ic('refresh') + 'Обновить';
+$('#b-add').innerHTML = ic('plus') + T('sched.m.16');
+$('#b-ref').innerHTML = ic('refresh') + T('sched.m.17');
 $('#b-add').onclick = () => openEdit(null);
 $('#b-ref').onclick = () => load(true);
 
@@ -238,26 +239,26 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && ov.classLi
 function openEdit(t) {
     const isNew = !t;
     const d = t || { name: '', cmd: 'restart', rcon: '', active: true, wall: (() => { const x = new Date(Date.now() + 3600e3); x.setMinutes(0, 0, 0); return fmtDT(x); })(), tz: 'local', repeat: 'none', count: 1, period: 1, unit: 'day', warn: 0, msg: '', save: true, skipOff: false, bkScope: 'all', bkInclude: [], bkForce: false };
-    showModal('<div class="mh"><span>' + (isNew ? 'Добавление' : 'Редактирование') + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' +
-        '<div class="fld"><label>Название</label><div class="cnt"><input type="text" id="e-name" maxlength="128" placeholder="Необязательное название"><span id="e-cnt">0 / 128</span></div></div>' +
-        '<div class="grid2"><div class="fld"><label>Команда</label><div id="e-cmd"></div></div><div class="fld"><label>Активно</label><div class="tg" id="e-act"><div class="sw"></div><span class="tt"></span></div></div></div>' +
-        '<div class="fld" id="e-rc-w" style="display:none"><label>RCON-команда</label><input type="text" id="e-rc" placeholder="Например: say Привет!" autocomplete="off"></div>' +
+    showModal('<div class="mh"><span>' + T(isNew ? 'sched.add' : 'sched.edit') + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' +
+        '<div class="fld"><label>' + T('sched.m.19') + '</label><div class="cnt"><input type="text" id="e-name" maxlength="128" placeholder="' + T('sched.m.18') + '"><span id="e-cnt">0 / 128</span></div></div>' +
+        '<div class="grid2"><div class="fld"><label>' + T('sched.m.20') + '</label><div id="e-cmd"></div></div><div class="fld"><label>' + T('sched.m.12') + '</label><div class="tg" id="e-act"><div class="sw"></div><span class="tt"></span></div></div></div>' +
+        '<div class="fld" id="e-rc-w" style="display:none"><label>' + T('sched.m.22') + '</label><input type="text" id="e-rc" placeholder="' + T('sched.m.21') + '" autocomplete="off"></div>' +
         '<div class="hint" id="e-hint" style="margin-top:-8px"></div>' +
-        '<div class="bk" id="e-bk" style="display:none"><div class="tg" id="e-bkf"><div class="sw"></div><span class="tt">Всё равно создать бэкап, если сервер запущен</span></div>' +
-        '<div class="hint" style="margin:-4px 0 0">Если выключено — при запущенном сервере бэкап будет пропущен. Если включено — панель выполнит <span class="mono">server.save</span> и сделает копию «на ходу», файлы могут оказаться неконсистентными.</div>' +
-        '<div class="scopes"><span class="lbl" style="margin:0">Что копировать</span>' +
-        [['all', 'Весь сервер', 'Папка сервера целиком (с учётом исключений из настроек бэкапов).'], ['oxide', 'Только Oxide', 'Папка <span class="mono">oxide</span>: плагины, конфиги, данные и языки.'], ['custom', 'Выбрать папки', 'Отметьте папки, которые нужно сохранить.']]
+        '<div class="bk" id="e-bk" style="display:none"><div class="tg" id="e-bkf"><div class="sw"></div><span class="tt">' + T('sched.m.23') + '</span></div>' +
+        '<div class="hint" style="margin:-4px 0 0">' + TH('sched.hint.bkForce') + '</div>' +
+        '<div class="scopes"><span class="lbl" style="margin:0">' + T('sched.m.26') + '</span>' +
+        [['all', T('sched.m.27'), T('sched.m.28')], ['oxide', T('sched.m.29'), TH('sched.scope.oxide')], ['custom', T('sched.m.32'), T('sched.m.33')]]
             .map(r => '<label class="cb"><input type="radio" name="bks" value="' + r[0] + '"><span class="bx rd"></span><span>' + r[1] + '<small>' + r[2] + '</small></span></label>').join('') +
         '</div><div class="ctree" id="e-tree" hidden></div></div>' +
-        '<div class="grid2"><div class="fld"><label>Дата</label><div id="e-date"></div></div><div class="fld"><label>Часовой пояс</label><div id="e-tz"></div></div></div>' +
-        '<div><span class="lbl">Повтор</span><div class="radios">' +
-        [['none', 'Не повторять'], ['forever', 'Повторять бесконечно'], ['custom', 'Другое']].map(r => '<label class="radio"><input type="radio" name="rep" value="' + r[0] + '"><span class="dot"></span>' + r[1] + '</label>').join('') + '</div></div>' +
-        '<div class="grid2"><div class="fld" id="e-cnt-w"><label>Количество повторов</label><div id="e-count"></div></div><div class="fld" id="e-per-w"><label>Период повтора</label><div class="per"><div id="e-period"></div><div id="e-unit"></div></div></div></div>' +
-        '<div><div class="adv-h" id="e-advh">' + ic('right') + '<span>Дополнительно</span></div><div class="adv" id="e-adv">' +
-        '<div class="grid2"><div class="fld"><label>Предупредить игроков за (мин, 0 — не предупреждать)</label><div id="e-warn"></div></div><div class="fld"><label>Сообщение игрокам</label><input type="text" id="e-msg" placeholder="Сервер перезапустится через {min} мин."></div></div>' +
-        '<div class="grid2"><div class="tg" id="e-save"><div class="sw"></div><span class="tt">Сохранить мир перед остановкой</span></div><div class="tg" id="e-skip"><div class="sw"></div><span class="tt">Пропускать, если сервер выключен</span></div></div>' +
-        '<div class="hint">Предупреждение отправляется в чат через RCON (команда say).</div></div></div>' +
-        '<div class="hint">«Количество повторов» — сколько раз задание повторится после первого запуска.</div><div class="err" id="e-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="e-close">Закрыть</button><button type="button" id="e-ok">Сохранить</button></div>');
+        '<div class="grid2"><div class="fld"><label>' + T('sched.m.34') + '</label><div id="e-date"></div></div><div class="fld"><label>' + T('sched.m.35') + '</label><div id="e-tz"></div></div></div>' +
+        '<div><span class="lbl">' + T('sched.m.36') + '</span><div class="radios">' +
+        [['none', T('sched.m.37')], ['forever', T('sched.m.38')], ['custom', T('sched.m.39')]].map(r => '<label class="radio"><input type="radio" name="rep" value="' + r[0] + '"><span class="dot"></span>' + r[1] + '</label>').join('') + '</div></div>' +
+        '<div class="grid2"><div class="fld" id="e-cnt-w"><label>' + T('sched.m.40') + '</label><div id="e-count"></div></div><div class="fld" id="e-per-w"><label>' + T('sched.m.41') + '</label><div class="per"><div id="e-period"></div><div id="e-unit"></div></div></div></div>' +
+        '<div><div class="adv-h" id="e-advh">' + ic('right') + '<span>' + T('sched.m.42') + '</span></div><div class="adv" id="e-adv">' +
+        '<div class="grid2"><div class="fld"><label>' + T('sched.m.44') + '</label><div id="e-warn"></div></div><div class="fld"><label>' + T('sched.m.45') + '</label><input type="text" id="e-msg" placeholder="' + T('sched.m.43') + '"></div></div>' +
+        '<div class="grid2"><div class="tg" id="e-save"><div class="sw"></div><span class="tt">' + T('sched.m.46') + '</span></div><div class="tg" id="e-skip"><div class="sw"></div><span class="tt">' + T('sched.m.47') + '</span></div></div>' +
+        '<div class="hint">' + T('sched.m.48') + '</div></div></div>' +
+        '<div class="hint">' + T('sched.m.49') + '</div><div class="err" id="e-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="e-close">' + T('sched.m.50') + '</button><button type="button" id="e-ok">' + T('sched.m.51') + '</button></div>');
     const name = $('#e-name'), rc = $('#e-rc'), msg = $('#e-msg');
     name.value = d.name; rc.value = d.rcon; msg.value = d.msg;
     const cnt = () => { $('#e-cnt').textContent = name.value.length + ' / 128'; };
@@ -268,7 +269,7 @@ function openEdit(t) {
         el.onclick = () => { val = !val; paint(); }; paint();
         return () => val;
     };
-    const getAct = tog('#e-act', d.active, v => v ? 'Активно' : 'Отключено');
+    const getAct = tog('#e-act', d.active, v => v ? T('sched.on') : T('sched.off'));
     const getSave = tog('#e-save', d.save), getSkip = tog('#e-skip', d.skipOff);
     const selCmd = Select($('#e-cmd'), CMD_OPTS, d.cmd, v => syncCmd());
     const syncCmd = () => { $('#e-rc-w').style.display = selCmd.value === 'rcon' ? '' : 'none'; $('#e-bk').style.display = selCmd.value === 'backup' ? '' : 'none'; $('#e-hint').textContent = CMDS[selCmd.value].hint; if (selCmd.value === 'backup') bkTreeSync(); };
@@ -282,14 +283,14 @@ function openEdit(t) {
         '<label class="cb"><input type="checkbox" data-p="' + esc(path) + '"' + (preset.has(path) ? ' checked' : '') + '><span class="bx">' + ic('check') + '</span><span class="mono">' + esc(name) + '</span></label></div>';
     function drawTree() {
         const host = $('#e-tree');
-        if (!tree) { host.innerHTML = '<div class="sub">Загрузка списка папок…</div>'; return; }
+        if (!tree) { host.innerHTML = '<div class="sub">' + T('sched.m.52') + '</div>'; return; }
         let h = '';
         for (const x of tree.dirs) {
             h += nodeRow(x.path, x.name + '/', 0, x.children.length);
             if (x.children.length) h += '<div class="kids" data-k="' + esc(x.path) + '"' + (x.children.some(c => preset.has(c.path)) ? '' : ' hidden') + '>' + x.children.map(c => nodeRow(c.path, c.name + '/', 1, 0)).join('') + '</div>';
         }
-        if (tree.rootFiles) h += nodeRow('/', 'файлы в корне сервера (' + tree.rootFiles + ')', 0, 0);
-        host.innerHTML = h || '<div class="sub">В папке сервера нет подпапок.</div>';
+        if (tree.rootFiles) h += nodeRow('/', T('sched.tree.rootFiles', { n: tree.rootFiles }), 0, 0);
+        host.innerHTML = h || '<div class="sub">' + T('sched.m.53') + '</div>';
         host.querySelectorAll('.tx[data-x]').forEach(b => { const k = host.querySelector('.kids[data-k="' + CSS.escape(b.dataset.x) + '"]'); b.classList.toggle('open', !k.hidden); b.onclick = () => { k.hidden = !k.hidden; b.classList.toggle('open', !k.hidden); }; });
         const lock = cb => { const k = host.querySelector('.kids[data-k="' + CSS.escape(cb.dataset.p) + '"]'); if (k) k.querySelectorAll('input').forEach(c => { if (cb.checked) c.checked = true; c.disabled = cb.checked; }); };
         host.querySelectorAll('input[type=checkbox]').forEach(cb => { cb.onchange = () => lock(cb); lock(cb); });
@@ -306,7 +307,7 @@ function openEdit(t) {
         $('#e-tree').hidden = !custom;
         if (custom && !tree) {
             drawTree();
-            try { const r = await fetch('/api/backups/tree', { cache: 'no-store' }), j = await r.json(); if (!j.ok) throw new Error(j.error || 'Ошибка'); tree = j; drawTree(); } catch (e) { $('#e-tree').innerHTML = '<div class="sub">' + esc(e.message) + '</div>'; }
+            try { const r = await fetch('/api/backups/tree', { cache: 'no-store' }), j = await r.json(); if (!j.ok) throw new Error(j.error || T('sched.m.54')); tree = j; drawTree(); } catch (e) { $('#e-tree').innerHTML = '<div class="sub">' + esc(e.message) + '</div>'; }
         }
     }
     syncCmd();
@@ -325,10 +326,10 @@ function openEdit(t) {
     $('#e-ok').onclick = async () => {
         const err = m => { $('#e-err').textContent = m; };
         const wall = dt.get();
-        if (!wall) return err('Укажите дату и время в формате ГГГГ-ММ-ДД ЧЧ:ММ:СС.');
-        if (selCmd.value === 'rcon' && !rc.value.trim()) return err('Введите RCON-команду.');
+        if (!wall) return err(T('sched.m.55'));
+        if (selCmd.value === 'rcon' && !rc.value.trim()) return err(T('sched.m.56'));
         const bks = bkScope(), inc = bks === 'custom' ? picked() : [];
-        if (selCmd.value === 'backup' && bks === 'custom' && !inc.length) return err('Отметьте хотя бы одну папку для бэкапа.');
+        if (selCmd.value === 'backup' && bks === 'custom' && !inc.length) return err(T('sched.m.57'));
         const task = {
             id: t ? t.id : undefined, name: name.value.trim(), cmd: selCmd.value, rcon: rc.value.trim(), active: getAct(), wall, tz: selTz.value,
             repeat: ov.querySelector('input[name=rep]:checked').value, count: nCount.get(), period: nPer.get(), unit: selUnit.value,
@@ -337,25 +338,26 @@ function openEdit(t) {
         $('#e-ok').disabled = true;
         try { await api('POST', 'save', { task }); }
         catch (e) { err(e.message); $('#e-ok').disabled = false; return; }
-        hideModal(); toast(isNew ? 'Задание добавлено.' : 'Задание сохранено.'); load();
+        hideModal(); toast(T(isNew ? 'sched.toast.added' : 'sched.toast.saved')); load();
     };
     name.focus();
 }
 
 function confirmDel(t) {
-    showModal('<div class="mh"><span>Удаление задания</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">Удалить задание «' + esc(t.name || CMDS[t.cmd].t) + '»? Это действие нельзя отменить.</div>' +
-        '<div class="mf"><button class="btn ghost" type="button" id="d-no">Отмена</button><button class="btn red" type="button" id="d-yes">Удалить</button></div>', 'small');
+    showModal('<div class="mh"><span>' + T('sched.m.58') + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + TH('sched.del.text', { name: t.name || CMDS[t.cmd].t }) + '</div>' +
+        '<div class="mf"><button class="btn ghost" type="button" id="d-no">' + T('sched.m.59') + '</button><button class="btn red" type="button" id="d-yes">' + T('sched.m.15') + '</button></div>', 'small');
     $('#d-no').onclick = hideModal;
-    $('#d-yes').onclick = async () => { try { await api('POST', 'delete', { id: t.id }); } catch (e) { toast(e.message); return; } hideModal(); toast('Задание удалено.'); load(); };
+    $('#d-yes').onclick = async () => { try { await api('POST', 'delete', { id: t.id }); } catch (e) { toast(e.message); return; } hideModal(); toast(T('sched.m.60')); load(); };
     $('#d-no').focus();
 }
 
-const durText = (a, b) => { const s = Math.max(0, Math.round((b - a) / 1000)); return s < 60 ? s + ' с' : Math.floor(s / 60) + ' мин ' + (s % 60) + ' с'; };
+const srcText = v => ({ schedule: T('sched.src.schedule'), manual: T('sched.src.manual'), 'Расписание': T('sched.src.schedule'), 'Вручную': T('sched.src.manual') })[v] || v;
+const durText = (a, b) => { const s = Math.max(0, Math.round((b - a) / 1000)); return s < 60 ? T('sched.dur.s', { s }) : T('sched.dur.ms', { m: Math.floor(s / 60), s: s % 60 }); };
 async function openHist(t) {
-    showModal('<div class="mh"><span>История выполнения — ' + esc(t.name || CMDS[t.cmd].t) + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' +
-        '<div class="hf"><div class="fld"><label>Фильтр по статусу</label><div id="h-st"></div></div><button class="btn ghost" type="button" id="h-ref">' + ic('refresh') + 'Обновить</button></div>' +
-        '<div style="overflow-x:auto"><table class="htbl"><thead><tr><th></th><th>Статус</th><th>Команда</th><th>Начало</th><th>Длительность</th><th>Код выхода</th><th>ID запуска</th></tr></thead><tbody id="h-rows"></tbody></table></div>' +
-        '<div class="empty" id="h-empty" style="display:none;padding:24px">Запусков пока нет.</div></div><div class="mf"><button class="btn ghost" type="button" id="h-close">Закрыть</button></div>', 'wide');
+    showModal('<div class="mh"><span>' + esc(T('sched.hist.title', { name: t.name || CMDS[t.cmd].t })) + '</span><button class="mx" type="button">' + ic('x') + '</button></div><div class="mb">' +
+        '<div class="hf"><div class="fld"><label>' + T('sched.m.61') + '</label><div id="h-st"></div></div><button class="btn ghost" type="button" id="h-ref">' + ic('refresh') + T('sched.m.17') + '</button></div>' +
+        '<div style="overflow-x:auto"><table class="htbl"><thead><tr><th></th><th>' + T('sched.m.62') + '</th><th>' + T('sched.m.20') + '</th><th>' + T('sched.m.63') + '</th><th>' + T('sched.m.64') + '</th><th>' + T('sched.m.65') + '</th><th>' + T('sched.m.66') + '</th></tr></thead><tbody id="h-rows"></tbody></table></div>' +
+        '<div class="empty" id="h-empty" style="display:none;padding:24px">' + T('sched.m.67') + '</div></div><div class="mf"><button class="btn ghost" type="button" id="h-close">' + T('sched.m.50') + '</button></div>', 'wide');
     let runs = [];
     const sel = Select($('#h-st'), STAT_OPTS, '', () => draw());
     const cmdText = t.cmd === 'rcon' ? t.rcon : t.cmd;
@@ -367,14 +369,14 @@ async function openHist(t) {
             const code = r.code === null || r.code === undefined ? '—' : r.code;
             return '<tr class="hr' + o + '" data-id="' + r.id + '"><td class="ch">' + ic('right') + '</td><td><span class="badge ' + r.st + '">' + STAT_T[r.st] + '</span></td><td class="mono">' + esc(cmdText) + '</td>' +
             '<td class="mono">' + fmtDT(a) + '</td><td>' + (b ? durText(a, b) : '—') + '</td><td class="mono" style="color:' + (code === '—' ? 'var(--text-muted)' : code ? 'var(--bad)' : 'var(--ok)') + '">' + code + '</td><td class="mono" style="color:var(--text-muted)">' + r.id.slice(0, 5) + '</td></tr>' +
-            '<tr class="det' + o + '"><td colspan="7"><div class="dg"><div><div class="k">ID запуска</div>' + r.id + '</div><div><div class="k">Источник</div>' + esc(r.src) + '</div><div><div class="k">Начало</div>' + fmtDT(a) + '</div>' +
-            '<div><div class="k">Окончание</div>' + (b ? fmtDT(b) : '—') + '</div><div><div class="k">Длительность</div>' + (b ? durText(a, b) : '—') + '</div><div><div class="k">Код выхода</div>' + code + '</div></div>' +
-            '<div class="k" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">Вывод</div><div class="term">' + esc(r.out || '(пусто)') + '</div></td></tr>';
+            '<tr class="det' + o + '"><td colspan="7"><div class="dg"><div><div class="k">' + T('sched.m.66') + '</div>' + r.id + '</div><div><div class="k">' + T('sched.m.68') + '</div>' + esc(srcText(r.src)) + '</div><div><div class="k">' + T('sched.m.63') + '</div>' + fmtDT(a) + '</div>' +
+            '<div><div class="k">' + T('sched.m.69') + '</div>' + (b ? fmtDT(b) : '—') + '</div><div><div class="k">' + T('sched.m.64') + '</div>' + (b ? durText(a, b) : '—') + '</div><div><div class="k">' + T('sched.m.65') + '</div>' + code + '</div></div>' +
+            '<div class="k" style="font-size:11px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px">' + T('sched.m.70') + '</div><div class="term">' + esc(r.out || T('sched.m.71')) + '</div></td></tr>';
         }).join('');
         $('#h-empty').style.display = list.length ? 'none' : 'block';
     };
     const fetchRuns = async (manual) => {
-        try { runs = (await api('GET', 'history', { id: t.id })).runs; draw(); if (manual) toast('История обновлена.'); }
+        try { runs = (await api('GET', 'history', { id: t.id })).runs; draw(); if (manual) toast(T('sched.m.72')); }
         catch (e) { toast(e.message); }
     };
     await fetchRuns();
