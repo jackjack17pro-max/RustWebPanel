@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Список игроков</title>
+<title data-i18n="players.title">Список игроков</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/common.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -96,9 +97,9 @@
         <div class="subtabs" id="subtabs"></div>
         <div class="sp"></div>
         <button class="btn ghost" id="b-add" type="button" style="display:none"></button>
-        <input type="text" class="search" id="q" placeholder="Поиск по нику или SteamID" autocomplete="off" spellcheck="false">
+        <input type="text" class="search" id="q" data-i18n-ph="players.searchPh" placeholder="Поиск по нику или SteamID" autocomplete="off" spellcheck="false">
     </div>
-    <div class="wrap" id="wrap"><div class="empty">Загрузка…</div></div>
+    <div class="wrap" id="wrap"><div class="empty" data-i18n="players.loading">Загрузка…</div></div>
 </div>
 
 <div id="player-context-menu" class="context-menu"><ul id="ctx-list"></ul></div>
@@ -106,35 +107,36 @@
 <div id="toast"></div>
 <script src="/js/link.js"></script>
 <script>
+const T = window.t, TH = window.tH;
 const ID_PLAYERLIST = 8002;
 const S = { tab: 'online', hist: { sessions: [], plugin: false }, histOpen: new Set(), histEv: {}, q: '', online: [], onlineKnown: false, lists: { admins: [], bans: [], whitelist: [], violations: {} }, geo: {}, sel: null, plugin: false, items: null };
-const TABS = [['online', 'Онлайн'], ['hist', 'История'], ['admins', 'Администраторы'], ['white', 'Белый список'], ['bans', 'Бан-лист']];
-const KIND = { kick: 'Кик', ban: 'Бан', tempban: 'Временный бан', unban: 'Разбан', mute: 'Мут', unmute: 'Снятие мута', warn: 'Предупреждение', join: 'Вход', leave: 'Выход', console: 'Консоль' };
+const TABS = ['online', 'hist', 'admins', 'white', 'bans'].map(k => [k, T('players.tab.' + k)]);
+const KIND = new Proxy({}, { get: (o, k) => typeof k === 'string' && ['kick', 'ban', 'tempban', 'unban', 'mute', 'unmute', 'warn', 'join', 'leave', 'console'].includes(k) ? T('players.kind.' + k) : undefined });
 
 const cleanNick = (n) => String(n || '').replace(/[^\x20-\x7EЀ-ӿ]/g, '').trim() || String(n || '');
-const fmtTs = (ts) => ts ? new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
-function fmtDur(sec) { sec = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? h + 'ч ' + m + 'м' : m + 'м'; }
+const fmtTs = (ts) => ts ? new Date(ts).toLocaleString(T('players.locale'), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+function fmtDur(sec) { sec = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60); return h ? T('players.dur.hm', { h, m }) : T('players.dur.m', { m }); }
 const ipOf = (a) => a ? String(a).replace(/:\d+$/, '') : '';
 
 async function api(op, body) {
     let r;
-    try { r = body === undefined ? await fetch('/api/players/' + op) : await fetch('/api/players/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) }); }
-    catch (e) { throw new Error('Нет связи с панелью.'); }
+    try { r = body === undefined ? await fetch('/api/players/' + op, { headers: { 'X-Lang': I18n.lang } }) : await fetch('/api/players/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error(T('common.noLink')); }
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
     return j;
 }
 
 // ---------- статус ----------
 const roleOf = (id) => { const a = S.lists.admins.find(x => x.steamid === id); return a ? a.role : 'player'; };
-const stBadge = (role) => role === 'admin' ? '<span class="st st-admin">Админ</span>' : role === 'moderator' ? '<span class="st st-mod">Модератор</span>' : '<span class="st st-player">Игрок</span>';
+const stBadge = (role) => role === 'admin' ? '<span class="st st-admin">' + T('players.role.admin') + '</span>' : role === 'moderator' ? '<span class="st st-mod">' + T('players.role.moderator') + '</span>' : '<span class="st st-player">' + T('players.role.player') + '</span>';
 const isOnline = (id) => S.online.some(p => p.SteamID === id);
 const matches = (id, name) => { const q = S.q.trim().toLowerCase(); return !q || String(id).includes(q) || String(name || '').toLowerCase().includes(q); };
 
 function flagHtml(ip) {
     const g = S.geo[ip];
-    if (!g) return '<span class="flag-ph" title="Страна определяется…"></span>';
-    if (!g.cc) return '<span class="flag-ph" title="' + esc(g.country || 'неизвестно') + '">·</span>';
+    if (!g) return '<span class="flag-ph" title="' + T('players.geoWait') + '"></span>';
+    if (!g.cc) return '<span class="flag-ph" title="' + esc(g.country || T('players.unknown')) + '">·</span>';
     return '<img class="flag" src="https://flagcdn.com/w20/' + esc(g.cc) + '.png" alt="' + esc(g.cc.toUpperCase()) + '" title="' + esc(g.country) + '" onerror="this.outerHTML=\'<span class=flag-ph>' + esc(g.cc.toUpperCase()) + '</span>\'">';
 }
 function hpHtml(h) {
@@ -145,7 +147,7 @@ function hpHtml(h) {
 }
 function actionBtns(id) {
     const n = S.lists.violations[id] || 0;
-    return '<div class="actions"><button class="btn ghost" data-info="' + id + '" type="button">' + ic('fm-info') + 'Инфо</button><button class="btn ghost" data-viol="' + id + '" type="button">' + ic('warn') + 'Нарушения' + (n ? ' <span class="badge">' + n + '</span>' : '') + '</button></div>';
+    return '<div class="actions"><button class="btn ghost" data-info="' + id + '" type="button">' + ic('fm-info') + T('players.m.01') + '</button><button class="btn ghost" data-viol="' + id + '" type="button">' + ic('warn') + T('players.m.02') + (n ? ' <span class="badge">' + n + '</span>' : '') + '</button></div>';
 }
 
 // ---------- отрисовка ----------
@@ -155,7 +157,7 @@ function renderTabs() {
     document.querySelectorAll('.stab').forEach(b => b.onclick = () => { S.tab = b.dataset.t; render(); });
     const add = $('#b-add');
     add.style.display = S.tab === 'white' ? '' : 'none';
-    add.innerHTML = ic('plus') + 'Добавить в белый список';
+    add.innerHTML = ic('plus') + T('players.m.03');
 }
 function th(cols) { return '<thead><tr>' + cols.map(c => '<th>' + c + '</th>').join('') + '</tr></thead>'; }
 function render() {
@@ -163,33 +165,33 @@ function render() {
     let html = '';
     if (S.tab === 'online') {
         const rows = S.online.filter(p => matches(p.SteamID, p.DisplayName));
-        if (!S.onlineKnown) html = '<div class="empty">Нет подключения к RCON сервера: список игроков онлайн недоступен. Остальные вкладки работают по файлам сервера и журналу панели.</div>';
-        else if (!S.online.length) html = '<div class="empty">Нет игроков на сервере.</div>';
-        else if (!rows.length) html = '<div class="empty">По запросу «' + esc(S.q) + '» никого не найдено.</div>';
-        else html = '<table class="pl">' + th(['Ник', 'Статус', 'SteamID', 'IP', 'Здоровье', 'Пинг', 'На сервере', '']) + '<tbody>' + rows.map(p => {
+        if (!S.onlineKnown) html = '<div class="empty">' + T('players.noRcon') + '</div>';
+        else if (!S.online.length) html = '<div class="empty">' + T('players.noPlayers') + '</div>';
+        else if (!rows.length) html = '<div class="empty">' + TH('players.noMatch', { q: S.q }) + '</div>';
+        else html = '<table class="pl">' + th(T('players.thOnline').split('\n')) + '<tbody>' + rows.map(p => {
             const ip = ipOf(p.Address), pc = p.Ping < 50 ? 'var(--ok2)' : p.Ping < 120 ? 'var(--yellow)' : 'var(--bad-strong)';
-            return '<tr data-id="' + esc(p.SteamID) + '"><td><span class="nick">' + flagHtml(ip) + esc(p.DisplayName) + '</span></td><td>' + stBadge(roleOf(p.SteamID)) + '</td><td class="mono">' + esc(p.SteamID) + '</td><td class="mono">' + esc(ip || '—') + '</td><td>' + hpHtml(p.Health) + '</td><td style="color:' + pc + '">' + p.Ping + ' ms</td><td>' + (p.ConnectedSeconds != null ? fmtDur(p.ConnectedSeconds) : '—') + '</td><td>' + actionBtns(p.SteamID) + '</td></tr>';
+            return '<tr data-id="' + esc(p.SteamID) + '"><td><span class="nick">' + flagHtml(ip) + esc(p.DisplayName) + '</span></td><td>' + stBadge(roleOf(p.SteamID)) + '</td><td class="mono">' + esc(p.SteamID) + '</td><td class="mono">' + esc(ip || '—') + '</td><td>' + hpHtml(p.Health) + '</td><td style="color:' + pc + '">' + p.Ping + ' ' + T('players.ms') + '</td><td>' + (p.ConnectedSeconds != null ? fmtDur(p.ConnectedSeconds) : '—') + '</td><td>' + actionBtns(p.SteamID) + '</td></tr>';
         }).join('') + '</tbody></table>';
     } else if (S.tab === 'hist') {
         html = histHtml();
     } else if (S.tab === 'admins') {
         const rows = S.lists.admins.filter(a => matches(a.steamid, a.name));
-        if (!S.lists.admins.length) html = '<div class="empty">В файле users.cfg нет администраторов и модераторов.' + (S.lists.cfgDir ? '<br>Файл: ' + esc(S.lists.cfgDir) : '') + '</div>';
-        else if (!rows.length) html = '<div class="empty">По запросу «' + esc(S.q) + '» никого не найдено.</div>';
-        else html = '<table class="pl">' + th(['Ник', 'Статус', 'SteamID', 'Заметка', 'В сети', '']) + '<tbody>' + rows.map(a =>
-            '<tr data-id="' + esc(a.steamid) + '" data-name="' + esc(a.name) + '"><td><span class="nick">' + esc(a.name || '—') + '</span></td><td>' + stBadge(a.role) + '</td><td class="mono">' + esc(a.steamid) + '</td><td class="mono">' + esc(a.note) + '</td><td>' + (isOnline(a.steamid) ? '<span class="on-dot"></span>да' : '<span class="off-dot"></span>нет') + '</td><td>' + actionBtns(a.steamid) + '</td></tr>').join('') + '</tbody></table>';
+        if (!S.lists.admins.length) html = '<div class="empty">' + T('players.noAdmins') + (S.lists.cfgDir ? '<br>' + TH('players.fileIs', { dir: S.lists.cfgDir }) : '') + '</div>';
+        else if (!rows.length) html = '<div class="empty">' + TH('players.noMatch', { q: S.q }) + '</div>';
+        else html = '<table class="pl">' + th(T('players.thAdmins').split('\n')) + '<tbody>' + rows.map(a =>
+            '<tr data-id="' + esc(a.steamid) + '" data-name="' + esc(a.name) + '"><td><span class="nick">' + esc(a.name || '—') + '</span></td><td>' + stBadge(a.role) + '</td><td class="mono">' + esc(a.steamid) + '</td><td class="mono">' + esc(a.note) + '</td><td>' + (isOnline(a.steamid) ? '<span class="on-dot"></span>' + T('players.yes') : '<span class="off-dot"></span>' + T('players.no')) + '</td><td>' + actionBtns(a.steamid) + '</td></tr>').join('') + '</tbody></table>';
     } else if (S.tab === 'white') {
         const rows = S.lists.whitelist.filter(a => matches(a.steamid, a.name));
-        if (!S.lists.whitelist.length) html = '<div class="empty">Белый список пуст. В обычном Rust белого списка нет — он работает через плагин. Добавляя игрока здесь, вы запоминаете его в панели и отправляете серверу команду <b>whitelist.add</b>.</div>';
-        else if (!rows.length) html = '<div class="empty">По запросу «' + esc(S.q) + '» никого не найдено.</div>';
-        else html = '<table class="pl">' + th(['Ник', 'SteamID', 'Добавлен', 'В сети', '']) + '<tbody>' + rows.map(a =>
-            '<tr data-id="' + esc(a.steamid) + '" data-name="' + esc(a.name) + '"><td><span class="nick">' + esc(a.name || '—') + '</span></td><td class="mono">' + esc(a.steamid) + '</td><td class="mono">' + fmtTs(a.added) + '</td><td>' + (isOnline(a.steamid) ? '<span class="on-dot"></span>да' : '<span class="off-dot"></span>нет') + '</td><td><div class="actions">' + '<button class="btn ghost" data-info="' + a.steamid + '" type="button">' + ic('fm-info') + 'Инфо</button><button class="btn red" data-wrm="' + a.steamid + '" type="button">' + ic('trash') + 'Убрать</button></div></td></tr>').join('') + '</tbody></table>';
+        if (!S.lists.whitelist.length) html = '<div class="empty">' + TH('players.noWhite') + '</div>';
+        else if (!rows.length) html = '<div class="empty">' + TH('players.noMatch', { q: S.q }) + '</div>';
+        else html = '<table class="pl">' + th(T('players.thWhite').split('\n')) + '<tbody>' + rows.map(a =>
+            '<tr data-id="' + esc(a.steamid) + '" data-name="' + esc(a.name) + '"><td><span class="nick">' + esc(a.name || '—') + '</span></td><td class="mono">' + esc(a.steamid) + '</td><td class="mono">' + fmtTs(a.added) + '</td><td>' + (isOnline(a.steamid) ? '<span class="on-dot"></span>' + T('players.yes') : '<span class="off-dot"></span>' + T('players.no')) + '</td><td><div class="actions">' + '<button class="btn ghost" data-info="' + a.steamid + '" type="button">' + ic('fm-info') + T('players.m.01') + '</button><button class="btn red" data-wrm="' + a.steamid + '" type="button">' + ic('trash') + T('players.m.04') + '</button></div></td></tr>').join('') + '</tbody></table>';
     } else {
         const rows = S.lists.bans.filter(b => matches(b.steamid, b.name));
-        if (!S.lists.bans.length) html = '<div class="empty">Бан-лист пуст.' + (S.lists.cfgDir ? '<br>Файл bans.cfg в ' + esc(S.lists.cfgDir) + ' сервер обновляет при сохранении настроек.' : '') + '</div>';
-        else if (!rows.length) html = '<div class="empty">По запросу «' + esc(S.q) + '» никого не найдено.</div>';
-        else html = '<table class="pl">' + th(['Ник', 'SteamID', 'Причина', 'Срок', '']) + '<tbody>' + rows.map(b =>
-            '<tr data-id="' + esc(b.steamid) + '" data-name="' + esc(b.name) + '"><td><span class="nick">' + esc(b.name || '—') + '</span></td><td class="mono">' + esc(b.steamid) + '</td><td>' + esc(b.reason) + '</td><td class="mono">' + (b.expiry ? 'до ' + fmtTs(b.expiry) : 'навсегда') + '</td><td><div class="actions"><button class="btn ghost" data-viol="' + b.steamid + '" type="button">' + ic('warn') + 'Нарушения</button><button class="btn blue" data-unban="' + b.steamid + '" type="button">' + ic('check') + 'Разбанить</button></div></td></tr>').join('') + '</tbody></table>';
+        if (!S.lists.bans.length) html = '<div class="empty">' + T('players.noBans') + (S.lists.cfgDir ? '<br>' + TH('players.bansFile', { dir: S.lists.cfgDir }) : '') + '</div>';
+        else if (!rows.length) html = '<div class="empty">' + TH('players.noMatch', { q: S.q }) + '</div>';
+        else html = '<table class="pl">' + th(T('players.thBans').split('\n')) + '<tbody>' + rows.map(b =>
+            '<tr data-id="' + esc(b.steamid) + '" data-name="' + esc(b.name) + '"><td><span class="nick">' + esc(b.name || '—') + '</span></td><td class="mono">' + esc(b.steamid) + '</td><td>' + esc(b.reason) + '</td><td class="mono">' + (b.expiry ? T('players.until', { d: fmtTs(b.expiry) }) : T('players.forever')) + '</td><td><div class="actions"><button class="btn ghost" data-viol="' + b.steamid + '" type="button">' + ic('warn') + T('players.m.02') + '</button><button class="btn blue" data-unban="' + b.steamid + '" type="button">' + ic('check') + T('players.m.05') + '</button></div></td></tr>').join('') + '</tbody></table>';
     }
     const w = $('#wrap'), st = w.scrollTop, ev = [...w.querySelectorAll('.evlog')].map(x => x.scrollTop);
     w.innerHTML = html; w.scrollTop = st;
@@ -198,53 +200,53 @@ function render() {
 
 
 // ---------- История (сессии игроков с момента запуска сервера) ----------
-const RU_MOB = [[/heavy/, 'Тяжёлый учёный'], [/scientist/, 'Учёный'], [/bradley/, 'БТР Брэдли'], [/helicopter/, 'Патрульный вертолёт'], [/polar/, 'Белый медведь'], [/bear/, 'Медведь'], [/wolf/, 'Волк'], [/boar|pig/, 'Кабан'], [/stag|deer/, 'Олень'], [/chicken/, 'Курица'], [/horse/, 'Лошадь'], [/croc/, 'Крокодил'], [/panther/, 'Пантера'], [/tiger/, 'Тигр'], [/snake/, 'Змея'], [/shark/, 'Акула'], [/murderer/, 'Убийца'], [/scarecrow/, 'Пугало'], [/zombie/, 'Зомби'], [/frankenstein/, 'Франкенштейн'], [/bandit|guard/, 'Охранник'], [/rabbit/, 'Кролик'], [/frog/, 'Лягушка'], [/squirrel/, 'Белка']];
-const RU_DMG = { fall: 'падение', drowned: 'утонул', cold: 'холод', hunger: 'голод', thirst: 'жажда', bleeding: 'кровотечение', radiation: 'радиация', heat: 'огонь', suicide: 'самоубийство', poison: 'яд', explosion: 'взрыв', fun_water: '', generic: 'неизвестная причина' };
-const RU_CH = { global: 'Общий', team: 'Команда', server: 'Сервер', cards: 'Карты', local: 'Локальный', clan: 'Клан' };
+const RU_MOB = [[/heavy/, T('players.mob.0')], [/scientist/, T('players.mob.1')], [/bradley/, T('players.mob.2')], [/helicopter/, T('players.mob.3')], [/polar/, T('players.mob.4')], [/bear/, T('players.mob.5')], [/wolf/, T('players.mob.6')], [/boar|pig/, T('players.mob.7')], [/stag|deer/, T('players.mob.8')], [/chicken/, T('players.mob.9')], [/horse/, T('players.mob.10')], [/croc/, T('players.mob.11')], [/panther/, T('players.mob.12')], [/tiger/, T('players.mob.13')], [/snake/, T('players.mob.14')], [/shark/, T('players.mob.15')], [/murderer/, T('players.mob.16')], [/scarecrow/, T('players.mob.17')], [/zombie/, T('players.mob.18')], [/frankenstein/, T('players.mob.19')], [/bandit|guard/, T('players.mob.20')], [/rabbit/, T('players.mob.21')], [/frog/, T('players.mob.22')], [/squirrel/, T('players.mob.23')]];
+const RU_DMG = new Proxy({}, { get: (o, k) => typeof k === 'string' && ["fall", "drowned", "cold", "hunger", "thirst", "bleeding", "radiation", "heat", "suicide", "poison", "explosion", "fun_water", "generic"].includes(k) ? T('players.dmg.' + k) : undefined });
+const RU_CH = new Proxy({}, { get: (o, k) => typeof k === 'string' && ["global", "team", "server", "cards", "local", "clan"].includes(k) ? T('players.ch.' + k) : undefined });
 const mobName = (n) => { const l = String(n).toLowerCase(); for (const [re, ru] of RU_MOB) if (re.test(l)) return ru; return n; };
-const fmtShort = (ts) => ts ? new Date(ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
+const fmtShort = (ts) => ts ? new Date(ts).toLocaleString(T('players.locale'), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '—';
 const fmtClock = (ts) => new Date(ts).toLocaleTimeString('ru-RU', { hour12: false });
-const fmtDur2 = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return h ? h + 'ч ' + m + 'м' : m ? m + 'м ' + s + 'с' : s + 'с'; };
+const fmtDur2 = (sec) => { sec = Math.max(0, Math.floor(sec)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60; return h ? T('players.dur.hm', { h, m }) : m ? T('players.dur.ms', { m, s }) : T('players.dur.s', { s }); };
 function posHtml(p) {
     if (!p) return '—';
-    if (p.x == null) return p.ts ? '<span class="cellx">координаты неизвестны</span>' : '—';
+    if (p.x == null) return p.ts ? '<span class="cellx">' + T('players.noCoords') + '</span>' : '—';
     return '<span class="cellx"><b>' + esc(p.cell || '—') + '</b> · x ' + p.x + ', z ' + p.z + '</span>';
 }
 function evLine(e) {
     const t = '<span class="t">[' + fmtClock(e.ts) + ']</span> ';
-    if (e.k === 'c') return t + '<span class="c">[' + esc(RU_CH[String(e.ch).toLowerCase()] || e.ch || 'Чат') + '] ' + esc(e.m) + '</span>';
-    if (e.k === 'k') return t + '<span class="k">Убил ' + (e.tp === 'p' ? 'игрока ' + esc(e.t) : esc(mobName(e.t))) + (e.w ? ' (' + esc(e.w) + ')' : '') + '</span>';
+    if (e.k === 'c') return t + '<span class="c">[' + esc(RU_CH[String(e.ch).toLowerCase()] || e.ch || T('players.chat')) + '] ' + esc(e.m) + '</span>';
+    if (e.k === 'k') return t + '<span class="k">' + esc(e.tp === 'p' ? T('players.killPlayer', { name: e.t }) : T('players.kill', { name: mobName(e.t) })) + (e.w ? ' (' + esc(e.w) + ')' : '') + '</span>';
     if (e.k === 'd') {
-        const why = e.bt === 'x' ? (RU_DMG[String(e.by).toLowerCase()] !== undefined ? RU_DMG[String(e.by).toLowerCase()] : e.by) : (e.bt === 'p' ? 'игроком ' + e.by : mobName(e.by));
-        return t + '<span class="d">Погиб' + (why ? ': ' + (e.bt === 'x' ? '' : 'убит ') + esc(why) : '') + (e.w ? ' (' + esc(e.w) + ')' : '') + (e.g ? ' · ' + esc(e.g) : '') + '</span>';
+        const why = e.bt === 'x' ? (RU_DMG[String(e.by).toLowerCase()] !== undefined ? RU_DMG[String(e.by).toLowerCase()] : e.by) : (e.bt === 'p' ? T('players.byPlayer', { name: e.by }) : mobName(e.by));
+        return t + '<span class="d">' + T('players.died') + (why ? ': ' + (e.bt === 'x' ? '' : T('players.killedBy') + ' ') + esc(why) : '') + (e.w ? ' (' + esc(e.w) + ')' : '') + (e.g ? ' · ' + esc(e.g) : '') + '</span>';
     }
     return t + esc(JSON.stringify(e));
 }
 function histHtml() {
     const H = S.hist, now = Date.now();
     let note = '';
-    if (!H.plugin) note = '<div class="hint">Плагин PanelTools сейчас не отвечает, поэтому видны только входы и выходы из консоли сервера. Координаты, чат и убийства появятся, когда плагин загрузится (на Oxide он устанавливается автоматически).</div>';
+    if (!H.plugin) note = '<div class="hint">' + T('players.noPlugin') + '</div>';
     const rows = H.sessions.filter(x => matches(x.steamid, x.name));
-    if (!H.sessions.length) return note + '<div class="empty">С момента запуска сервера на нём ещё никто не играл.<br>История хранится до следующего запуска сервера.</div>';
-    if (!rows.length) return note + '<div class="empty">По запросу «' + esc(S.q) + '» ничего не найдено.</div>';
-    const cols = ['Вход', 'Выход', 'Время', 'Ник', 'Страна', 'Где вошёл', 'Где вышел', 'События'];
+    if (!H.sessions.length) return note + '<div class="empty">' + TH('players.histEmpty') + '</div>';
+    if (!rows.length) return note + '<div class="empty">' + TH('players.noMatchHist', { q: S.q }) + '</div>';
+    const cols = T('players.thHist').split('\n');
     return note + '<table class="pl">' + th(cols) + '<tbody>' + rows.map(x => {
         const open = S.histOpen.has(x.sid), live = !x.leave;
         const dur = x.join ? fmtDur2(((x.leave ? x.leave.ts : now) - x.join.ts) / 1000) : '—';
         const g = S.geo[x.ip];
         const country = g ? esc(g.country || '') : '';
         let tr = '<tr class="hs' + (open ? ' open' : '') + '" data-sid="' + x.sid + '" data-id="' + esc(x.steamid) + '" data-name="' + esc(x.name) + '">'
-            + '<td class="mono"><span class="car">›</span> ' + (x.join ? fmtShort(x.join.ts) : '<span title="Вошёл до загрузки плагина">раньше</span>') + '</td>'
-            + '<td class="mono">' + (x.leave ? fmtShort(x.leave.ts) : '<span class="on-dot"></span>в сети') + '</td>'
+            + '<td class="mono"><span class="car">›</span> ' + (x.join ? fmtShort(x.join.ts) : '<span title="' + T('players.beforePlugin') + '">' + T('players.earlier') + '</span>') + '</td>'
+            + '<td class="mono">' + (x.leave ? fmtShort(x.leave.ts) : '<span class="on-dot"></span>' + T('players.online')) + '</td>'
             + '<td class="mono">' + dur + '</td>'
             + '<td><span class="nick">' + flagHtml(x.ip) + esc(x.name) + '</span></td>'
             + '<td>' + (country || (x.ip ? '…' : '—')) + '</td>'
             + '<td>' + posHtml(x.join) + '</td>'
             + '<td>' + (live ? '—' : posHtml(x.leave)) + (x.leave && x.leave.reason ? '<div class="cellx" style="font-size:11px">' + esc(x.leave.reason) + '</div>' : '') + '</td>'
-            + '<td>' + (x.ec ? x.ec + ' ' + (x.ec % 10 === 1 && x.ec % 100 !== 11 ? 'запись' : (x.ec % 10 >= 2 && x.ec % 10 <= 4 && (x.ec % 100 < 10 || x.ec % 100 >= 20) ? 'записи' : 'записей')) : '—') + '</td></tr>';
+            + '<td>' + (x.ec ? T('players.plural.rec', { n: x.ec }) : '—') + '</td></tr>';
         if (open) {
             const ev = S.histEv[x.sid];
-            tr += '<tr class="hx"><td colspan="8"><div class="evlog">' + (!ev ? '<span class="none">Загрузка…</span>' : ev.length ? ev.map(evLine).join('\n') : '<span class="none">За эту сессию нет записей: игрок ничего не писал в чат и никого не убивал.</span>') + '</div></td></tr>';
+            tr += '<tr class="hx"><td colspan="8"><div class="evlog">' + (!ev ? '<span class="none">' + T('players.loading') + '</span>' : ev.length ? ev.map(evLine).join('\n') : '<span class="none">' + T('players.noEvents') + '</span>') + '</div></td></tr>';
         }
         return tr;
     }).join('') + '</tbody></table>';
@@ -289,7 +291,7 @@ $('#b-add').addEventListener('click', whiteAdd);
 // ---------- модальные окна ----------
 function modal(title, body, foot) {
     $('#modal').className = 'modal wide';
-    $('#modal').innerHTML = '<div class="mh"><span>' + esc(title) + '</span><button class="mx" id="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + body + '</div><div class="mf"><button class="btn ghost" id="mclose" type="button">Закрыть</button>' + (foot || '') + '</div>';
+    $('#modal').innerHTML = '<div class="mh"><span>' + esc(title) + '</span><button class="mx" id="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + body + '</div><div class="mf"><button class="btn ghost" id="mclose" type="button">' + T('players.m.06') + '</button>' + (foot || '') + '</div>';
     $('#ov').classList.add('on');
     $('#mx').onclick = $('#mclose').onclick = () => $('#ov').classList.remove('on');
 }
@@ -299,16 +301,16 @@ async function showInfo(id) {
         const j = await api('info?steamid=' + id), p = j.player, on = S.online.find(x => x.SteamID === id);
         const nick = (on && on.DisplayName) || (p && p.name) || id;
         const ip = (on && ipOf(on.Address)) || (p && p.ip) || '';
-        const ev = j.events.map(e => '<div><span class="t">' + fmtTs(e.ts) + '</span>  <b>' + (KIND[e.kind] || e.kind) + '</b>  ' + esc(e.detail) + '</div>').join('') || '<div class="t">Записей пока нет. Журнал ведётся с момента запуска этой версии панели, пока она работает.</div>';
-        modal('Игрок: ' + nick, '<dl class="kv"><dt>SteamID</dt><dd>' + id + '</dd><dt>IP</dt><dd>' + esc(ip || '—') + '</dd><dt>Сейчас</dt><dd>' + (on ? 'на сервере, ' + fmtDur(on.ConnectedSeconds) : 'не в сети') + '</dd><dt>Последний вход</dt><dd>' + fmtTs(j.lastJoin) + '</dd><dt>Последний выход</dt><dd>' + fmtTs(j.lastLeave) + '</dd><dt>Впервые замечен</dt><dd>' + fmtTs(p && p.first_seen) + '</dd></dl>' +
-            '<div><div class="lbl">Действия из консоли (новые сверху)</div><div class="term">' + ev + '</div></div>');
+        const ev = j.events.map(e => '<div><span class="t">' + fmtTs(e.ts) + '</span>  <b>' + (KIND[e.kind] || e.kind) + '</b>  ' + esc(e.detail) + '</div>').join('') || '<div class="t">' + T('players.m.07') + '</div>';
+        modal(T('players.playerTitle', { nick }), '<dl class="kv"><dt>SteamID</dt><dd>' + id + '</dd><dt>IP</dt><dd>' + esc(ip || '—') + '</dd><dt>' + T('players.m.08') + '</dt><dd>' + (on ? T('players.onServer', { d: fmtDur(on.ConnectedSeconds) }) : T('players.offline')) + '</dd><dt>' + T('players.m.09') + '</dt><dd>' + fmtTs(j.lastJoin) + '</dd><dt>' + T('players.m.10') + '</dt><dd>' + fmtTs(j.lastLeave) + '</dd><dt>' + T('players.m.11') + '</dt><dd>' + fmtTs(p && p.first_seen) + '</dd></dl>' +
+            '<div><div class="lbl">' + T('players.m.12') + '</div><div class="term">' + ev + '</div></div>');
     } catch (e) { toast(e.message); }
 }
 async function showViol(id) {
     try {
         const j = await api('violations?steamid=' + id), nick = (j.player && j.player.name) || (S.online.find(x => x.SteamID === id) || {}).DisplayName || id;
-        const body = j.items.length ? '<div class="term">' + j.items.map(e => '<div><span class="t">' + fmtTs(e.ts) + '</span>  <b class="k-' + e.kind + '">' + (KIND[e.kind] || e.kind) + '</b>  ' + esc(e.detail) + '</div>').join('') + '</div>' : '<div class="empty">Нарушений не найдено.</div>';
-        modal('Нарушения: ' + nick, '<div class="hint">Кики, баны, муты и предупреждения, выданные через панель или замеченные в консоли сервера.</div>' + body);
+        const body = j.items.length ? '<div class="term">' + j.items.map(e => '<div><span class="t">' + fmtTs(e.ts) + '</span>  <b class="k-' + e.kind + '">' + (KIND[e.kind] || e.kind) + '</b>  ' + esc(e.detail) + '</div>').join('') + '</div>' : '<div class="empty">' + T('players.m.13') + '</div>';
+        modal(T('players.violTitle', { nick }), '<div class="hint">' + T('players.m.14') + '</div>' + body);
     } catch (e) { toast(e.message); }
 }
 
@@ -316,23 +318,23 @@ async function showViol(id) {
 // P(...) — пункт требует плагин PanelTools на сервере; без него пункт скрыт
 const P = (it) => { it.plug = true; return it; };
 const MENU = [
-    ['rocket', 'Персонаж в мире', [
-        ['Убить', "killplayer %STEAMID%"], ['Телепортация…', () => actionTeleport()],
-        P(['Вылечить / восстановить показатели', 'paneltools.heal %STEAMID%']), P(['Уложить спать', 'paneltools.sleep %STEAMID%'])]],
-    ['eye', 'Инспекция и слежка', [
-        ['Состав команды', () => actionTeam()], ['Боевой лог (CombatLog)', () => actionCombatLog()]]],
-    ['gift', 'Лут и Экономика', [
-        P(['Очистить инвентарь', 'paneltools.clearinv %STEAMID%']), ['Выдать предмет…', () => actionGive()],
-        ['Быстрый пак', [['10,000 Дерева', 'inventory.giveto %STEAMID% wood 10000'], ['10,000 Камня', 'inventory.giveto %STEAMID% stones 10000'], ['5,000 Металла', 'inventory.giveto %STEAMID% metal.fragments 5000'], ['1,000 Скрапа', 'inventory.giveto %STEAMID% scrap 1000']]]]],
-    ['hammer', 'Модерация', [
-        ['Кикнуть (Kick)', () => actionKick()], ['Бан…', () => actionBan()], null,
-        ['Мут чата/голоса', () => actionMute()], ['Снять мут', () => actionUnmute()], ['Отправить предупреждение', () => actionWarn()]]],
-    ['crown', 'Администрирование', [
-        ['Выдать Модератора (Tier 1)', () => setRole('moderatorid')], ['Выдать Админа (Tier 2)', () => setRole('ownerid')], ['Снять права (Demote)', () => demote()], ['Добавить в Вайтлист', () => whiteAddSel()]]],
+    ['rocket', T('players.m.15'), [
+        [T('players.m.16'), "killplayer %STEAMID%"], [T('players.m.17'), () => actionTeleport()],
+        P([T('players.m.18'), 'paneltools.heal %STEAMID%']), P([T('players.m.19'), 'paneltools.sleep %STEAMID%'])]],
+    ['eye', T('players.m.20'), [
+        [T('players.m.21'), () => actionTeam()], [T('players.m.22'), () => actionCombatLog()]]],
+    ['gift', T('players.m.23'), [
+        P([T('players.m.24'), 'paneltools.clearinv %STEAMID%']), [T('players.m.25'), () => actionGive()],
+        [T('players.m.26'), [[T('players.m.27'), 'inventory.giveto %STEAMID% wood 10000'], [T('players.m.28'), 'inventory.giveto %STEAMID% stones 10000'], [T('players.m.29'), 'inventory.giveto %STEAMID% metal.fragments 5000'], [T('players.m.30'), 'inventory.giveto %STEAMID% scrap 1000']]]]],
+    ['hammer', T('players.m.31'), [
+        [T('players.m.32'), () => actionKick()], [T('players.m.33'), () => actionBan()], null,
+        [T('players.m.34'), () => actionMute()], [T('players.m.35'), () => actionUnmute()], [T('players.m.36'), () => actionWarn()]]],
+    ['crown', T('players.m.37'), [
+        [T('players.m.38'), () => setRole('moderatorid')], [T('players.m.39'), () => setRole('ownerid')], [T('players.m.40'), () => demote()], [T('players.m.41'), () => whiteAddSel()]]],
     null,
-    ['clip', 'Утилиты', [
-        ['Копировать SteamID64', () => copyToClipboard(S.sel.SteamID, 'SteamID64 скопирован')], ['Копировать IP-адрес', () => copyToClipboard(S.sel.Address || '', 'IP адрес скопирован')], ['Копировать Никнейм', () => copyToClipboard(S.sel.CleanNick, 'Никнейм скопирован')], null,
-        ['Steam Профиль', () => openUrl('https://steamcommunity.com/profiles/' + S.sel.SteamID)], ['Проверка банов (Steam / EAC)', () => actionBanCheck()]]]
+    ['clip', T('players.m.42'), [
+        [T('players.m.43'), () => copyToClipboard(S.sel.SteamID, T('players.m.44'))], [T('players.m.45'), () => copyToClipboard(S.sel.Address || '', T('players.m.46'))], [T('players.m.47'), () => copyToClipboard(S.sel.CleanNick, T('players.m.48'))], null,
+        [T('players.m.49'), () => openUrl('https://steamcommunity.com/profiles/' + S.sel.SteamID)], [T('players.m.50'), () => actionBanCheck()]]]
 ];
 let act = [];
 function buildMenu(items) {
@@ -365,17 +367,17 @@ function showContextMenu(x, y) {
 document.addEventListener('click', () => { menu.style.display = 'none'; });
 
 // ---------- выполнение команд ----------
-function rcon(cmd) { if (!Link.rconSend(cmd)) { toast('Нет подключения к RCON сервера.'); return false; } return true; }
+function rcon(cmd) { if (!Link.rconSend(cmd)) { toast(T('players.m.51')); return false; } return true; }
 function actionExec(tpl) {
     if (!S.sel) return;
     const cmd = tpl.replace(/%STEAMID%/g, S.sel.SteamID).replace(/%NICK%/g, '"' + S.sel.Nick.replace(/"/g, '') + '"');
-    if (rcon(cmd)) toast('Команда отправлена: ' + cmd);
+    if (rcon(cmd)) toast(T('players.cmdSent', { cmd }));
 }
 // команда с выводом: ответ сервера приходит в rcon-msg с тем же Identifier и показывается в окне
 const PEND = {}; let pendId = 9000;
 function rconOut(cmd, title, hint) {
     const id = ++pendId;
-    if (!Link.rconSend(cmd, id)) { toast('Нет подключения к RCON сервера.'); return; }
+    if (!Link.rconSend(cmd, id)) { toast(T('players.m.51')); return; }
     PEND[id] = setTimeout(() => { delete PEND[id]; delete PEND[id + '_t']; showOut(title, '', hint, cmd); }, 5000);
     PEND[id + '_t'] = { title, hint, cmd };
 }
@@ -386,20 +388,20 @@ function gotOut(data) {
 }
 function showOut(title, text, hint, cmd) {
     text = String(text || '').trim();
-    modal(title, (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + '<div class="lbl">Команда: ' + esc(cmd) + '</div><div class="term">' + (text ? '<div>' + esc(text) + '</div>' : '<div class="t">Сервер ничего не вернул (или игрок не найден / данных нет).</div>') + '</div>');
+    modal(title, (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + '<div class="lbl">' + TH('players.cmdLine', { cmd }) + '</div><div class="term">' + (text ? '<div>' + esc(text) + '</div>' : '<div class="t">' + T('players.m.52') + '</div>') + '</div>');
 }
-function actionTeam() { const s = S.sel; rconOut('relationshipmanager.findplayerteam ' + s.SteamID, 'Команда игрока: ' + s.CleanNick, 'Если игрок не состоит в команде, сервер сообщит об этом.'); }
-function actionCombatLog() { const s = S.sel; rconOut('combatlog ' + s.SteamID, 'Боевой лог: ' + s.CleanNick, 'Последние боевые события игрока (кто, по кому, чем, урон, дистанция). Полезно для проверки на читы.'); }
+function actionTeam() { const s = S.sel; rconOut('relationshipmanager.findplayerteam ' + s.SteamID, T('players.teamTitle', { nick: s.CleanNick }), T('players.m.53')); }
+function actionCombatLog() { const s = S.sel; rconOut('combatlog ' + s.SteamID, T('players.combatTitle', { nick: s.CleanNick }), T('players.m.54')); }
 function actionTeleport() {
     const s = S.sel, list = S.online;
-    if (list.length < 2) { toast('Для телепортации нужно минимум два игрока онлайн.'); return; }
+    if (list.length < 2) { toast(T('players.m.55')); return; }
     const opts = (sel) => list.map(p => '<option value="' + esc(p.SteamID) + '"' + (p.SteamID === sel ? ' selected' : '') + '>' + esc(p.DisplayName) + '</option>').join('');
     const other = (list.find(p => p.SteamID !== s.SteamID) || {}).SteamID;
-    modal('Телепортация', '<div class="fld"><label>Кого телепортировать</label><select id="tp-a">' + opts(s.SteamID) + '</select></div><div class="fld"><label>К кому</label><select id="tp-b">' + opts(other) + '</select></div><div class="hint">Команда: teleport.toplayer "Ник 1" "Ник 2" — первый игрок переместится к второму.</div>',
-        '<button class="btn" id="tp-go" type="button">Телепортировать</button>');
+    modal(T('players.m.56'), '<div class="fld"><label>' + T('players.m.57') + '</label><select id="tp-a">' + opts(s.SteamID) + '</select></div><div class="fld"><label>' + T('players.m.58') + '</label><select id="tp-b">' + opts(other) + '</select></div><div class="hint">' + T('players.m.59') + '</div>',
+        '<button class="btn" id="tp-go" type="button">' + T('players.m.60') + '</button>');
     $('#tp-go').onclick = () => {
         const a = list.find(p => p.SteamID === $('#tp-a').value), b = list.find(p => p.SteamID === $('#tp-b').value);
-        if (!a || !b || a.SteamID === b.SteamID) { toast('Выберите двух разных игроков.'); return; }
+        if (!a || !b || a.SteamID === b.SteamID) { toast(T('players.m.61')); return; }
         if (rcon('teleport.toplayer "' + q(a.DisplayName) + '" "' + q(b.DisplayName) + '"')) { $('#ov').classList.remove('on'); toast(cleanNick(a.DisplayName) + ' → ' + cleanNick(b.DisplayName)); }
     };
 }
@@ -407,7 +409,7 @@ function logEv(kind, detail, sel) { sel = sel || S.sel; api('event', { steamid: 
 const saveCfg = () => { rcon('server.writecfg'); setTimeout(refreshLists, 1500); };
 const q = (s) => String(s).replace(/"/g, "'");
 
-async function actionKick() { const s = S.sel, r = await Dlg.prompt('Причина кика для ' + s.CleanNick + ':', 'Нарушение правил', { title: 'Кик' }); if (r) { logEv('kick', r, s); if (rcon('kick ' + s.SteamID + ' "' + q(r) + '"')) toast('Кик отправлен.'); } }
+async function actionKick() { const s = S.sel, r = await Dlg.prompt(T('players.kickPrompt', { nick: s.CleanNick }), T('players.kickDefault'), { title: T('players.m.62') }); if (r) { logEv('kick', r, s); if (rcon('kick ' + s.SteamID + ' "' + q(r) + '"')) toast(T('players.m.63')); } }
 // запрос к серверу с ожиданием ответа (по Identifier)
 const ASK = {}; let askId = 20000;
 function ask(cmd, ms) {
@@ -431,7 +433,7 @@ async function loadCatalog() {
     try {
         const all = []; let n = 1;
         for (let i = 0; i < n; i++) {
-            const r = await ask('paneltools.items ' + i, 8000); if (!r) throw new Error('нет ответа');
+            const r = await ask('paneltools.items ' + i, 8000); if (!r) throw new Error(T('players.m.64'));
             const j = JSON.parse(r); n = j.n; for (const x of j.d) all.push(x);
         }
         await api('items', { items: all }); S.items = all;
@@ -440,20 +442,20 @@ async function loadCatalog() {
 }
 
 // ---------- бан со сроком ----------
-const BAN_TERMS = [['Навсегда', 0], ['30 минут', 1800], ['1 час', 3600], ['6 часов', 21600], ['12 часов', 43200], ['1 день', 86400], ['3 дня', 259200], ['7 дней', 604800], ['30 дней', 2592000], ['Другой срок (часы)…', -1]];
+const BAN_TERMS = [[T('players.m.65'), 0], [T('players.m.66'), 1800], [T('players.m.67'), 3600], [T('players.m.68'), 21600], [T('players.m.69'), 43200], [T('players.m.70'), 86400], [T('players.m.71'), 259200], [T('players.m.72'), 604800], [T('players.m.73'), 2592000], [T('players.m.74'), -1]];
 function actionBan() {
     const s = S.sel;
-    modal('Бан: ' + s.CleanNick, '<div class="fld"><label>Причина</label><input type="text" id="bn-r" value="Читы / Чит-софт"></div><div class="fld"><label>Срок</label><select id="bn-t">' + BAN_TERMS.map(t => '<option value="' + t[1] + '">' + t[0] + '</option>').join('') + '</select></div><div class="fld" id="bn-hw" style="display:none"><label>Сколько часов</label><input type="number" id="bn-h" min="1" value="24"></div><div class="hint">Срок хранится в bans.cfg; по его окончании игрок снова сможет зайти.</div>',
-        '<button class="btn red" id="bn-go" type="button">Забанить</button>');
+    modal(T('players.banTitle', { nick: s.CleanNick }), '<div class="fld"><label>' + T('players.m.75') + '</label><input type="text" id="bn-r" value="' + esc(T('players.banReason')) + '"></div><div class="fld"><label>' + T('players.m.76') + '</label><select id="bn-t">' + BAN_TERMS.map(t => '<option value="' + t[1] + '">' + t[0] + '</option>').join('') + '</select></div><div class="fld" id="bn-hw" style="display:none"><label>' + T('players.m.77') + '</label><input type="number" id="bn-h" min="1" value="24"></div><div class="hint">' + T('players.m.78') + '</div>',
+        '<button class="btn red" id="bn-go" type="button">' + T('players.m.79') + '</button>');
     $('#bn-t').onchange = () => { $('#bn-hw').style.display = $('#bn-t').value === '-1' ? '' : 'none'; };
     $('#bn-go').onclick = () => {
-        const reason = $('#bn-r').value.trim() || 'Бан администратором'; let sec = +$('#bn-t').value;
-        if (sec === -1) { sec = Math.round((+$('#bn-h').value || 0) * 3600); if (sec <= 0) { toast('Укажите срок в часах.'); return; } }
+        const reason = $('#bn-r').value.trim() || T('players.banDefault'); const custom = $('#bn-t').value === '-1'; let sec = +$('#bn-t').value;
+        if (sec === -1) { sec = Math.round((+$('#bn-h').value || 0) * 3600); if (sec <= 0) { toast(T('players.m.80')); return; } }
         const term = sec > 0 ? Math.floor(Date.now() / 1000) + sec : 0, label = $('#bn-t').selectedOptions[0].text;
         const cmd = 'banid ' + s.SteamID + ' "' + q(s.Nick) + '" "' + q(reason) + '"' + (term ? ' ' + term : '');
         if (!rcon(cmd)) return;
-        logEv(sec > 0 ? 'tempban' : 'ban', (sec > 0 ? (label.startsWith('Другой') ? $('#bn-h').value + ' ч' : label) : 'навсегда') + ': ' + reason, s);
-        $('#ov').classList.remove('on'); toast('Игрок забанен.'); saveCfg();
+        logEv(sec > 0 ? 'tempban' : 'ban', (sec > 0 ? (custom ? T('players.hoursShort', { n: $('#bn-h').value }) : label) : T('players.forever')) + ': ' + reason, s);
+        $('#ov').classList.remove('on'); toast(T('players.m.81')); saveCfg();
     };
 }
 
@@ -464,30 +466,30 @@ async function actionGive() {
     const s = S.sel;
     if (!S.items) { try { const j = await api('items'); S.items = j.items; } catch (e) { /* без каталога */ } }
     if (!S.items) {   // каталога ещё нет — вводим название вручную
-        const it = await Dlg.prompt('Каталог предметов появится, когда на сервере работает плагин PanelTools.\n\nКороткое имя предмета (например: rifle.ak):', 'rifle.ak', { title: 'Выдать предмет' }); if (!it) return;
-        const n = await Dlg.prompt('Количество:', '1', { title: 'Выдать предмет' }); if (n) rcon('inventory.giveto ' + s.SteamID + ' ' + q(it) + ' ' + q(n));
+        const it = await Dlg.prompt(T('players.m.82'), 'rifle.ak', { title: T('players.m.83') }); if (!it) return;
+        const n = await Dlg.prompt(T('players.m.84'), '1', { title: T('players.m.83') }); if (n) rcon('inventory.giveto ' + s.SteamID + ' ' + q(it) + ' ' + q(n));
         return;
     }
     const cats = [...new Set(S.items.map(x => x[2]))].sort();
     let cat = '', sel = null;
-    modal('Выдать предмет: ' + s.CleanNick,
-        '<div class="gv-top"><input type="text" id="gv-q" placeholder="Поиск по названию или shortname" autocomplete="off"><div class="gv-cats" id="gv-cats"></div></div><div class="gv-grid" id="gv-grid"></div>' +
-        '<div class="gv-bot"><div class="gv-sel" id="gv-sel">Выберите предмет</div><div class="gv-qty"><input type="number" id="gv-n" min="1" value="1"><button class="btn ghost" data-n="1" type="button">1</button><button class="btn ghost" data-n="10" type="button">10</button><button class="btn ghost" data-n="100" type="button">100</button><button class="btn ghost" data-n="1000" type="button">1000</button></div></div>',
-        '<button class="btn blue" id="gv-go" type="button" disabled>Выдать</button>');
+    modal(T('players.giveTitle', { nick: s.CleanNick }),
+        '<div class="gv-top"><input type="text" id="gv-q" placeholder="' + T('players.m.85') + '" autocomplete="off"><div class="gv-cats" id="gv-cats"></div></div><div class="gv-grid" id="gv-grid"></div>' +
+        '<div class="gv-bot"><div class="gv-sel" id="gv-sel">' + T('players.m.86') + '</div><div class="gv-qty"><input type="number" id="gv-n" min="1" value="1"><button class="btn ghost" data-n="1" type="button">1</button><button class="btn ghost" data-n="10" type="button">10</button><button class="btn ghost" data-n="100" type="button">100</button><button class="btn ghost" data-n="1000" type="button">1000</button></div></div>',
+        '<button class="btn blue" id="gv-go" type="button" disabled>' + T('players.m.87') + '</button>');
     $('#modal').classList.add('gv');
     const draw = () => {
         const t = $('#gv-q').value.trim().toLowerCase();
         const list = S.items.filter(x => (!cat || x[2] === cat) && (!t || x[0].toLowerCase().includes(t) || x[1].toLowerCase().includes(t)));
-        $('#gv-grid').innerHTML = list.length ? list.map(x => '<div class="gv-it' + (sel === x[0] ? ' on' : '') + '" data-s="' + esc(x[0]) + '" data-n="' + esc(x[1]) + '" title="' + esc(x[0]) + '"><div class="gv-ic"><img loading="lazy" src="' + iconUrl(x[0]) + '" alt="' + esc(x[1].charAt(0).toUpperCase()) + '" onerror="phf(this)"></div><span>' + esc(x[1]) + '</span></div>').join('') : '<div class="empty">Ничего не найдено.</div>';
+        $('#gv-grid').innerHTML = list.length ? list.map(x => '<div class="gv-it' + (sel === x[0] ? ' on' : '') + '" data-s="' + esc(x[0]) + '" data-n="' + esc(x[1]) + '" title="' + esc(x[0]) + '"><div class="gv-ic"><img loading="lazy" src="' + iconUrl(x[0]) + '" alt="' + esc(x[1].charAt(0).toUpperCase()) + '" onerror="phf(this)"></div><span>' + esc(x[1]) + '</span></div>').join('') : '<div class="empty">' + T('players.m.88') + '</div>';
     };
-    $('#gv-cats').innerHTML = '<button class="btn on" data-c="" type="button">Все</button>' + cats.map(c => '<button class="btn" data-c="' + esc(c) + '" type="button">' + esc(c) + '</button>').join('');
+    $('#gv-cats').innerHTML = '<button class="btn on" data-c="" type="button">' + T('players.m.89') + '</button>' + cats.map(c => '<button class="btn" data-c="' + esc(c) + '" type="button">' + esc(c) + '</button>').join('');
     $('#gv-cats').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; cat = b.dataset.c; document.querySelectorAll('#gv-cats button').forEach(x => x.classList.toggle('on', x === b)); draw(); };
     $('#gv-q').oninput = draw;
     $('#gv-grid').onclick = (e) => { const it = e.target.closest('.gv-it'); if (!it) return; sel = it.dataset.s; document.querySelectorAll('.gv-it').forEach(x => x.classList.toggle('on', x === it)); $('#gv-sel').textContent = it.dataset.n + '  (' + sel + ')'; $('#gv-go').disabled = false; };
     $('.gv-qty').onclick = (e) => { const b = e.target.closest('button[data-n]'); if (b) $('#gv-n').value = b.dataset.n; };
     $('#gv-go').onclick = () => {
         const n = Math.max(1, parseInt($('#gv-n').value, 10) || 1);
-        if (sel && rcon('inventory.giveto ' + s.SteamID + ' ' + sel + ' ' + n)) toast('Выдано: ' + sel + ' × ' + n + ' → ' + s.CleanNick);
+        if (sel && rcon('inventory.giveto ' + s.SteamID + ' ' + sel + ' ' + n)) toast(T('players.given', { item: sel, n, nick: s.CleanNick }));
     };
     draw(); $('#gv-q').focus();
 }
@@ -498,38 +500,38 @@ async function actionBanCheck() {
     try {
         let j = await api('steambans?steamid=' + s.SteamID);
         while (j.nokey || j.badkey) {
-            const k = await Dlg.prompt((j.badkey ? 'Steam не принял ключ.\n\n' : '') + 'Для проверки банов нужен бесплатный ключ Steam Web API (32 символа). Получить: steamcommunity.com/dev/apikey (в поле домена можно написать localhost). Ключ хранится только в базе панели на вашем компьютере.', '', { title: 'Ключ Steam Web API' });
+            const k = await Dlg.prompt((j.badkey ? T('players.keyBad') + '\n\n' : '') + T('players.keyNeed'), '', { title: T('players.m.90') });
             if (!k) return;
             await api('steamkey', { key: k }); j = await api('steambans?steamid=' + s.SteamID);
         }
-        const b = j.bans, yn = (v) => v ? '<b style="color:var(--bad-strong)">да</b>' : 'нет';
-        modal('Проверка банов: ' + s.CleanNick, '<dl class="kv"><dt>SteamID</dt><dd>' + esc(b.SteamId) + '</dd><dt>Игровые баны (EAC / разработчики)</dt><dd>' + (b.NumberOfGameBans ? '<b style="color:var(--bad-strong)">' + b.NumberOfGameBans + '</b>' : 'нет') + '</dd><dt>VAC-бан</dt><dd>' + yn(b.VACBanned) + (b.NumberOfVACBans ? ' (' + b.NumberOfVACBans + ')' : '') + '</dd><dt>Дней с последнего бана</dt><dd>' + ((b.NumberOfGameBans || b.NumberOfVACBans) ? b.DaysSinceLastBan : '—') + '</dd><dt>Бан сообщества</dt><dd>' + yn(b.CommunityBanned) + '</dd><dt>Торговый бан</dt><dd>' + (b.EconomyBan && b.EconomyBan !== 'none' ? '<b style="color:var(--bad-strong)">' + esc(b.EconomyBan) + '</b>' : 'нет') + '</dd></dl><div class="hint" style="margin-top:12px">Данные Steam: показывает баны Valve и игровые баны (в том числе EAC в Rust), но не баны на отдельных серверах.</div>',
-            '<button class="btn ghost" id="bc-key" type="button">Сменить ключ</button>');
-        $('#bc-key').onclick = async () => { const k = await Dlg.prompt('Новый ключ Steam Web API:', '', { title: 'Ключ Steam Web API' }); if (k) { try { await api('steamkey', { key: k }); toast('Ключ сохранён.'); } catch (e) { toast(e.message); } } };
+        const b = j.bans, yn = (v) => v ? '<b style="color:var(--bad-strong)">' + T('players.yes') + '</b>' : T('players.no');
+        modal(T('players.bcTitle', { nick: s.CleanNick }), '<dl class="kv"><dt>SteamID</dt><dd>' + esc(b.SteamId) + '</dd><dt>' + T('players.m.91') + '</dt><dd>' + (b.NumberOfGameBans ? '<b style="color:var(--bad-strong)">' + b.NumberOfGameBans + '</b>' : T('players.no')) + '</dd><dt>' + T('players.m.92') + '</dt><dd>' + yn(b.VACBanned) + (b.NumberOfVACBans ? ' (' + b.NumberOfVACBans + ')' : '') + '</dd><dt>' + T('players.m.93') + '</dt><dd>' + ((b.NumberOfGameBans || b.NumberOfVACBans) ? b.DaysSinceLastBan : '—') + '</dd><dt>' + T('players.m.94') + '</dt><dd>' + yn(b.CommunityBanned) + '</dd><dt>' + T('players.m.95') + '</dt><dd>' + (b.EconomyBan && b.EconomyBan !== 'none' ? '<b style="color:var(--bad-strong)">' + esc(b.EconomyBan) + '</b>' : T('players.no')) + '</dd></dl><div class="hint" style="margin-top:12px">' + T('players.m.96') + '</div>',
+            '<button class="btn ghost" id="bc-key" type="button">' + T('players.m.97') + '</button>');
+        $('#bc-key').onclick = async () => { const k = await Dlg.prompt(T('players.m.98'), '', { title: T('players.m.90') }); if (k) { try { await api('steamkey', { key: k }); toast(T('players.m.99')); } catch (e) { toast(e.message); } } };
     } catch (e) { toast(e.message); }
 }
-async function actionMute() { const s = S.sel, t = await Dlg.prompt('Длительность мута (в минутах или 0 для пермача) для ' + s.CleanNick + ':', '60', { title: 'Мут' }); if (t !== null) { logEv('mute', t === '0' ? 'навсегда' : t + ' мин', s); rcon('mute ' + s.SteamID + ' ' + t); } }
+async function actionMute() { const s = S.sel, t = await Dlg.prompt(T('players.mutePrompt', { nick: s.CleanNick }), '60', { title: T('players.m.100') }); if (t !== null) { logEv('mute', t === '0' ? T('players.forever') : T('players.minShort', { n: t }), s); rcon('mute ' + s.SteamID + ' ' + t); } }
 function actionUnmute() { logEv('unmute', ''); actionExec('unmute %STEAMID%'); }
-async function actionWarn() { const s = S.sel, m = await Dlg.prompt('Текст предупреждения для ' + s.CleanNick + ':', '', { title: 'Предупреждение' }); if (m) { logEv('warn', m, s); rcon('say "[ПРЕДУПРЕЖДЕНИЕ для ' + q(s.CleanNick) + ']: ' + q(m) + '"'); } }
-function setRole(cmd) { const s = S.sel; if (rcon(cmd + ' ' + s.SteamID + ' "' + q(s.Nick) + '"')) { toast(cmd === 'ownerid' ? 'Выдан админ.' : 'Выдан модератор.'); saveCfg(); } }
-function demote() { const s = S.sel; if (rcon('removemoderator ' + s.SteamID) && rcon('removeowner ' + s.SteamID)) { toast('Права сняты.'); saveCfg(); } }
+async function actionWarn() { const s = S.sel, m = await Dlg.prompt(T('players.warnPrompt', { nick: s.CleanNick }), '', { title: T('players.m.101') }); if (m) { logEv('warn', m, s); rcon('say "' + q(T('players.warnSay', { nick: s.CleanNick, text: m })) + '"'); } }
+function setRole(cmd) { const s = S.sel; if (rcon(cmd + ' ' + s.SteamID + ' "' + q(s.Nick) + '"')) { toast(T(cmd === 'ownerid' ? 'players.gotAdmin' : 'players.gotMod')); saveCfg(); } }
+function demote() { const s = S.sel; if (rcon('removemoderator ' + s.SteamID) && rcon('removeowner ' + s.SteamID)) { toast(T('players.m.102')); saveCfg(); } }
 async function doUnban(id) {
     const b = S.lists.bans.find(x => x.steamid === id);
-    if (!await Dlg.confirm('Разбанить ' + ((b && b.name) || id) + '?', { title: 'Разбан', ok: 'Разбанить' })) return;
-    if (rcon('unban ' + id)) { logEv('unban', '', { SteamID: id, CleanNick: (b && b.name) || '' }); toast('Игрок разбанен.'); saveCfg(); }
+    if (!await Dlg.confirm(T('players.unbanConfirm', { name: (b && b.name) || id }), { title: T('players.unbanTitle'), ok: T('players.unbanOk') })) return;
+    if (rcon('unban ' + id)) { logEv('unban', '', { SteamID: id, CleanNick: (b && b.name) || '' }); toast(T('players.m.103')); saveCfg(); }
 }
 async function whiteAdd() {
-    const id = await Dlg.prompt('SteamID64 игрока (17 цифр):', '', { title: 'Белый список' }); if (!id) return;
-    if (!/^\d{17}$/.test(id.trim())) { toast('SteamID — ровно 17 цифр.'); return; }
-    const name = await Dlg.prompt('Ник (необязательно, для вашего удобства):', '', { title: 'Белый список' });
-    try { await api('whitelist', { op: 'add', steamid: id.trim(), name: name || '' }); rcon('whitelist.add ' + id.trim()); refreshLists(); toast('Добавлен в белый список.'); } catch (e) { toast(e.message); }
+    const id = await Dlg.prompt(T('players.m.104'), '', { title: T('players.m.105') }); if (!id) return;
+    if (!/^\d{17}$/.test(id.trim())) { toast(T('players.m.106')); return; }
+    const name = await Dlg.prompt(T('players.m.107'), '', { title: T('players.m.105') });
+    try { await api('whitelist', { op: 'add', steamid: id.trim(), name: name || '' }); rcon('whitelist.add ' + id.trim()); refreshLists(); toast(T('players.m.108')); } catch (e) { toast(e.message); }
 }
-async function whiteAddSel() { const s = S.sel; try { await api('whitelist', { op: 'add', steamid: s.SteamID, name: s.CleanNick }); rcon('whitelist.add ' + s.SteamID); refreshLists(); toast('Добавлен в белый список.'); } catch (e) { toast(e.message); } }
+async function whiteAddSel() { const s = S.sel; try { await api('whitelist', { op: 'add', steamid: s.SteamID, name: s.CleanNick }); rcon('whitelist.add ' + s.SteamID); refreshLists(); toast(T('players.m.108')); } catch (e) { toast(e.message); } }
 async function whiteRemove(id) {
-    if (!await Dlg.confirm('Убрать игрока из белого списка?', { title: 'Белый список', ok: 'Убрать', danger: true })) return;
-    try { await api('whitelist', { op: 'remove', steamid: id }); rcon('whitelist.remove ' + id); refreshLists(); toast('Убран из белого списка.'); } catch (e) { toast(e.message); }
+    if (!await Dlg.confirm(T('players.m.109'), { title: T('players.m.105'), ok: T('players.m.04'), danger: true })) return;
+    try { await api('whitelist', { op: 'remove', steamid: id }); rcon('whitelist.remove ' + id); refreshLists(); toast(T('players.m.110')); } catch (e) { toast(e.message); }
 }
-function copyToClipboard(text, msg) { navigator.clipboard.writeText(text).then(() => toast(msg)).catch(() => toast('Не удалось скопировать.')); }
+function copyToClipboard(text, msg) { navigator.clipboard.writeText(text).then(() => toast(msg)).catch(() => toast(T('players.m.111'))); }
 function openUrl(url) { window.open(url, '_blank', 'noopener'); }
 
 // ---------- данные ----------

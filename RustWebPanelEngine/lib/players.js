@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parse, argValue } = require('./startbat');
+const { tr, setLang } = require('./i18n');
 
 const STEAMID = /\b(7656119\d{10})\b/;
 const JOIN = /(\d{1,3}(?:\.\d{1,3}){3}):\d+\/(\d{17})\/(.+?) joined \[/;
@@ -49,7 +50,7 @@ class Players {
         const pos = (o) => ({ ts: e.ts, x: e.x != null ? e.x : null, z: e.z != null ? e.z : null, cell: e.g || '' });
         if (e.k === 'j') {
             const old = this._openSession(id);
-            if (old) old.leave = { ts: e.ts, x: null, z: null, cell: '', reason: 'вход без выхода (потеряно событие)' };
+            if (old) old.leave = { ts: e.ts, x: null, z: null, cell: '', reason: tr('players_server.lostLeave') };
             h.sessions.push({ sid: ++h.sid, steamid: id, name: String(e.n || id).slice(0, 100), ip: e.ip || '', join: pos(), leave: null, events: [] });
             if (h.sessions.length > 3000) h.sessions.splice(0, h.sessions.length - 3000);
             return;
@@ -121,8 +122,8 @@ class Players {
                 const reason = m[4].trim();
                 this._event(m[2], 'leave', reason, ts);
                 if (!this.hist.plugin) this._histApply({ k: 'l', id: m[2], n: m[3], r: reason, ts });
-                if (/kick/i.test(reason)) this._event(m[2], 'kick', 'сервер: ' + reason, ts);
-                else if (/\bban/i.test(reason)) this._event(m[2], 'ban', 'сервер: ' + reason, ts);
+                if (/kick/i.test(reason)) this._event(m[2], 'kick', tr('players_server.byServer', { reason }), ts);
+                else if (/\bban/i.test(reason)) this._event(m[2], 'ban', tr('players_server.byServer', { reason }), ts);
                 continue;
             }
             m = STEAMID.exec(t);
@@ -196,7 +197,7 @@ class Players {
         const out = {}, need = [];
         const maxAge = 30 * 86400e3, now = Date.now();
         for (const ip of ips.slice(0, 60)) {
-            if (isPrivateIp(ip)) { out[ip] = { cc: '', country: 'локальная сеть' }; continue; }
+            if (isPrivateIp(ip)) { out[ip] = { cc: '', country: tr('players_server.localNet') }; continue; }
             const r = this.db.one('SELECT cc, country, ts FROM geo WHERE ip = ?', ip);
             if (r && now - r.ts < maxAge) out[ip] = { cc: r.cc || '', country: r.country || '' };
             else need.push(ip);
@@ -215,20 +216,20 @@ class Players {
     // ---- каталог предметов (его отдаёт плагин PanelTools, панель хранит копию) и иконки ----
     items() { const l = this.db.getSetting('items_catalog', null); return Array.isArray(l) && l.length ? l : null; }
     setItems(list) {
-        if (!Array.isArray(list) || list.length > 5000) throw new HttpErr(400, 'Некорректный каталог.');
+        if (!Array.isArray(list) || list.length > 5000) throw new HttpErr(400, tr('players_server.m01'));
         const ok = list.filter(x => Array.isArray(x) && /^[a-z0-9._-]{1,80}$/i.test(String(x[0]))).map(x => [String(x[0]), String(x[1] || x[0]).slice(0, 80), String(x[2] || '').slice(0, 40)]);
-        if (!ok.length) throw new HttpErr(400, 'Пустой каталог.');
+        if (!ok.length) throw new HttpErr(400, tr('players_server.m02'));
         this.db.setSetting('items_catalog', ok);
         return { ok: true, count: ok.length };
     }
     // Иконка предмета: берём один раз из интернета и кладём в папку данных панели
     async icon(short, res) {
-        if (!/^[a-z0-9._-]{1,80}$/i.test(short)) throw new HttpErr(400, 'Неверное имя предмета.');
+        if (!/^[a-z0-9._-]{1,80}$/i.test(short)) throw new HttpErr(400, tr('players_server.m03'));
         const dir = path.join(this.dataDir, 'icons'), f = path.join(dir, short + '.png');
         this._noIcon = this._noIcon || new Map();
         const send = (buf) => { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=604800' }); res.end(buf); };
         try { return send(fs.readFileSync(f)); } catch (e) { /* ещё не скачана */ }
-        if (this._noIcon.get(short) > Date.now()) throw new HttpErr(404, 'Нет иконки.');
+        if (this._noIcon.get(short) > Date.now()) throw new HttpErr(404, tr('players_server.m04'));
         const urls = ['https://rustlabs.com/img/items180/' + short + '.png', 'https://www.rustedit.io/images/imagelibrary/' + short + '.png'];
         for (const u of urls) {
             try {
@@ -241,7 +242,7 @@ class Players {
             } catch (e) { /* пробуем следующий источник */ }
         }
         this._noIcon.set(short, Date.now() + 10 * 60e3);
-        throw new HttpErr(404, 'Нет иконки.');
+        throw new HttpErr(404, tr('players_server.m04'));
     }
 
     // ---- проверка блокировок через Steam Web API (нужен бесплатный ключ) ----
@@ -250,14 +251,14 @@ class Players {
         if (!key) return { ok: true, nokey: true };
         const r = await fetch('https://api.steampowered.com/ISteamUser/GetPlayerBans/v1/?key=' + encodeURIComponent(key) + '&steamids=' + id, { signal: AbortSignal.timeout(8000), headers: { 'User-Agent': 'RustWebPanel' } });
         if (r.status === 401 || r.status === 403) { return { ok: true, badkey: true }; }
-        if (!r.ok) throw new HttpErr(502, 'Steam ответил ошибкой ' + r.status + '.');
+        if (!r.ok) throw new HttpErr(502, tr('players_server.steamErr', { code: r.status }));
         const j = await r.json(), p = j && j.players && j.players[0];
-        if (!p) throw new HttpErr(404, 'Steam не знает такого игрока.');
+        if (!p) throw new HttpErr(404, tr('players_server.m05'));
         return { ok: true, bans: p };
     }
     setSteamKey(k) {
         k = String(k || '').trim();
-        if (k && !/^[0-9A-Fa-f]{32}$/.test(k)) throw new HttpErr(400, 'Ключ Steam — 32 символа (цифры и буквы A–F).');
+        if (k && !/^[0-9A-Fa-f]{32}$/.test(k)) throw new HttpErr(400, tr('players_server.m06'));
         this.db.setSetting('steam_api_key', k);
         return { ok: true };
     }
@@ -265,26 +266,27 @@ class Players {
     // ---- запись событий из панели ----
     addEvent(b) {
         const steamid = String(b.steamid || '');
-        if (!/^\d{17}$/.test(steamid)) throw new HttpErr(400, 'Неверный SteamID.');
-        if (!KINDS.includes(b.kind)) throw new HttpErr(400, 'Неизвестный тип события.');
+        if (!/^\d{17}$/.test(steamid)) throw new HttpErr(400, tr('players_server.m07'));
+        if (!KINDS.includes(b.kind)) throw new HttpErr(400, tr('players_server.m08'));
         if (b.name) this._seen(steamid, String(b.name), null, Date.now());
         this._event(steamid, b.kind, b.detail);
         return { ok: true };
     }
     whitelist(b) {
         const steamid = String(b.steamid || '');
-        if (!/^\d{17}$/.test(steamid)) throw new HttpErr(400, 'Неверный SteamID (17 цифр).');
+        if (!/^\d{17}$/.test(steamid)) throw new HttpErr(400, tr('players_server.m09'));
         let list = this.db.getSetting('players_whitelist', []);
         if (!Array.isArray(list)) list = [];
         if (b.op === 'add') { if (!list.some(x => x.steamid === steamid)) list.push({ steamid, name: String(b.name || '').slice(0, 100), added: Date.now() }); }
         else if (b.op === 'remove') list = list.filter(x => x.steamid !== steamid);
-        else throw new HttpErr(400, 'Неизвестная операция.');
+        else throw new HttpErr(400, tr('players_server.m10'));
         this.db.setSetting('players_whitelist', list);
         return { ok: true };
     }
 
     // ---- HTTP ----
     async handle(req, res) {
+        setLang(req.headers['x-lang']);
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
             const u = new URL(req.url, 'http://localhost');
@@ -293,7 +295,7 @@ class Players {
             if (req.method === 'GET') {
                 if (op === 'lists') return json(200, Object.assign({ ok: true, violations: this.violationCounts() }, this.lists()));
                 if (op === 'info' || op === 'violations') {
-                    if (!/^\d{17}$/.test(id)) throw new HttpErr(400, 'Неверный SteamID.');
+                    if (!/^\d{17}$/.test(id)) throw new HttpErr(400, tr('players_server.m07'));
                     return json(200, Object.assign({ ok: true }, op === 'info' ? this.info(id) : { items: this.violations(id), player: this.info(id).player }));
                 }
                 if (op === 'history') return json(200, Object.assign({ ok: true }, this.history()));
@@ -301,25 +303,25 @@ class Players {
                 if (op === 'geo') return json(200, { ok: true, geo: await this.geo((u.searchParams.get('ips') || '').split(',').filter(Boolean)) });
                 if (op === 'items') return json(200, { ok: true, items: this.items() });
                 if (op === 'icon') return await this.icon(u.searchParams.get('s') || '', res);
-                if (op === 'steambans') { if (!/^\d{17}$/.test(id)) throw new HttpErr(400, 'Неверный SteamID.'); return json(200, await this.steamBans(id)); }
-                throw new HttpErr(404, 'Неизвестная операция.');
+                if (op === 'steambans') { if (!/^\d{17}$/.test(id)) throw new HttpErr(400, tr('players_server.m07')); return json(200, await this.steamBans(id)); }
+                throw new HttpErr(404, tr('players_server.m10'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('players_server.m11'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 512 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 512 * 1024) { reject(new HttpErr(413, tr('players_server.m12'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('players_server.m13'))); } });
                 req.on('error', reject);
             });
             if (op === 'event') return json(200, this.addEvent(body));
             if (op === 'whitelist') return json(200, this.whitelist(body));
             if (op === 'items') return json(200, this.setItems(body.items));
             if (op === 'steamkey') return json(200, this.setSteamKey(body.key));
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('players_server.m10'));
         } catch (e) {
             if (res.headersSent) { res.destroy(); return; }
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('players_server.error', { msg: String(e && e.message) }));
             json(err.code, { ok: false, error: err.message });
         }
     }
