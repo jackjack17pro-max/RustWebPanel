@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>RCON</title>
+<title data-i18n="rcon.title">RCON</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/base.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .console-container { flex: 1; min-height: 0; background-color: var(--panel-bg); border-radius: 6px; border: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
@@ -25,8 +26,8 @@
     <div class="console-container">
         <div id="console-log"></div>
         <div class="input-bar">
-            <input type="text" id="cmd-input" placeholder="Введите команду (например, say Hello World)..." onkeydown="handleKeyPress(event)" disabled>
-            <button id="btn-send" onclick="sendCommand()" disabled>Отправить</button>
+            <input type="text" id="cmd-input" data-i18n-ph="rcon.placeholder" placeholder="Введите команду (например, say Hello World)..." onkeydown="handleKeyPress(event)" disabled>
+            <button id="btn-send" onclick="sendCommand()" disabled data-i18n="rcon.send">Отправить</button>
         </div>
     </div>
 
