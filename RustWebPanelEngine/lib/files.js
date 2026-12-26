@@ -6,12 +6,13 @@ const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
 const zlib = require('zlib');
+const { tr, setLang } = require('./i18n');
 
 const isWin = process.platform === 'win32';
 const MAX_TEXT = 2 * 1024 * 1024;
 
 class HttpErr extends Error {
-    constructor(code, msg) { super(msg); this.code = code; }
+    constructor(code, msg, kind) { super(msg); this.code = code; if (kind) this.kind = kind; }
 }
 
 function bad(s) {
@@ -21,31 +22,31 @@ function bad(s) {
 // 'a/b' или ['a','b'] -> ['a','b'] с проверкой каждого имени
 function segs(p) {
     const a = Array.isArray(p) ? p : String(p || '').split('/').filter(Boolean);
-    for (const s of a) if (bad(s)) throw new HttpErr(400, 'Недопустимый путь.');
+    for (const s of a) if (bad(s)) throw new HttpErr(400, tr('files_server.e00'));
     return a;
 }
 function checkName(s) {
-    if (bad(s)) throw new HttpErr(400, 'Недопустимое имя: ' + String(s).slice(0, 80));
+    if (bad(s)) throw new HttpErr(400, tr('files_server.badName', { name: String(s).slice(0, 80) }));
     return s;
 }
 function names(v) {
-    if (!Array.isArray(v) || !v.length || v.length > 5000) throw new HttpErr(400, 'Не выбрано ни одного элемента.');
+    if (!Array.isArray(v) || !v.length || v.length > 5000) throw new HttpErr(400, tr('files_server.e01'));
     return v.map(checkName);
 }
 
 function fsError(e) {
     if (e instanceof HttpErr) return e;
     switch (e && e.code) {
-        case 'ENOENT': return new HttpErr(404, 'Файл или папка не найдены.');
-        case 'EEXIST': return new HttpErr(409, 'Файл или папка с таким именем уже существует.');
-        case 'ENOTDIR': return new HttpErr(400, 'Это не папка.');
-        case 'EISDIR': return new HttpErr(400, 'Это папка, а не файл.');
-        case 'ENOTEMPTY': return new HttpErr(409, 'Папка не пуста.');
-        case 'EACCES': case 'EPERM': return new HttpErr(403, 'Нет доступа (возможно, файл занят сервером).');
-        case 'EBUSY': return new HttpErr(409, 'Файл занят другим процессом.');
-        case 'ENOSPC': return new HttpErr(507, 'Недостаточно места на диске.');
+        case 'ENOENT': return new HttpErr(404, tr('files_server.e02'));
+        case 'EEXIST': return new HttpErr(409, tr('files_server.e03'));
+        case 'ENOTDIR': return new HttpErr(400, tr('files_server.e04'));
+        case 'EISDIR': return new HttpErr(400, tr('files_server.e05'));
+        case 'ENOTEMPTY': return new HttpErr(409, tr('files_server.e06'));
+        case 'EACCES': case 'EPERM': return new HttpErr(403, tr('files_server.e07'));
+        case 'EBUSY': return new HttpErr(409, tr('files_server.e08'));
+        case 'ENOSPC': return new HttpErr(507, tr('files_server.e09'));
     }
-    return new HttpErr(500, 'Ошибка: ' + (e && e.message ? e.message : e));
+    return new HttpErr(500, tr('files_server.generic', { msg: String(e && e.message ? e.message : e) }));
 }
 
 function modeStr(m) {
@@ -67,12 +68,12 @@ function crcUpdate(crc, buf) {
 function createFiles(getRoot) {
     async function root() {
         const dir = getRoot();
-        if (!dir) throw new HttpErr(409, 'Папка сервера не задана: укажите её в «Настройки».');
+        if (!dir) throw new HttpErr(409, tr('files_server.e10'));
         try {
             const real = await fsp.realpath(dir);
             if (!(await fsp.stat(real)).isDirectory()) throw new Error('not dir');
             return real;
-        } catch (e) { throw new HttpErr(409, 'Папка сервера недоступна: ' + dir); }
+        } catch (e) { throw new HttpErr(409, tr('files_server.dirUnavailable', { dir })); }
     }
     const within = (real, base) => isWin ? (real.toLowerCase() === base.toLowerCase() || real.toLowerCase().startsWith(base.toLowerCase() + path.sep)) : (real === base || real.startsWith(base + path.sep));
 
@@ -81,7 +82,7 @@ function createFiles(getRoot) {
         const full = path.join(base, ...parts);
         let p = full;
         for (;;) {
-            try { const r = await fsp.realpath(p); if (!within(r, base)) throw new HttpErr(403, 'Путь выходит за пределы папки сервера.'); break; }
+            try { const r = await fsp.realpath(p); if (!within(r, base)) throw new HttpErr(403, tr('files_server.e11')); break; }
             catch (e) { if (e instanceof HttpErr) throw e; const up = path.dirname(p); if (up === p) break; p = up; }
         }
         return full;
@@ -93,7 +94,7 @@ function createFiles(getRoot) {
         const dot = name.lastIndexOf('.');
         const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
         for (let i = 1; ; i++) {
-            const c = base + ' (копия' + (i > 1 ? ' ' + i : '') + ')' + ext;
+            const c = base + ' ' + (i > 1 ? tr('files_server.copyN', { n: i }) : tr('files_server.copy1')) + ext;
             if (!(await exists(c))) return c;
         }
     }
@@ -102,14 +103,14 @@ function createFiles(getRoot) {
     function readBody(req, max) {
         return new Promise((resolve, reject) => {
             let n = 0; const ch = [];
-            req.on('data', c => { n += c.length; if (n > max) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
+            req.on('data', c => { n += c.length; if (n > max) { reject(new HttpErr(413, tr('files_server.e12'))); req.destroy(); } else ch.push(c); });
             req.on('end', () => resolve(Buffer.concat(ch)));
             req.on('error', reject);
         });
     }
     async function readJson(req) {
         const b = await readBody(req, 4 * 1024 * 1024);
-        try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { throw new HttpErr(400, 'Некорректный запрос.'); }
+        try { return JSON.parse(b.toString('utf8') || '{}'); } catch (e) { throw new HttpErr(400, tr('files_server.e13')); }
     }
 
     // ---- ZIP ----
@@ -154,7 +155,7 @@ function createFiles(getRoot) {
                     rs.pipe(df);
                 });
                 crc = (crc ^ 0xFFFFFFFF) >>> 0;
-                if (usize > 0xFFFFFFFF || off > 0xFFFFFFFF) throw new Error('Файл или архив больше 4 ГБ — такой ZIP не поддерживается.');
+                if (usize > 0xFFFFFFFF || off > 0xFFFFFFFF) throw new Error(tr('files_server.e38'));
                 const dd2 = Buffer.alloc(16);
                 dd2.writeUInt32LE(0x08074b50, 0); dd2.writeUInt32LE(crc, 4); dd2.writeUInt32LE(csize, 8); dd2.writeUInt32LE(usize, 12);
                 await put(dd2);
@@ -189,15 +190,15 @@ function createFiles(getRoot) {
     }
     function entryParts(raw) {
         const n = raw.replace(/\\/g, '/');
-        if (n.startsWith('/') || /^[a-zA-Z]:/.test(n)) throw new HttpErr(400, 'Небезопасный путь в архиве: ' + raw.slice(0, 100));
+        if (n.startsWith('/') || /^[a-zA-Z]:/.test(n)) throw new HttpErr(400, tr('files_server.zipUnsafePath', { name: raw.slice(0, 100) }));
         const p = n.split('/').filter(x => x && x !== '.');
-        for (const x of p) if (bad(x)) throw new HttpErr(400, 'Небезопасное или недопустимое имя в архиве: ' + raw.slice(0, 100));
+        for (const x of p) if (bad(x)) throw new HttpErr(400, tr('files_server.zipUnsafeName', { name: raw.slice(0, 100) }));
         return p;
     }
     async function readAt(fh, pos, len) {
         const b = Buffer.alloc(len);
         const r = await fh.read(b, 0, len, pos);
-        if (r.bytesRead !== len) throw new HttpErr(400, 'Архив повреждён или обрезан.');
+        if (r.bytesRead !== len) throw new HttpErr(400, tr('files_server.e14'));
         return b;
     }
     async function unzipTo(base, zipFile, destParts, overwrite) {
@@ -208,11 +209,11 @@ function createFiles(getRoot) {
             const tb = await readAt(fh, size - tail, tail);
             let e = -1;
             for (let i = tail - 22; i >= 0; i--) if (tb.readUInt32LE(i) === 0x06054b50) { e = i; break; }
-            if (e < 0) throw new HttpErr(400, 'Это не ZIP-архив или он повреждён.');
+            if (e < 0) throw new HttpErr(400, tr('files_server.e15'));
             const total = tb.readUInt16LE(e + 10), cdSize = tb.readUInt32LE(e + 12), cdOff = tb.readUInt32LE(e + 16);
-            if (total === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) throw new HttpErr(400, 'ZIP64 (архивы больше 4 ГБ) не поддерживаются.');
-            if (total > MAX_ENTRIES) throw new HttpErr(400, 'В архиве слишком много файлов.');
-            if (cdSize > 64 * 1024 * 1024) throw new HttpErr(400, 'Оглавление архива слишком большое.');
+            if (total === 0xFFFF || cdSize === 0xFFFFFFFF || cdOff === 0xFFFFFFFF) throw new HttpErr(400, tr('files_server.e16'));
+            if (total > MAX_ENTRIES) throw new HttpErr(400, tr('files_server.e17'));
+            if (cdSize > 64 * 1024 * 1024) throw new HttpErr(400, tr('files_server.e18'));
             const cd = await readAt(fh, cdOff, cdSize);
             const list = [];
             let pos = 0, sum = 0;
@@ -223,16 +224,16 @@ function createFiles(getRoot) {
                 const ext = cd.readUInt32LE(pos + 38), off = cd.readUInt32LE(pos + 42);
                 const raw = decodeName(cd.subarray(pos + 46, pos + 46 + nl), !!(flags & 0x0800));
                 pos += 46 + nl + xl + cl;
-                if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || off === 0xFFFFFFFF) throw new HttpErr(400, 'ZIP64 не поддерживается.');
+                if (csize === 0xFFFFFFFF || usize === 0xFFFFFFFF || off === 0xFFFFFFFF) throw new HttpErr(400, tr('files_server.e19'));
                 const unixMode = (madeBy >> 8) === 3 ? (ext >>> 16) : 0;
                 if ((unixMode & 0o170000) === 0o120000) continue;           // символические ссылки пропускаем
                 const isDir = raw.endsWith('/') || raw.endsWith('\\');
                 const parts = entryParts(raw);
                 if (!parts.length) continue;
-                if (flags & 1) throw new HttpErr(400, 'Архив защищён паролем — такие архивы не поддерживаются.');
-                if (!isDir && method !== 0 && method !== 8) throw new HttpErr(400, 'Неподдерживаемый метод сжатия в архиве (поддерживаются обычный и Deflate).');
+                if (flags & 1) throw new HttpErr(400, tr('files_server.e20'));
+                if (!isDir && method !== 0 && method !== 8) throw new HttpErr(400, tr('files_server.e21'));
                 sum += usize;
-                if (sum > MAX_TOTAL) throw new HttpErr(400, 'Архив слишком большой после распаковки (больше 20 ГБ).');
+                if (sum > MAX_TOTAL) throw new HttpErr(400, tr('files_server.e22'));
                 list.push({ parts, isDir, method, crc, csize, usize, off, mode: unixMode & 0o777 });
             }
             let files = 0, dirs = 0, skipped = 0;
@@ -242,7 +243,7 @@ function createFiles(getRoot) {
                 if (en.isDir) { await fsp.mkdir(target, { recursive: true }); dirs++; continue; }
                 await fsp.mkdir(path.dirname(target), { recursive: true });
                 const lh = await readAt(fh, en.off, 30);
-                if (lh.readUInt32LE(0) !== 0x04034b50) throw new HttpErr(400, 'Архив повреждён.');
+                if (lh.readUInt32LE(0) !== 0x04034b50) throw new HttpErr(400, tr('files_server.e23'));
                 const ds = en.off + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
                 let crc = 0xFFFFFFFF, n = 0;
                 try {
@@ -253,18 +254,18 @@ function createFiles(getRoot) {
                         const src = en.method === 8 ? rs.pipe(zlib.createInflateRaw()) : rs;
                         const fail = err => { rs.destroy(); src.destroy(); out.destroy(); reject(err); };
                         rs.on('error', fail); src.on('error', fail); out.on('error', fail);
-                        src.on('data', c => { n += c.length; if (n > en.usize) return fail(new Error('Размер файла в архиве не совпадает с заявленным.')); crc = crcUpdate(crc, c); });
+                        src.on('data', c => { n += c.length; if (n > en.usize) return fail(new Error(tr('files_server.e39'))); crc = crcUpdate(crc, c); });
                         out.on('finish', resolve);
                         src.pipe(out);
                     });
                 } catch (err) {
                     if (err && err.code === 'EEXIST' && !overwrite) { skipped++; continue; }
                     fsp.rm(target, { force: true }).catch(() => {});
-                    throw (err instanceof HttpErr || (err && err.code)) ? err : new HttpErr(400, 'Архив повреждён: ' + (err && err.message));
+                    throw (err instanceof HttpErr || (err && err.code)) ? err : new HttpErr(400, tr('files_server.zipCorruptMsg', { msg: String(err && err.message) }));
                 }
                 if (n !== en.usize || ((crc ^ 0xFFFFFFFF) >>> 0) !== en.crc) {
                     fsp.rm(target, { force: true }).catch(() => {});
-                    throw new HttpErr(400, 'Архив повреждён (не совпала контрольная сумма): ' + en.parts.join('/'));
+                    throw new HttpErr(400, tr('files_server.zipCrc', { name: en.parts.join('/') }));
                 }
                 if (!isWin && en.mode) { try { await fsp.chmod(target, en.mode); } catch (x) { /* не критично */ } }
                 files++;
@@ -293,7 +294,7 @@ function createFiles(getRoot) {
         const u = new URL(req.url, 'http://localhost');
         const op = u.pathname.slice('/api/files/'.length);
         const post = req.method === 'POST';
-        if (req.method !== 'GET' && !post) throw new HttpErr(405, 'Метод не поддерживается.');
+        if (req.method !== 'GET' && !post) throw new HttpErr(405, tr('files_server.e24'));
         if (post && req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
         const base = await root();
         const q = u.searchParams;
@@ -316,7 +317,7 @@ function createFiles(getRoot) {
                 case 'download': {
                     const f = await abs(base, parts.concat(checkName(q.get('name'))));
                     const st = await fsp.stat(f);
-                    if (!st.isFile()) throw new HttpErr(400, 'Это папка: используйте «Скачать ZIP».');
+                    if (!st.isFile()) throw new HttpErr(400, tr('files_server.e25'));
                     res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': st.size, 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent(path.basename(f)), 'Cache-Control': 'no-store' });
                     const rs = fs.createReadStream(f);
                     rs.on('error', () => res.destroy());
@@ -335,14 +336,14 @@ function createFiles(getRoot) {
                 case 'read': {
                     const f = await abs(base, parts.concat(checkName(q.get('name'))));
                     const st = await fsp.stat(f);
-                    if (!st.isFile()) throw new HttpErr(400, 'Это папка.');
-                    if (st.size > MAX_TEXT) throw new HttpErr(413, 'Файл больше 2 МБ — открыть в редакторе нельзя.');
+                    if (!st.isFile()) throw new HttpErr(400, tr('files_server.e26'));
+                    if (st.size > MAX_TEXT) throw new HttpErr(413, tr('files_server.e27'));
                     const buf = await fsp.readFile(f);
-                    if (buf.includes(0)) throw new HttpErr(415, 'Это бинарный файл.');
+                    if (buf.includes(0)) throw new HttpErr(415, tr('files_server.e28'));
                     return json(res, 200, { ok: true, text: buf.toString('utf8'), m: st.mtimeMs });
                 }
             }
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('files_server.e29'));
         }
 
         // ---- POST ----
@@ -351,7 +352,7 @@ function createFiles(getRoot) {
             const name = checkName(q.get('name'));
             const dir = await abs(base, parts);
             const target = await abs(base, parts.concat(name));
-            if (q.get('overwrite') !== '1') { try { await fsp.lstat(target); throw new HttpErr(409, 'Файл «' + name + '» уже существует.'); } catch (e) { if (e instanceof HttpErr) throw e; } }
+            if (q.get('overwrite') !== '1') { try { await fsp.lstat(target); throw new HttpErr(409, tr('files_server.fileExists', { name })); } catch (e) { if (e instanceof HttpErr) throw e; } }
             const tmp = path.join(dir, '.upload-' + process.pid + '-' + Date.now() + '.tmp');
             try {
                 await new Promise((resolve, reject) => {
@@ -372,12 +373,12 @@ function createFiles(getRoot) {
             case 'mkdir': await fsp.mkdir(await abs(base, parts.concat(checkName(b.name)))); break;
             case 'newfile': await fsp.writeFile(await abs(base, parts.concat(checkName(b.name))), '', { flag: 'wx' }); break;
             case 'write': {
-                if (typeof b.text !== 'string' || b.text.length > MAX_TEXT) throw new HttpErr(413, 'Слишком большой текст.');
+                if (typeof b.text !== 'string' || b.text.length > MAX_TEXT) throw new HttpErr(413, tr('files_server.e30'));
                 const f = await abs(base, parts.concat(checkName(b.name)));
                 if (typeof b.expect === 'number') {
                     let st = null;
                     try { st = await fsp.stat(f); } catch (e) { /* файл удалён — просто создадим */ }
-                    if (st && Math.abs(st.mtimeMs - b.expect) > 1) throw new HttpErr(409, 'Файл изменён на диске после открытия в редакторе.');
+                    if (st && Math.abs(st.mtimeMs - b.expect) > 1) throw new HttpErr(409, tr('files_server.e31'), 'changed');
                 }
                 await fsp.writeFile(f, b.text, 'utf8');
                 return json(res, 200, { ok: true, m: (await fsp.stat(f)).mtimeMs });
@@ -385,7 +386,7 @@ function createFiles(getRoot) {
             case 'rename': {
                 const from = await abs(base, parts.concat(checkName(b.name)));
                 const to = await abs(base, parts.concat(checkName(b.to)));
-                try { await fsp.lstat(to); throw new HttpErr(409, 'Файл или папка с таким именем уже существует.'); } catch (e) { if (e instanceof HttpErr) throw e; }
+                try { await fsp.lstat(to); throw new HttpErr(409, tr('files_server.e32')); } catch (e) { if (e instanceof HttpErr) throw e; }
                 await fsp.rename(from, to);
                 break;
             }
@@ -395,11 +396,11 @@ function createFiles(getRoot) {
             }
             case 'copy': case 'move': {
                 const dest = segs(b.dest), destDir = await abs(base, dest);
-                if (!(await fsp.stat(destDir)).isDirectory()) throw new HttpErr(400, 'Целевая папка не найдена.');
+                if (!(await fsp.stat(destDir)).isDirectory()) throw new HttpErr(400, tr('files_server.e33'));
                 const done = [];
                 for (const n of names(b.names)) {
                     const src = await abs(base, parts.concat(n));
-                    if (within(destDir, src)) throw new HttpErr(400, 'Нельзя поместить папку «' + n + '» внутрь самой себя.');
+                    if (within(destDir, src)) throw new HttpErr(400, tr('files_server.intoSelf', { name: n }));
                     if (op === 'move' && path.resolve(destDir) === path.resolve(dir)) continue;
                     const final = await unique(destDir, n);
                     const to = path.join(destDir, final);
@@ -413,15 +414,15 @@ function createFiles(getRoot) {
                 return json(res, 200, { ok: true, names: done });
             }
             case 'chmod': {
-                if (isWin) throw new HttpErr(400, 'В Windows права доступа в стиле Unix недоступны.');
-                if (!/^[0-7]{3}$/.test(String(b.mode))) throw new HttpErr(400, 'Права: три цифры от 0 до 7.');
+                if (isWin) throw new HttpErr(400, tr('files_server.e34'));
+                if (!/^[0-7]{3}$/.test(String(b.mode))) throw new HttpErr(400, tr('files_server.e35'));
                 for (const n of names(b.names)) await fsp.chmod(await abs(base, parts.concat(n)), parseInt(b.mode, 8));
                 break;
             }
             case 'unzip': {
                 const name = checkName(b.name);
                 const zf = await abs(base, parts.concat(name));
-                if (!(await fsp.stat(zf)).isFile()) throw new HttpErr(400, 'Это не файл.');
+                if (!(await fsp.stat(zf)).isFile()) throw new HttpErr(400, tr('files_server.e36'));
                 const dest = parts.concat(b.dest ? [checkName(b.dest)] : []);
                 const r = await unzipTo(base, zf, dest, b.overwrite === true);
                 return json(res, 200, Object.assign({ ok: true, dest: b.dest || '' }, r));
@@ -439,17 +440,17 @@ function createFiles(getRoot) {
                 } catch (e) { ws.destroy(); fsp.rm(target, { force: true }).catch(() => {}); throw fsError(e); }
                 return json(res, 200, { ok: true, name: zname });
             }
-            default: throw new HttpErr(404, 'Неизвестная операция.');
+            default: throw new HttpErr(404, tr('files_server.e37'));
         }
         json(res, 200, { ok: true });
     }
 
     async function handle(req, res) {
-        try { await route(req, res); }
+        try { setLang(req.headers['x-lang']); await route(req, res); }
         catch (e) {
             const err = fsError(e);
             if (res.headersSent) { res.destroy(); return; }
-            json(res, err.code, { ok: false, error: err.message });
+            json(res, err.code, { ok: false, error: err.message, kind: err.kind });
         }
     }
     return { handle };

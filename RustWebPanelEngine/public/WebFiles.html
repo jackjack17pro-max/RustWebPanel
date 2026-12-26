@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Файлы</title>
+<title data-i18n="files.title">Файлы</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/base.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     #v-files { overflow: hidden; }
@@ -150,37 +151,37 @@
         <div class="fm-toolbar" id="fm-toolbar"></div>
         <div class="fm-pathbar">
             <div class="fm-crumbs" id="fm-crumbs"></div>
-            <button class="fm-ib" id="fm-b-hid" data-act="hidden" title="Скрытые файлы"></button>
-            <button class="fm-ib" data-act="history" title="История изменений"></button>
+            <button class="fm-ib" id="fm-b-hid" data-act="hidden" data-i18n-title="files.tip.hidden" title="Скрытые файлы"></button>
+            <button class="fm-ib" data-act="history" data-i18n-title="files.tip.history" title="История изменений"></button>
         </div>
-        <div class="fm-search" id="fm-search"><input type="text" id="fm-q" placeholder="Поиск по имени в текущей папке…" autocomplete="off" spellcheck="false"></div>
+        <div class="fm-search" id="fm-search"><input type="text" id="fm-q" data-i18n-ph="files.searchPh" placeholder="Поиск по имени в текущей папке…" autocomplete="off" spellcheck="false"></div>
         <div class="fm-table" id="fm-table">
             <div class="fm-head fm-cols" id="fm-head"></div>
             <div class="fm-scroll" id="fm-scroll"><div id="fm-rows"></div></div>
         </div>
         <div class="fm-foot">
             <div class="fm-foot-l" id="fm-foot-l"></div>
-            <div class="fm-note" id="fm-note">Файлы папки сервера</div>
+            <div class="fm-note" id="fm-note" data-i18n="files.note">Файлы папки сервера</div>
         </div>
         <input type="file" id="fm-file" multiple hidden>
         <div class="fm-editor" id="fm-editor">
             <div class="fm-ed-bar">
-                <button class="fm-ib" id="fm-ed-back" title="Закрыть (Esc)"></button>
-                <div class="fm-ed-title"><span id="fm-ed-path"></span><span class="fm-ed-dot" id="fm-ed-dot" title="Есть несохранённые изменения">●</span></div>
-                <button class="fm-tb" id="fm-ed-reload" title="Перечитать файл с диска"></button>
-                <button class="fm-tb pri" id="fm-ed-save" title="Сохранить (Ctrl+S)"></button>
+                <button class="fm-ib" id="fm-ed-back" data-i18n-title="files.tip.closeEd" title="Закрыть (Esc)"></button>
+                <div class="fm-ed-title"><span id="fm-ed-path"></span><span class="fm-ed-dot" id="fm-ed-dot" data-i18n-title="files.tip.unsaved" title="Есть несохранённые изменения">●</span></div>
+                <button class="fm-tb" id="fm-ed-reload" data-i18n-title="files.tip.reloadEd" title="Перечитать файл с диска"></button>
+                <button class="fm-tb pri" id="fm-ed-save" data-i18n-title="files.tip.saveEd" title="Сохранить (Ctrl+S)"></button>
             </div>
             <div class="fm-ed-body"><pre class="fm-ed-gut" id="fm-ed-gut"></pre><textarea id="fm-ed-ta" spellcheck="false" wrap="off" autocomplete="off" autocapitalize="off"></textarea></div>
             <div class="fm-ed-foot"><span id="fm-ed-pos"></span><span id="fm-ed-info"></span><span id="fm-ed-json"></span></div>
         </div>
-        <div class="fm-drop" id="fm-drop"><span id="fm-drop-ic"></span><div>Перетащите файлы сюда, чтобы загрузить</div></div>
+        <div class="fm-drop" id="fm-drop"><span id="fm-drop-ic"></span><div data-i18n="files.drop">Перетащите файлы сюда, чтобы загрузить</div></div>
     </div>
 
 <div id="fm-modal" class="fm-modal">
     <div class="fm-dlg">
         <div class="fm-dlg-h" id="fm-dlg-title"></div>
         <div class="fm-dlg-b" id="fm-dlg-body"></div>
-        <div class="fm-dlg-f"><button class="fm-ghost" id="fm-dlg-cancel">Отмена</button><button id="fm-dlg-ok">ОК</button></div>
+        <div class="fm-dlg-f"><button class="fm-ghost" id="fm-dlg-cancel" data-i18n="common.cancel">Отмена</button><button id="fm-dlg-ok" data-i18n="common.ok">ОК</button></div>
     </div>
 </div>
 <div id="fm-menu" class="fm-menu"></div>
@@ -192,13 +193,13 @@ const HAS_BACKEND = Link_has();
 function Link_has() { return location.protocol === 'http:' || location.protocol === 'https:'; }
 const escapeHtml = esc;
 const FM_LATER = {
-    edit: 'Редактор файлов будет добавлен позже.',
-    download: 'Скачивание станет доступно после подключения файловой части сервера.',
-    zip: 'Скачивание ZIP станет доступно после подключения файловой части сервера.',
-    archive: 'Архивация будет добавлена позже.',
-    unzip: 'Распаковка будет добавлена позже.',
-        uploaddir: 'Загрузка папки будет добавлена позже.',
-    history: 'История изменений будет добавлена позже.'
+    edit: t('files.later.edit'),
+    download: t('files.later.download'),
+    zip: t('files.later.zip'),
+    archive: t('files.later.archive'),
+    unzip: t('files.later.unzip'),
+        uploaddir: t('files.later.uploaddir'),
+    history: t('files.later.history')
 };
 
 const fmEl = id => document.getElementById(id);
@@ -210,12 +211,12 @@ const fmPathStr = () => fm.path.join('/');
 async function fmCall(method, op, data) {
     let r;
     try {
-        if (method === 'GET') r = await fetch('/api/files/' + op + '?' + data, { cache: 'no-store' });
-        else r = await fetch('/api/files/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(data) });
-    } catch (e) { throw new Error('Нет связи с панелью.'); }
+        if (method === 'GET') r = await fetch('/api/files/' + op + '?' + data, { cache: 'no-store', headers: { 'X-Lang': I18n.lang } });
+        else r = await fetch('/api/files/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(data) });
+    } catch (e) { throw new Error(t('common.noLink')); }
     let j = null;
     try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || ('Ошибка ' + r.status)); er.status = r.status; throw er; }
+    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || t('common.httpError', { code: r.status })); er.status = r.status; if (j && j.kind) er.kind = j.kind; throw er; }
     return j;
 }
 const fmApi = (op, body) => fmCall('POST', op, body);
@@ -236,36 +237,34 @@ async function fmLoad(select) {
 }
 
 const FM_TB = [
-    [{ a: 'back', i: 'back', t: 'Назад (Alt+←, Backspace)' }, { a: 'up', i: 'upfolder', t: 'Вверх на уровень (Alt+↑)' }],
-    [{ a: 'refresh', i: 'refresh', t: 'Обновить' }],
-    [{ a: 'newfile', i: 'newfile', t: 'Новый файл' }, { a: 'newdir', i: 'newfolder', t: 'Новая папка' }, { a: 'upload', i: 'upload', t: 'Загрузить файлы' }, { a: 'uploaddir', i: 'uploaddir', t: 'Загрузить папку' }],
-    [{ a: 'copy', i: 'copy', t: 'Копировать (Ctrl+C)', need: 1 }, { a: 'cut', i: 'cut', t: 'Вырезать (Ctrl+X)', need: 1 }, { a: 'paste', i: 'paste', t: 'Вставить (Ctrl+V)', need: 'clip' }, { a: 'archive', i: 'archive', t: 'Архивировать', need: 1 }],
-    [{ a: 'search', i: 'search', t: 'Поиск в папке' }]
+    [{ a: 'back', i: 'back', t: t('files.tb.back') }, { a: 'up', i: 'upfolder', t: t('files.tb.up') }],
+    [{ a: 'refresh', i: 'refresh', t: t('files.refresh') }],
+    [{ a: 'newfile', i: 'newfile', t: t('files.newFile') }, { a: 'newdir', i: 'newfolder', t: t('files.newFolder') }, { a: 'upload', i: 'upload', t: t('files.uploadFiles') }, { a: 'uploaddir', i: 'uploaddir', t: t('files.uploadDir') }],
+    [{ a: 'copy', i: 'copy', t: t('files.tb.copy'), need: 1 }, { a: 'cut', i: 'cut', t: t('files.tb.cut'), need: 1 }, { a: 'paste', i: 'paste', t: t('files.tb.paste'), need: 'clip' }, { a: 'archive', i: 'archive', t: t('files.archive'), need: 1 }],
+    [{ a: 'search', i: 'search', t: t('files.tb.search') }]
 ];
 
 function fmSvg(n, cls) {
     return '<span class="i fi ' + (cls || '') + '" style="--ic:url(/img/icons/fm-' + n + '.svg)"></span>';
 }
-function fmPlural(n, f) {
-    const a = n % 100, b = n % 10;
-    return n + ' ' + (a > 10 && a < 20 ? f[2] : b === 1 ? f[0] : b > 1 && b < 5 ? f[1] : f[2]);
-}
+const fmPlural = (n, key) => t('files.plural.' + key, { n });
+const fmLoc = () => t('files.locale');
 function fmFmtSize(b) {
-    if (b < 1024) return b + ' Б';
-    const u = ['КБ', 'МБ', 'ГБ', 'ТБ'];
+    if (b < 1024) return b + ' ' + t('files.unit.b');
+    const u = [t('files.unit.kb'), t('files.unit.mb'), t('files.unit.gb'), t('files.unit.tb')];
     let v = b / 1024, i = 0;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-    return v.toFixed(1).replace('.', ',').replace(/,0$/, '') + ' ' + u[i];
+    return new Intl.NumberFormat(fmLoc(), { maximumFractionDigits: 1, useGrouping: false }).format(v) + ' ' + u[i];
 }
 function fmFmtDate(d) {
-    return d.toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).replace(',', '');
+    return d.toLocaleString(fmLoc(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).replace(',', '');
 }
 function fmExt(name) {
     const i = name.lastIndexOf('.');
     return i > 0 ? name.slice(i + 1).toLowerCase() : '';
 }
 function fmKind(n) {
-    if (n.d) return { ic: 'folder', cls: 'k-dir', type: 'Папка' };
+    if (n.d) return { ic: 'folder', cls: 'k-dir', type: t('files.typeFolder') };
     const e = fmExt(n.n);
     const M = {
         cs: ['filecode', 'k-code', 'C#'], json: ['filetext', 'k-cfg', 'JSON'], cfg: ['filetext', 'k-cfg', 'CFG'], ini: ['filetext', 'k-cfg', 'INI'],
@@ -296,7 +295,7 @@ function fmCmp(x, y, k) {
     if (k === 'date') return x.m - y.m;
     if (k === 'perm') return x.p.localeCompare(y.p);
     if (k === 'type') return fmKind(x).type.localeCompare(fmKind(y).type);
-    return x.n.localeCompare(y.n, 'ru', { numeric: true, sensitivity: 'base' });
+    return x.n.localeCompare(y.n, fmLoc(), { numeric: true, sensitivity: 'base' });
 }
 function fmList() {
     const q = fm.q.toLowerCase();
@@ -304,7 +303,7 @@ function fmList() {
     const k = fm.sort.k, dir = fm.sort.dir;
     a.sort((x, y) => {
         if (!!x.d !== !!y.d) return x.d ? -1 : 1;
-        return dir * fmCmp(x, y, k) || x.n.localeCompare(y.n, 'ru', { numeric: true });
+        return dir * fmCmp(x, y, k) || x.n.localeCompare(y.n, fmLoc(), { numeric: true });
     });
     return a;
 }
@@ -321,14 +320,14 @@ function fmRender() {
             '<div class="fm-cb"><span class="fm-chk">' + fmSvg('check') + '</span></div>' +
             '<div class="c-name">' + fmSvg(k.ic, k.cls) + '<span>' + escapeHtml(n.n) + '</span></div>' +
             '<div class="c-size">' + (n.d ? '—' : fmFmtSize(n.s)) + '</div>' +
-            '<div class="c-type">' + (n.d ? 'Папка' : k.type) + '</div>' +
+            '<div class="c-type">' + (n.d ? t('files.typeFolder') : k.type) + '</div>' +
             '<div class="c-date">' + fmFmtDate(n.m) + '</div>' +
             '<div class="c-perm">' + n.p + '</div></div>';
-    }).join('') : '<div class="fm-empty">' + (fm.err ? escapeHtml(fm.err) : fm.q ? 'Ничего не найдено' : 'Папка пуста') + '</div>';
+    }).join('') : '<div class="fm-empty">' + (fm.err ? escapeHtml(fm.err) : fm.q ? t('files.notFound') : t('files.empty')) + '</div>';
     fmHead(); fmCrumbs(); fmPaintSel();
 }
 function fmHead() {
-    const cols = [['name', 'Имя', 'c-name'], ['size', 'Размер', 'c-size'], ['type', 'Тип', 'c-type'], ['date', 'Дата', 'c-date'], ['perm', 'Права', 'c-perm']];
+    const cols = [['name', t('files.col.name'), 'c-name'], ['size', t('files.col.size'), 'c-size'], ['type', t('files.col.type'), 'c-type'], ['date', t('files.col.date'), 'c-date'], ['perm', t('files.col.perm'), 'c-perm']];
     fmEl('fm-head').innerHTML = '<div class="fm-cb" data-all="1"><span class="fm-chk" id="fm-all">' + fmSvg('check3') + '</span></div>' +
         cols.map(c => '<div class="' + c[2] + '" data-sort="' + c[0] + '">' + c[1] + (fm.sort.k === c[0] ? fmSvg(fm.sort.dir > 0 ? 'sortup' : 'sortdn') : '') + '</div>').join('');
 }
@@ -341,7 +340,7 @@ function fmCrumbs() {
     const hb = fmEl('fm-b-hid');
     hb.innerHTML = fmSvg(fm.hidden ? 'eye' : 'eyeoff');
     hb.classList.toggle('on', fm.hidden);
-    hb.title = fm.hidden ? 'Скрыть скрытые файлы' : 'Показать скрытые файлы';
+    hb.title = fm.hidden ? t('files.hideHidden') : t('files.showHidden');
 }
 function fmPaintSel() {
     fmEl('fm-rows').querySelectorAll('.fm-row').forEach(r => {
@@ -360,7 +359,7 @@ function fmSelNodes() { return fm.list.filter(n => fm.sel.has(n.n)); }
 function fmBuildToolbar() {
     let h = FM_TB.map(g => '<div class="fm-grp">' + g.map(b =>
         '<button class="fm-tb" data-act="' + b.a + '" title="' + b.t + '">' + fmSvg(b.i) + '</button>').join('') + '</div>').join('');
-    h += '<div class="fm-grp fm-right"><button class="fm-tb danger" data-act="delete" title="Удалить (Delete)">' + fmSvg('trash') + '</button></div>';
+    h += '<div class="fm-grp fm-right"><button class="fm-tb danger" data-act="delete" title="' + t('files.tb.delete') + '">' + fmSvg('trash') + '</button></div>';
     fmEl('fm-toolbar').innerHTML = h;
 }
 function fmToolbar() {
@@ -381,14 +380,14 @@ function fmFooter() {
     let h = '';
     if (nodes.length) {
         const d = nodes.filter(n => n.d).length, f = nodes.length - d;
-        h += '<span class="fm-chip acc">' + fmSvg('check') + ' Выбрано: ' + nodes.length + '</span>';
+        h += '<span class="fm-chip acc">' + fmSvg('check') + ' ' + t('files.selected', { n: nodes.length }) + '</span>';
         if (d) h += '<span class="fm-chip">' + fmSvg('folder') + ' ' + d + '</span>';
         if (f) h += '<span class="fm-chip">' + fmSvg('file') + ' ' + f + '</span>';
         if (f) h += '<span class="fm-chip">' + fmFmtSize(nodes.filter(n => !n.d).reduce((s, n) => s + n.s, 0)) + '</span>';
-        h += '<span class="fm-clear" data-act="clearsel">' + fmSvg('x') + ' Снять выделение</span>';
+        h += '<span class="fm-clear" data-act="clearsel">' + fmSvg('x') + ' ' + t('files.clearSel') + '</span>';
     } else {
         const d = fm.list.filter(n => n.d).length, f = fm.list.length - d;
-        h += '<span class="fm-chip">' + fmPlural(d, ['папка', 'папки', 'папок']) + '</span><span class="fm-chip">' + fmPlural(f, ['файл', 'файла', 'файлов']) + '</span>';
+        h += '<span class="fm-chip">' + fmPlural(d, 'dir') + '</span><span class="fm-chip">' + fmPlural(f, 'file') + '</span>';
         h += '<span class="fm-chip">' + fmFmtSize(fm.list.filter(n => !n.d).reduce((s, n) => s + n.s, 0)) + '</span>';
     }
     fmEl('fm-foot-l').innerHTML = h;
@@ -421,29 +420,29 @@ function fmMenuItems() {
     const sel = fmSelNodes();
     const I = (act, label, ic, extra) => Object.assign({ act, label, ic }, extra || {});
     if (!sel.length) return [
-        I('newfile', 'Новый файл', 'newfile'), I('newdir', 'Новая папка', 'newfolder'), 'sep',
-        I('paste', 'Вставить', 'paste', { off: !fm.clip }), I('upload', 'Загрузить файлы', 'upload'), 'sep',
-        I('refresh', 'Обновить', 'refresh')
+        I('newfile', t('files.newFile'), 'newfile'), I('newdir', t('files.newFolder'), 'newfolder'), 'sep',
+        I('paste', t('files.m.paste'), 'paste', { off: !fm.clip }), I('upload', t('files.uploadFiles'), 'upload'), 'sep',
+        I('refresh', t('files.refresh'), 'refresh')
     ];
     if (sel.length > 1) return [
-        I('download', 'Скачать', 'download'), I('archive', 'Архивировать', 'archive'), 'sep',
-        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('perms', 'Права доступа', 'lock'), 'sep',
-        I('delete', 'Удалить', 'trash', { danger: 1 })
+        I('download', t('files.m.download'), 'download'), I('archive', t('files.archive'), 'archive'), 'sep',
+        I('copy', t('files.m.copy'), 'copy'), I('cut', t('files.m.cut'), 'cut'), I('perms', t('files.m.perms'), 'lock'), 'sep',
+        I('delete', t('files.m.delete'), 'trash', { danger: 1 })
     ];
     const n = sel[0];
     if (n.d) return [
-        I('open', 'Открыть', 'openf'), I('zip', 'Скачать ZIP', 'download'), I('archive', 'Архивировать', 'archive'), 'sep',
-        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('rename', 'Переименовать', 'rename'), I('perms', 'Права доступа', 'lock'), 'sep',
-        I('delete', 'Удалить', 'trash', { danger: 1 }), 'sep',
-        I('props', 'Свойства', 'info')
+        I('open', t('files.m.open'), 'openf'), I('zip', t('files.m.zip'), 'download'), I('archive', t('files.archive'), 'archive'), 'sep',
+        I('copy', t('files.m.copy'), 'copy'), I('cut', t('files.m.cut'), 'cut'), I('rename', t('files.m.rename'), 'rename'), I('perms', t('files.m.perms'), 'lock'), 'sep',
+        I('delete', t('files.m.delete'), 'trash', { danger: 1 }), 'sep',
+        I('props', t('files.m.props'), 'info')
     ];
     const arc = fmExt(n.n) === 'zip';
     return [
-        I('edit', 'Редактировать', 'rename'), I('download', 'Скачать', 'download'), I('archive', 'Архивировать', 'archive')
-    ].concat(arc ? [I('unzip', 'Распаковать', 'unzip')] : [], ['sep',
-        I('copy', 'Копировать', 'copy'), I('cut', 'Вырезать', 'cut'), I('rename', 'Переименовать', 'rename'), I('perms', 'Права доступа', 'lock'), 'sep',
-        I('delete', 'Удалить', 'trash', { danger: 1 }), 'sep',
-        I('props', 'Свойства', 'info')]);
+        I('edit', t('files.m.edit'), 'rename'), I('download', t('files.m.download'), 'download'), I('archive', t('files.archive'), 'archive')
+    ].concat(arc ? [I('unzip', t('files.m.unzip'), 'unzip')] : [], ['sep',
+        I('copy', t('files.m.copy'), 'copy'), I('cut', t('files.m.cut'), 'cut'), I('rename', t('files.m.rename'), 'rename'), I('perms', t('files.m.perms'), 'lock'), 'sep',
+        I('delete', t('files.m.delete'), 'trash', { danger: 1 }), 'sep',
+        I('props', t('files.m.props'), 'info')]);
 }
 function fmShowMenu(x, y) {
     const m = fmEl('fm-menu');
@@ -464,7 +463,7 @@ function fmDialog(o) {
             (o.input !== undefined ? '<input type="text" id="fm-dlg-in" spellcheck="false" autocomplete="off">' : '') + '<div class="fm-derr" id="fm-dlg-err"></div>';
         const inp = fmEl('fm-dlg-in'), err = fmEl('fm-dlg-err');
         if (inp) inp.value = o.input;
-        ok.textContent = o.ok || 'ОК';
+        ok.textContent = o.ok || t('common.ok');
         ok.classList.toggle('fm-danger', !!o.danger);
         cancel.style.display = o.noCancel ? 'none' : '';
         fm.dlg = true; fmCloseMenu();
@@ -498,16 +497,16 @@ function fmDialog(o) {
     });
 }
 function fmCheckName(v, except) {
-    if (!v) return 'Введите имя.';
-    if (v === '.' || v === '..') return 'Недопустимое имя.';
-    if (/[\\/:*?"<>|]/.test(v)) return 'Имя не должно содержать символы: \\ / : * ? " < > |';
-    if (v !== except && fmItems().some(x => x.n === v)) return 'Файл или папка с таким именем уже существует.';
+    if (!v) return t('files.err.enterName');
+    if (v === '.' || v === '..') return t('files.err.badName');
+    if (/[\\/:*?"<>|]/.test(v)) return t('files.err.badChars');
+    if (v !== except && fmItems().some(x => x.n === v)) return t('files.err.exists');
     return '';
 }
 
 // ----- действия -----
 async function fmNew(isDir) {
-    const name = await fmDialog({ title: isDir ? 'Новая папка' : 'Новый файл', html: 'Введите имя:', input: '', ok: 'Создать', check: v => fmCheckName(v) });
+    const name = await fmDialog({ title: isDir ? t('files.newFolder') : t('files.newFile'), html: t('files.dlg.enterName'), input: '', ok: t('files.create'), check: v => fmCheckName(v) });
     if (name === null) return;
     if (fm.live) {
         try { await fmApi(isDir ? 'mkdir' : 'newfile', { path: fmPathStr(), name }); } catch (e) { toast(e.message); return; }
@@ -521,9 +520,9 @@ async function fmNew(isDir) {
 }
 async function fmRenameSel() {
     const s = fmSelNodes();
-    if (s.length !== 1) { toast('Выберите один файл или папку для переименования.'); return; }
+    if (s.length !== 1) { toast(t('files.selOne')); return; }
     const n = s[0];
-    const name = await fmDialog({ title: 'Переименовать', html: 'Новое имя для «' + escapeHtml(n.n) + '»:', input: n.n, select: true, ok: 'Переименовать', check: v => fmCheckName(v, n.n) });
+    const name = await fmDialog({ title: t('files.m.rename'), html: tH('files.dlg.newName', { name: n.n }), input: n.n, select: true, ok: t('files.m.rename'), check: v => fmCheckName(v, n.n) });
     if (name === null || name === n.n) return;
     if (fm.live) {
         try { await fmApi('rename', { path: fmPathStr(), name: n.n, to: name }); } catch (e) { toast(e.message); return; }
@@ -536,13 +535,13 @@ async function fmRenameSel() {
 async function fmDelete() {
     const s = fmSelNodes();
     if (!s.length) return;
-    const what = s.length === 1 ? '«' + escapeHtml(s[0].n) + '»' : fmPlural(s.length, ['элемент', 'элемента', 'элементов']);
-    const ok = await fmDialog({ title: 'Удаление', html: 'Удалить ' + what + '?<br>Это действие нельзя отменить.', ok: 'Удалить', danger: true });
+    const what = s.length === 1 ? tH('files.dlg.deleteOne', { name: s[0].n }) : tH('files.dlg.deleteMany', { what: fmPlural(s.length, 'item') });
+    const ok = await fmDialog({ title: t('files.dlg.deleteTitle'), html: what, ok: t('files.m.delete'), danger: true });
     if (!ok) return;
     if (fm.live) {
         try { await fmApi('delete', { path: fmPathStr(), names: s.map(x => x.n) }); } catch (e) { toast(e.message); fmLoad(); return; }
         if (fm.clip && fm.clip.from.join('/') === fmPathStr()) fm.clip = null;
-        fm.sel = new Set(); await fmLoad(); toast('Удалено: ' + s.length); return;
+        fm.sel = new Set(); await fmLoad(); toast(t('files.toast.deleted', { n: s.length })); return;
     }
     const cur = fmCur();
     cur.c = cur.c.filter(x => !s.includes(x));
@@ -550,21 +549,21 @@ async function fmDelete() {
     if (fm.clip && !fm.clip.items.length) fm.clip = null;
     fm.sel = new Set();
     fmRender();
-    toast('Удалено: ' + s.length);
+    toast(t('files.toast.deleted', { n: s.length }));
 }
 function fmClip(mode) {
     const s = fmSelNodes();
     if (!s.length) return;
     fm.clip = { mode, items: s, names: s.map(n => n.n), from: fm.path.slice() };
     fmRender();
-    toast((mode === 'cut' ? 'Вырезано: ' : 'Скопировано: ') + s.length);
+    toast(t(mode === 'cut' ? 'files.toast.cut' : 'files.toast.copied', { n: s.length }));
 }
 function fmUnique(name, dir) {
     if (!dir.c.some(x => x.n === name)) return name;
     const dot = name.lastIndexOf('.');
     const base = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
     for (let i = 1; ; i++) {
-        const cand = base + ' (копия' + (i > 1 ? ' ' + i : '') + ')' + ext;
+        const cand = base + ' ' + (i > 1 ? t('files.copyN', { n: i }) : t('files.copy1')) + ext;
         if (!dir.c.some(x => x.n === cand)) return cand;
     }
 }
@@ -577,13 +576,13 @@ async function fmPaste() {
         try {
             const j = await fmApi(c.mode === 'cut' ? 'move' : 'copy', { path: c.from.join('/'), names: c.names, dest: fmPathStr() });
             if (c.mode === 'cut') fm.clip = null;
-            await fmLoad(j.names); toast('Вставлено: ' + j.names.length);
+            await fmLoad(j.names); toast(t('files.toast.pasted', { n: j.names.length }));
         } catch (e) { toast(e.message); }
         return;
     }
     const dest = fmCur(), src = fmNodeAt(c.from);
     for (const it of c.items) {
-        if (it.d && fmContains(it, dest)) { toast('Нельзя вставить папку «' + it.n + '» внутрь самой себя.'); return; }
+        if (it.d && fmContains(it, dest)) { toast(t('files.err.intoSelf', { name: it.n })); return; }
     }
     const names = [];
     for (const it of c.items) {
@@ -602,15 +601,15 @@ async function fmPaste() {
     dest.m = new Date();
     fm.sel = new Set(names);
     fmRender();
-    if (names.length) toast('Вставлено: ' + names.length);
+    if (names.length) toast(t('files.toast.pasted', { n: names.length }));
 }
 async function fmPerms() {
     const s = fmSelNodes();
     if (!s.length) return;
-    if (!fm.perms) { toast('В Windows права доступа Unix недоступны.'); return; }
+    if (!fm.perms) { toast(t('files.err.noPerms')); return; }
     const val = await fmDialog({
-        title: 'Права доступа', html: 'Введите права в восьмеричном виде (например 644 или 755):', input: '', ok: 'Применить',
-        check: v => /^[0-7]{3}$/.test(v) ? '' : 'Нужно три цифры от 0 до 7.'
+        title: t('files.m.perms'), html: t('files.dlg.permsText'), input: '', ok: t('files.apply'),
+        check: v => /^[0-7]{3}$/.test(v) ? '' : t('files.err.perm3')
     });
     if (val === null) return;
     if (fm.live) {
@@ -630,13 +629,13 @@ async function fmProps() {
         let r;
         if (fm.live) { try { r = await fmGet('dirinfo', { path: fm.path.concat(n.n).join('/') }); } catch (e) { toast(e.message); return; } }
         else r = fmDirInfo(n);
-        size = r.size; extra = '<tr><td>Содержимое</td><td>' + fmPlural(r.files, ['файл', 'файла', 'файлов']) + ', ' + fmPlural(r.dirs, ['папка', 'папки', 'папок']) + '</td></tr>';
+        size = r.size; extra = '<tr><td>' + t('files.p.content') + '</td><td>' + fmPlural(r.files, 'file') + ', ' + fmPlural(r.dirs, 'dir') + '</td></tr>';
     }
     fmDialog({
-        title: 'Свойства', ok: 'Закрыть', noCancel: true,
-        html: '<table class="fm-props"><tr><td>Имя</td><td>' + escapeHtml(n.n) + '</td></tr><tr><td>Тип</td><td>' + (n.d ? 'Папка' : k.type) + '</td></tr>' +
-            '<tr><td>Расположение</td><td>/' + escapeHtml(fm.path.join('/')) + '</td></tr><tr><td>Размер</td><td>' + fmFmtSize(size) + (size >= 1024 ? ' (' + size.toLocaleString('ru-RU') + ' Б)' : '') + '</td></tr>' + extra +
-            '<tr><td>Изменён</td><td>' + fmFmtDate(n.m) + '</td></tr>' + (fm.perms ? '<tr><td>Права</td><td>' + n.p + '</td></tr>' : '') + '</table>'
+        title: t('files.m.props'), ok: t('files.close'), noCancel: true,
+        html: '<table class="fm-props"><tr><td>' + t('files.col.name') + '</td><td>' + escapeHtml(n.n) + '</td></tr><tr><td>' + t('files.col.type') + '</td><td>' + (n.d ? t('files.typeFolder') : k.type) + '</td></tr>' +
+            '<tr><td>' + t('files.p.location') + '</td><td>/' + escapeHtml(fm.path.join('/')) + '</td></tr><tr><td>' + t('files.col.size') + '</td><td>' + fmFmtSize(size) + (size >= 1024 ? ' (' + size.toLocaleString(fmLoc()) + ' ' + t('files.unit.b') + ')' : '') + '</td></tr>' + extra +
+            '<tr><td>' + t('files.p.modified') + '</td><td>' + fmFmtDate(n.m) + '</td></tr>' + (fm.perms ? '<tr><td>' + t('files.col.perm') + '</td><td>' + n.p + '</td></tr>' : '') + '</table>'
     });
 }
 function fmSaveUrl(url) {
@@ -650,31 +649,31 @@ function fmDownload(forceZip) {
     const p = new URLSearchParams({ path: fmPathStr() });
     s.forEach(x => p.append('n', x.n));
     fmSaveUrl('/api/files/zip?' + p);
-    toast('Архив готовится и скачивается…');
+    toast(t('files.toast.zipPrep'));
 }
 async function fmArchive() {
     const s = fmSelNodes();
     if (!s.length) return;
-    toast('Создание архива…');
-    try { const j = await fmApi('archive', { path: fmPathStr(), names: s.map(x => x.n) }); await fmLoad([j.name]); toast('Создан архив «' + j.name + '»'); }
+    toast(t('files.toast.archiving'));
+    try { const j = await fmApi('archive', { path: fmPathStr(), names: s.map(x => x.n) }); await fmLoad([j.name]); toast(t('files.toast.archived', { name: j.name })); }
     catch (e) { toast(e.message); fmLoad(); }
 }
 async function fmUnzip() {
     const s = fmSelNodes();
-    if (s.length !== 1 || s[0].d || fmExt(s[0].n) !== 'zip') { toast('Выберите один ZIP-архив для распаковки.'); return; }
+    if (s.length !== 1 || s[0].d || fmExt(s[0].n) !== 'zip') { toast(t('files.err.pickZip')); return; }
     const n = s[0];
     const base = n.n.replace(/\.zip$/i, '');
     const dest = await fmDialog({
-        title: 'Распаковать архив', html: 'Распаковать «' + escapeHtml(n.n) + '» в папку (оставьте пустым, чтобы распаковать в текущую папку). Существующие файлы не перезаписываются.',
-        input: base, ok: 'Распаковать',
-        check: v => !v ? '' : (/[\\/:*?"<>|]/.test(v) || v === '.' || v === '..') ? 'Недопустимое имя папки.' : ''
+        title: t('files.dlg.unzipTitle'), html: tH('files.dlg.unzipText', { name: n.n }),
+        input: base, ok: t('files.m.unzip'),
+        check: v => !v ? '' : (/[\\/:*?"<>|]/.test(v) || v === '.' || v === '..') ? t('files.err.badDirName') : ''
     });
     if (dest === null) return;
-    toast('Распаковка «' + n.n + '»…');
+    toast(t('files.toast.unzipping', { name: n.n }));
     try {
         const j = await fmApi('unzip', { path: fmPathStr(), name: n.n, dest });
         await fmLoad(dest ? [dest] : null);
-        toast('Распаковано: ' + fmPlural(j.files, ['файл', 'файла', 'файлов']) + ', ' + fmPlural(j.dirs, ['папка', 'папки', 'папок']) + (j.skipped ? '; пропущено существующих: ' + j.skipped : '') + '.');
+        toast(t('files.toast.unzipped', { files: fmPlural(j.files, 'file'), dirs: fmPlural(j.dirs, 'dir'), skipped: j.skipped ? t('files.toast.skipped', { n: j.skipped }) : '' }));
     } catch (e) { toast(e.message); fmLoad(); }
 }
 async function fmUploadOne(dir, file, over) {
@@ -682,27 +681,27 @@ async function fmUploadOne(dir, file, over) {
     if (over) qs.set('overwrite', '1');
     let r;
     try { r = await fetch('/api/files/upload?' + qs, { method: 'POST', headers: { 'X-Panel': '1' }, body: file }); }
-    catch (e) { throw new Error('Не удалось загрузить «' + file.name + '» (возможно, это папка).'); }
+    catch (e) { throw new Error(t('files.err.uploadFail', { name: file.name })); }
     let j = null;
     try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || ('Ошибка ' + r.status)); er.status = r.status; throw er; }
+    if (!r.ok || !j || !j.ok) { const er = new Error((j && j.error) || t('common.httpError', { code: r.status })); er.status = r.status; if (j && j.kind) er.kind = j.kind; throw er; }
 }
 async function fmUploadFiles(files) {
     const dir = fmPathStr(), ok = [];
     let i = 0;
     for (const f of files) {
-        i++; toast('Загрузка ' + i + ' из ' + files.length + ': ' + f.name);
+        i++; toast(t('files.toast.uploading', { i, total: files.length, name: f.name }));
         try { await fmUploadOne(dir, f, false); }
         catch (e) {
             if (e.status !== 409) { toast(e.message); continue; }
-            const yes = await fmDialog({ title: 'Файл уже существует', html: 'Заменить «' + escapeHtml(f.name) + '»?', ok: 'Заменить', danger: true });
+            const yes = await fmDialog({ title: t('files.dlg.existsTitle'), html: tH('files.dlg.replaceText', { name: f.name }), ok: t('files.replace'), danger: true });
             if (!yes) continue;
             try { await fmUploadOne(dir, f, true); } catch (e2) { toast(e2.message); continue; }
         }
         ok.push(f.name);
     }
     if (dir === fmPathStr()) await fmLoad(ok);
-    if (ok.length) toast('Загружено файлов: ' + ok.length);
+    if (ok.length) toast(t('files.toast.uploaded', { n: ok.length }));
 }
 async function fmAct(act) {
     fmCloseMenu();
@@ -719,7 +718,7 @@ async function fmAct(act) {
         case 'paste': return fmPaste();
         case 'perms': return fmPerms();
         case 'props': return fmProps();
-        case 'refresh': if (fm.live) await fmLoad(Array.from(fm.sel)); else fmRender(); toast('Список обновлён.'); break;
+        case 'refresh': if (fm.live) await fmLoad(Array.from(fm.sel)); else fmRender(); toast(t('files.toast.refreshed')); break;
         case 'upload': if (fm.live) { fmEl('fm-file').click(); break; } toast(FM_LATER.upload); break;
         case 'download': if (fm.live) return fmDownload(false); toast(FM_LATER.download); break;
         case 'zip': if (fm.live) return fmDownload(true); toast(FM_LATER.zip); break;
@@ -731,7 +730,7 @@ async function fmAct(act) {
         case 'selall': fm.sel = new Set(fm.list.map(n => n.n)); fmPaintSel(); break;
         case 'up': return fmUp();
         case 'back': return fmBack();
-        default: toast(FM_LATER[act] || 'Будет добавлено позже.');
+        default: toast(FM_LATER[act] || t('files.later.other'));
     }
 }
 
@@ -760,8 +759,8 @@ function fmEdPos() {
     const e = fm.edit;
     if (!e) return;
     const ta = fmEl('fm-ed-ta'), v = ta.value, p = ta.selectionStart, before = v.slice(0, p);
-    fmEl('fm-ed-pos').textContent = 'Строка ' + before.split('\n').length + ', столбец ' + (p - before.lastIndexOf('\n'));
-    fmEl('fm-ed-info').textContent = 'UTF-8 · ' + (e.eol === '\r\n' ? 'CRLF' : 'LF') + ' · ' + v.length.toLocaleString('ru-RU') + ' симв.';
+    fmEl('fm-ed-pos').textContent = t('files.ed.pos', { line: before.split('\n').length, col: p - before.lastIndexOf('\n') });
+    fmEl('fm-ed-info').textContent = t('files.ed.info', { eol: e.eol === '\r\n' ? 'CRLF' : 'LF', n: v.length.toLocaleString(fmLoc()) });
 }
 function fmEdGut() {
     const e = fm.edit, n = fmEl('fm-ed-ta').value.split('\n').length;
@@ -774,7 +773,7 @@ function fmEdGut() {
 function fmEdJson() {
     const e = fm.edit, el = fmEl('fm-ed-json');
     if (!e || !/\.json$/i.test(e.name)) { if (el) el.textContent = ''; return; }
-    try { JSON.parse(fmEl('fm-ed-ta').value.replace(/^﻿/, '')); el.className = 'good'; el.textContent = 'JSON: корректен'; }
+    try { JSON.parse(fmEl('fm-ed-ta').value.replace(/^﻿/, '')); el.className = 'good'; el.textContent = t('files.ed.jsonOk'); }
     catch (x) { el.className = 'bad'; el.textContent = 'JSON: ' + x.message; }
 }
 function fmEdChanged() {
@@ -798,8 +797,8 @@ function fmEdLoad(j, dir, name) {
 let fmBackTab = null;   // если редактор открыт из другой вкладки (например, «Плагины»), после закрытия возвращаем пользователя туда
 async function fmEdit(node) {
     fmBackTab = node.back || null;
-    if (!fm.live) { toast('Редактор доступен после подключения к панели.'); return; }
-    if (node.s > 2 * 1024 * 1024) { toast('Файл больше 2 МБ — открыть в редакторе нельзя.'); return; }
+    if (!fm.live) { toast(t('files.err.edNoLink')); return; }
+    if (node.s > 2 * 1024 * 1024) { toast(t('files.err.edBig')); return; }
     let j;
     try { j = await fmGet('read', { path: fmPathStr(), name: node.n }); } catch (e) { toast(e.message); return; }
     fmCloseMenu();
@@ -818,7 +817,7 @@ async function fmEdSave(opt) {
     if (!opt.noJson && /\.json$/i.test(e.name)) {
         try { JSON.parse(text.replace(/^﻿/, '')); }
         catch (x) {
-            const ok = await fmDialog({ title: 'Ошибка в JSON', html: 'В файле ошибка: ' + escapeHtml(x.message) + '<br>Сохранить всё равно?', ok: 'Сохранить', danger: true });
+            const ok = await fmDialog({ title: t('files.dlg.jsonTitle'), html: tH('files.dlg.jsonText', { msg: x.message }), ok: t('files.save'), danger: true });
             ta.focus();
             if (!ok) return false;
         }
@@ -828,13 +827,13 @@ async function fmEdSave(opt) {
         const j = await fmApi('write', { path: e.dir.join('/'), name: e.name, text: text.replace(/\n/g, e.eol), expect: opt.noExpect ? undefined : e.m });
         e.m = j.m; e.text0 = text; e.dirty = false;
         fmEl('fm-ed-dot').classList.remove('on');
-        toast('Сохранено: ' + e.name);
+        toast(t('files.toast.saved', { name: e.name }));
         if (fmPathStr() === e.dir.join('/')) fmLoad(Array.from(fm.sel));
         return true;
     } catch (err) {
-        if (err.status === 409 && /изменён/.test(err.message)) {
+        if (err.status === 409 && err.kind === 'changed') {
             e.busy = false; fmEl('fm-ed-save').disabled = false;
-            const yes = await fmDialog({ title: 'Файл изменился на диске', html: 'Файл «' + escapeHtml(e.name) + '» был изменён после открытия (например, сервером или плагином).<br>Перезаписать его вашей версией?', ok: 'Перезаписать', danger: true });
+            const yes = await fmDialog({ title: t('files.dlg.changedTitle'), html: tH('files.dlg.changedText', { name: e.name }), ok: t('files.overwrite'), danger: true });
             ta.focus();
             return yes ? fmEdSave({ noJson: true, noExpect: true }) : false;
         }
@@ -845,7 +844,7 @@ async function fmEdClose() {
     const e = fm.edit;
     if (!e) return;
     if (e.dirty) {
-        const ok = await fmDialog({ title: 'Несохранённые изменения', html: 'В «' + escapeHtml(e.name) + '» есть несохранённые изменения. Закрыть без сохранения?', ok: 'Закрыть без сохранения', danger: true });
+        const ok = await fmDialog({ title: t('files.dlg.unsavedTitle'), html: tH('files.dlg.unsavedText', { name: e.name }), ok: t('files.closeNoSave'), danger: true });
         if (!ok) { fmEl('fm-ed-ta').focus(); return; }
     }
     clearTimeout(e.jt);
@@ -857,17 +856,17 @@ async function fmEdReload() {
     const e = fm.edit;
     if (!e) return;
     if (e.dirty) {
-        const ok = await fmDialog({ title: 'Перечитать файл', html: 'Несохранённые изменения будут потеряны. Перечитать файл с диска?', ok: 'Перечитать', danger: true });
+        const ok = await fmDialog({ title: t('files.dlg.rereadTitle'), html: t('files.dlg.rereadText'), ok: t('files.reread'), danger: true });
         if (!ok) return;
     }
-    try { const j = await fmGet('read', { path: e.dir.join('/'), name: e.name }); fmEdLoad(j, e.dir, e.name); toast('Файл перечитан.'); }
+    try { const j = await fmGet('read', { path: e.dir.join('/'), name: e.name }); fmEdLoad(j, e.dir, e.name); toast(t('files.toast.reread')); }
     catch (x) { toast(x.message); }
 }
 function fmEdInit() {
     const ta = fmEl('fm-ed-ta');
     fmEl('fm-ed-back').innerHTML = fmSvg('x');
-    fmEl('fm-ed-reload').innerHTML = fmSvg('refresh') + '<span>Перечитать</span>';
-    fmEl('fm-ed-save').innerHTML = fmSvg('check') + '<span>Сохранить</span>';
+    fmEl('fm-ed-reload').innerHTML = fmSvg('refresh') + '<span>' + t('files.reread') + '</span>';
+    fmEl('fm-ed-save').innerHTML = fmSvg('check') + '<span>' + t('files.save') + '</span>';
     fmEl('fm-ed-back').addEventListener('click', fmEdClose);
     fmEl('fm-ed-reload').addEventListener('click', fmEdReload);
     fmEl('fm-ed-save').addEventListener('click', () => fmEdSave());
@@ -988,10 +987,10 @@ function fmInit() {
             const n = fmUnique(f.name, cur);
             cur.c.push(fmF(n, f.size, now)); names.push(n);
         });
-        if (names.length) { cur.m = now; fm.sel = new Set(names); fmRender(); toast('Демо: добавлено файлов — ' + names.length + ' (реальная загрузка будет позже).'); }
+        if (names.length) { cur.m = now; fm.sel = new Set(names); fmRender(); toast(t('files.toast.demo', { n: names.length })); }
     });
     fmEl('fm-file').addEventListener('change', e => { const fl = Array.from(e.target.files); e.target.value = ''; if (fl.length) fmUploadFiles(fl); });
-    if (fm.live) { fmEl('fm-note').textContent = 'Файлы папки сервера'; fmLoad(); } else fmRender();
+    if (fm.live) { fmEl('fm-note').textContent = t('files.note'); fmLoad(); } else fmRender();
 }
 
 // другие вкладки могут попросить открыть файл в редакторе (или папку): { t: 'open', path: 'oxide/config/X.json', dir: false, back: 'addons' }
@@ -1000,7 +999,7 @@ addEventListener('message', (ev) => {
     const d = ev.data;
     if (!d || d.t !== 'open' || typeof d.path !== 'string') return;
     const parts = d.path.split('/').filter(Boolean);
-    if (fm.edit) { toast('В «Файлах» уже открыт редактор — закройте его.'); return; }
+    if (fm.edit) { toast(t('files.err.edOpen')); return; }
     if (d.dir) { fmNav(parts); return; }
     const name = parts.pop();
     fmNav(parts);
