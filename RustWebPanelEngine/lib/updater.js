@@ -10,6 +10,7 @@ const cp = require('child_process');
 const crypto = require('crypto');
 const { Readable } = require('stream');
 const { pipeline } = require('stream/promises');
+const { tr, setLang } = require('./i18n');
 const { ZipReader, safeParts } = require('./zip');
 const { parse } = require('./startbat');
 const U = require('./util');
@@ -38,7 +39,7 @@ const DEFAULTS = {
 const BACKUP_MODES = ['none', 'data', 'full'];
 
 class HttpErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
-const fmtSize = (b) => { if (b < 1024) return b + ' Б'; const u = ['КБ', 'МБ', 'ГБ', 'ТБ']; let v = b / 1024, i = 0; while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; } return v.toFixed(1).replace('.', ',').replace(/,0$/, '') + ' ' + u[i]; };
+const fmtSize = (b) => { if (b < 1024) return b + ' ' + tr('updater_server.unit.b'); const u = [tr('updater_server.unit.kb'), tr('updater_server.unit.mb'), tr('updater_server.unit.gb'), tr('updater_server.unit.tb')]; let v = b / 1024, i = 0; while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; } return v.toFixed(1).replace(/\.0$/, '').replace('.', tr('updater_server.dec')) + ' ' + u[i]; };
 const same = (a, b) => isWin ? String(a).toLowerCase() === String(b).toLowerCase() : a === b;
 function inside(child, parent) {
     const rel = path.relative(isWin ? path.resolve(parent).toLowerCase() : path.resolve(parent), isWin ? path.resolve(child).toLowerCase() : path.resolve(child));
@@ -90,7 +91,7 @@ class Updater {
         this.settings = this._clean(this.settings);
         this.history = this.db.getSetting('update_jobs', []);
         if (!Array.isArray(this.history)) this.history = [];
-        for (const j of this.history) if (j.st === 'run') { j.st = 'err'; j.result = 'Прервано: панель была закрыта во время операции.'; }
+        for (const j of this.history) if (j.st === 'run') { j.st = 'err'; j.result = tr('updater_server.interrupted'); }
         this.checkInfo = this.db.getSetting('update_check', null);     // результат последней проверки версий
         this.job = null;                                                // текущая (или последняя) операция
         this.child = null;
@@ -107,7 +108,7 @@ class Updater {
         };
     }
     setSettings(body) {
-        if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Сейчас выполняется обновление — настройки можно менять после его завершения.');
+        if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m01'));
         const s = this._clean(Object.assign({}, this.settings, body || {}));
         // пароль ветки: пустое значение «не менять», если не передано явно
         if (body && body.branchPassword === undefined) s.branchPassword = this.settings.branchPassword;
@@ -203,13 +204,13 @@ class Updater {
         const j = this.job; j.st = st; j.result = result; j.end = Date.now(); j.step = ''; j.percent = null;
         this.history.push({ id: j.id, what: j.what, src: j.src, started: j.started, end: j.end, st, result, lines: j.lines.slice(-400) });
         if (this.history.length > 20) this.history.shift();
-        try { this.db.setSetting('update_jobs', this.history); } catch (e) { U.log('[обновление] не удалось сохранить журнал: ' + e.message); }
-        U.log('[обновление] ' + (st === 'ok' ? 'готово: ' : 'ошибка: ') + result);
+        try { this.db.setSetting('update_jobs', this.history); } catch (e) { U.log(tr('updater_server.logSave', { msg: e.message })); }
+        U.log(tr(st === 'ok' ? 'updater_server.logDone' : 'updater_server.logErr', { result }));
     }
     cancel() {
-        if (!this.job || this.job.st !== 'run') throw new HttpErr(409, 'Сейчас нечего отменять.');
+        if (!this.job || this.job.st !== 'run') throw new HttpErr(409, tr('updater_server.m02'));
         this.cancelled = true;
-        this._say('Отмена по запросу пользователя…');
+        this._say(tr('updater_server.m20'));
         if (this.child && this.child.pid) U.killTree(this.child.pid);
         if (this.abort) this.abort.abort();
     }
@@ -225,7 +226,7 @@ class Updater {
     }
     jobLog(id) {
         const h = this.history.find(x => x.id === id);
-        if (!h) throw new HttpErr(404, 'Запись не найдена.');
+        if (!h) throw new HttpErr(404, tr('updater_server.m03'));
         return { ok: true, lines: h.lines || [] };
     }
 
@@ -235,7 +236,7 @@ class Updater {
         const code = await new Promise((resolve) => {
             let child;
             try { child = cp.spawn(exe, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
-            catch (e) { onLine('Не удалось запустить: ' + e.message); resolve(-1); return; }
+            catch (e) { onLine(tr('updater_server.spawnFail', { msg: e.message })); resolve(-1); return; }
             this.child = child;
             let dec; try { dec = new TextDecoder('utf-8'); } catch (e) { dec = new TextDecoder('utf-8'); }
             let buf = '';
@@ -248,8 +249,8 @@ class Updater {
                 }
             };
             child.stdout.on('data', feed); child.stderr.on('data', feed);
-            const to = setTimeout(() => { onLine('Время ожидания истекло (3 часа) — завершаю.'); U.killTree(child.pid); }, 3 * 3600e3);
-            child.on('error', (e) => onLine('Ошибка процесса: ' + e.message));
+            const to = setTimeout(() => { onLine(tr('updater_server.timeout3h')); U.killTree(child.pid); }, 3 * 3600e3);
+            child.on('error', (e) => onLine(tr('updater_server.procErr', { msg: e.message })));
             child.on('close', (c) => { clearTimeout(to); if (buf.trim()) { out.push(buf); onLine(buf); } this.child = null; resolve(typeof c === 'number' ? c : -1); });
         });
         return { code, text: out.join('\n') };
@@ -298,13 +299,13 @@ class Updater {
                 } catch (e) { /* манифеста ещё нет */ }
                 const now = Date.now();
                 let speed = '';
-                if (prev && now > prev.t && size >= prev.size) { const v = (size - prev.size) * 1000 / (now - prev.t); if (v > 0) speed = ', ' + fmtSize(Math.round(v)) + '/с'; }
+                if (prev && now > prev.t && size >= prev.size) { const v = (size - prev.size) * 1000 / (now - prev.t); if (v > 0) speed = ', ' + tr('updater_server.perSec', { size: fmtSize(Math.round(v)) }); }
                 prev = { t: now, size };
                 // процент от самого SteamCMD (если он давно что-то присылал) не затираем меньшим значением
                 // процент только растёт (иначе полоса прыгает туда-обратно между данными SteamCMD и манифеста); 0% не показываем — пока данных нет, полоса «бегает» без заполнения
                 if (pct !== null && pct > 0 && pct > (this.job.percent || 0)) this.job.percent = pct;
                 const sec = Math.round((now - t0) / 1000);
-                this._say(label + ': на диске ' + fmtSize(size) + (this.job.percent != null ? ' (' + this.job.percent + '%)' : '') + speed + ', прошло ' + Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'), { progress: true });
+                this._say(tr('updater_server.onDisk', { label, size: fmtSize(size), pct: this.job.percent != null ? ' (' + this.job.percent + '%)' : '', speed, time: Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0') }), { progress: true });
             } finally { busy = false; }
         };
         const iv = setInterval(() => { tick().catch(() => {}); }, 2500);
@@ -326,31 +327,31 @@ class Updater {
             if ((!selfUpd && !netErr && !stateErr) || attempt === retries) break;
             if (stateErr) {
                 stateTries++;
-                this._say('SteamCMD вернул ошибку состояния приложения (бывает сразу после обновления самого SteamCMD) — повторяю запуск (' + stateTries + ' из 2)…');
+                this._say(tr('updater_server.stateRetry', { n: stateTries }));
                 for (let i = 0; i < 4 && !this.cancelled; i++) await new Promise(r => setTimeout(r, 1000));
                 if (this.cancelled) break;
             } else if (netErr) {
                 const wait = 5 * attempt;
-                this._say('Нет ответа от Steam (' + attempt + ' из ' + retries + '), повторяю через ' + wait + ' с…');
+                this._say(tr('updater_server.noSteam', { n: attempt, total: retries, wait }));
                 for (let i = 0; i < wait && !this.cancelled; i++) await new Promise(r => setTimeout(r, 1000));
                 if (this.cancelled) break;
-            } else this._say('SteamCMD обновил сам себя, повторяю запуск (' + attempt + ')…');
+            } else this._say(tr('updater_server.selfUpd', { n: attempt }));
         }
         return last;
     }
     async installSteamcmd() {
         const p = this.paths();
-        if (!p.steamDir) throw new HttpErr(400, 'Не задана папка сервера (Настройки).');
+        if (!p.steamDir) throw new HttpErr(400, tr('updater_server.m04'));
         await fsp.mkdir(p.steamDir, { recursive: true });
         const tmp = path.join(p.steamDir, isWin ? 'steamcmd.zip.part' : 'steamcmd.tar.gz.part');
-        this._step('Скачиваю SteamCMD');
+        this._step(tr('updater_server.m25'));
         let dlErr = null;
         for (const u of STEAMCMD_URLS) {
             try { await this._download(u, tmp, 'SteamCMD'); dlErr = null; break; }
-            catch (e) { dlErr = e; if (this.cancelled) throw e; this._say('SteamCMD: не удалось скачать с ' + new URL(u).host + ' — ' + e.message); }
+            catch (e) { dlErr = e; if (this.cancelled) throw e; this._say(tr('updater_server.steamDlFail', { host: new URL(u).host, msg: e.message })); }
         }
         if (dlErr) throw dlErr;
-        this._step('Распаковываю SteamCMD');
+        this._step(tr('updater_server.m26'));
         try {
             if (isWin) {
                 const z = await ZipReader.open(tmp);
@@ -365,11 +366,11 @@ class Updater {
                 } finally { await z.close(); }
             } else {
                 const r = await this._exec('tar', ['-xzf', tmp, '-C', p.steamDir], p.steamDir, (l) => this._say(l));
-                if (r.code !== 0) throw new Error('не удалось распаковать steamcmd_linux.tar.gz (код ' + r.code + ')');
+                if (r.code !== 0) throw new Error(tr('updater_server.untar', { code: r.code }));
             }
         } finally { await fsp.rm(tmp, { force: true }).catch(() => {}); }
-        if (!fs.existsSync(p.steamExe)) throw new Error('после распаковки не найден ' + path.basename(p.steamExe));
-        this._say('SteamCMD установлен: ' + p.steamDir);
+        if (!fs.existsSync(p.steamExe)) throw new Error(tr('updater_server.noExe', { name: path.basename(p.steamExe) }));
+        this._say(tr('updater_server.steamInst', { dir: p.steamDir }));
     }
 
     // ---- сеть ----
@@ -385,18 +386,18 @@ class Updater {
                 else await this._download1(url, dest, label);
                 if (expectSha256) {
                     const h = crypto.createHash('sha256'); h.update(await fsp.readFile(dest));
-                    if (h.digest('hex') !== expectSha256.toLowerCase()) { await fsp.rm(dest, { force: true }).catch(() => {}); throw new Error(label + ': не совпала контрольная сумма SHA-256.'); }
+                    if (h.digest('hex') !== expectSha256.toLowerCase()) { await fsp.rm(dest, { force: true }).catch(() => {}); throw Object.assign(new Error(tr('updater_server.sha', { label })), { fatal: true }); }
                 }
                 const size = (await fsp.stat(dest)).size;
-                this._say(label + ': скачано ' + fmtSize(size) + (expectSha256 ? ', контрольная сумма совпала' : ''));
+                this._say(tr(expectSha256 ? 'updater_server.dlOkSha' : 'updater_server.dlOk', { label, size: fmtSize(size) }));
                 if (this.job) this.job.percent = null;
                 return;
             } catch (e) {
                 lastErr = e.message;
-                if (this.cancelled) { await fsp.rm(dest, { force: true }).catch(() => {}); throw new Error('отменено'); }
-                if (/ответил «4\d\d»|контрольная сумма/.test(e.message) || i === tries) { await fsp.rm(dest, { force: true }).catch(() => {}); throw e; }
+                if (this.cancelled) { await fsp.rm(dest, { force: true }).catch(() => {}); throw new Error(tr('updater_server.m33')); }
+                if (e.fatal || i === tries) { await fsp.rm(dest, { force: true }).catch(() => {}); throw e; }
                 const wait = 2 * i;
-                this._say(label + ': ' + e.message + ' Повторяю (' + i + ' из ' + (tries - 1) + ') через ' + wait + ' с…');
+                this._say(tr('updater_server.dlRetry', { label, msg: e.message, i, total: tries - 1, wait }));
                 for (let k = 0; k < wait && !this.cancelled; k++) await new Promise(r => setTimeout(r, 1000));
             }
         }
@@ -411,7 +412,7 @@ class Updater {
             if (offset > 0) headers.Range = 'bytes=' + offset + '-';
             const res = await fetch(url, { headers, redirect: 'follow', signal: this.abort.signal });
             if (res.status === 416) return;                                   // всё уже скачано
-            if (!res.ok || !res.body) throw new Error(label + ': сервер ответил «' + res.status + '»');
+            if (!res.ok || !res.body) throw Object.assign(new Error(tr('updater_server.srvAnswer', { label, code: res.status })), { fatal: res.status >= 400 && res.status < 500 });
             if (offset > 0 && res.status !== 206) offset = 0;                 // сервер не умеет докачку — начинаем сначала
             const len = parseInt(res.headers.get('content-length'), 10) || 0;
             const total = len ? offset + len : 0;
@@ -420,24 +421,24 @@ class Updater {
             rs.on('data', (c) => {
                 got += c.length;
                 const now = Date.now();
-                if (now - lastSay > 500) { lastSay = now; if (total && this.job) this.job.percent = Math.round(got * 100 / total); this._say(label + ': ' + fmtSize(got) + (total ? ' из ' + fmtSize(total) : ''), { progress: true }); }
+                if (now - lastSay > 500) { lastSay = now; if (total && this.job) this.job.percent = Math.round(got * 100 / total); this._say(tr(total ? 'updater_server.gotOf' : 'updater_server.got', { label, got: fmtSize(got), total: total ? fmtSize(total) : '' }), { progress: true }); }
             });
-            await pipeline(rs, fs.createWriteStream(dest, { flags: offset > 0 ? 'a' : 'w' })).catch((e) => { throw new Error(label + ': соединение оборвано' + (e && e.message ? ' (' + e.message + ')' : '') + '.'); });
-            if (total && got !== total) throw new Error(label + ': файл скачан не полностью (' + fmtSize(got) + ' из ' + fmtSize(total) + ').');
+            await pipeline(rs, fs.createWriteStream(dest, { flags: offset > 0 ? 'a' : 'w' })).catch((e) => { throw new Error(tr(e && e.message ? 'updater_server.connLostMsg' : 'updater_server.connLost', { label, msg: e && e.message })); });
+            if (total && got !== total) throw new Error(tr('updater_server.partial', { label, got: fmtSize(got), total: fmtSize(total) }));
         } catch (e) {
-            if (this.cancelled) throw new Error('отменено');
-            throw new Error(e.name === 'AbortError' ? label + ': время ожидания загрузки истекло.' : (e.cause && e.cause.message ? e.message + ' (' + e.cause.message + ')' : e.message));
+            if (this.cancelled) throw new Error(tr('updater_server.m33'));
+            throw new Error(e.name === 'AbortError' ? tr('updater_server.dlTimeout', { label }) : (e.cause && e.cause.message ? e.message + ' (' + e.cause.message + ')' : e.message));
         } finally { clearTimeout(timer); this.abort = null; }
     }
     async _downloadCurl(url, dest, label) {
-        this._say(label + ': встроенная загрузка не справилась — пробую через curl…');
+        this._say(tr('updater_server.tryCurl', { label }));
         await fsp.rm(dest, { force: true }).catch(() => {});
         const r = await this._exec('curl', ['-L', '--fail', '--silent', '--show-error', '--retry', '3', '-A', UA, '-o', dest, url], path.dirname(dest), (l) => this._say(label + ': ' + l));
-        if (r.code !== 0) throw new Error(label + ': curl завершился с кодом ' + r.code + (r.text ? ' (' + r.text.split('\n').pop() + ')' : '') + '.');
+        if (r.code !== 0) throw new Error(tr(r.text ? 'updater_server.curlMsg' : 'updater_server.curl', { label, code: r.code, msg: r.text ? r.text.split('\n').pop() : '' }));
     }
     async _json(url) {
         const res = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(30000) });
-        if (!res.ok) throw new Error('GitHub ответил «' + res.status + '»' + (res.status === 403 ? ' (лимит запросов, повторите позже)' : ''));
+        if (!res.ok) throw new Error(tr(res.status === 403 ? 'updater_server.gh403' : 'updater_server.gh', { code: res.status }));
         return res.json();
     }
 
@@ -445,23 +446,23 @@ class Updater {
     async _latestOxide() {
         const list = this.settings.oxideChannel === 'prerelease' ? await this._json(OXIDE_API + '?per_page=10') : [await this._json(OXIDE_API + '/latest')];
         const rel = (Array.isArray(list) ? list : []).find(r => r && !r.draft && Array.isArray(r.assets));
-        if (!rel) throw new Error('не найден релиз Oxide.Rust');
+        if (!rel) throw new Error(tr('updater_server.m34'));
         const zips = rel.assets.filter(a => /\.zip$/i.test(a.name) && /rust/i.test(a.name));
         const asset = isWin ? zips.find(a => !/linux/i.test(a.name)) : zips.find(a => /linux/i.test(a.name));
-        if (!asset) throw new Error('в релизе ' + rel.tag_name + ' нет архива для ' + (isWin ? 'Windows' : 'Linux'));
+        if (!asset) throw new Error(tr('updater_server.noAsset', { tag: rel.tag_name, os: isWin ? 'Windows' : 'Linux' }));
         const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || '');
         return { tag: String(rel.tag_name).replace(/^v/i, ''), published: Date.parse(rel.published_at) || null, prerelease: !!rel.prerelease, asset: asset.name, url: asset.browser_download_url, size: asset.size || 0, sha256: sha ? sha[1] : null };
     }
     async _latestRust() {
         const p = this.paths();
-        if (!this.available()) throw new Error('SteamCMD не установлен');
+        if (!this.available()) throw new Error(tr('updater_server.m35'));
         const r = await this._steamRun(['+login', 'anonymous', '+app_info_update', '1', '+app_info_print', APP_ID, '+quit'], () => {}, 3);
         const b = parseBuildId(r.text, this.settings.branch);
-        if (!b) throw new Error('не удалось получить версию из Steam' + (r.code ? ' (SteamCMD, код ' + r.code + ')' : ''));
+        if (!b) throw new Error(tr(r.code ? 'updater_server.verFailCode' : 'updater_server.verFail', { code: r.code }));
         return b;
     }
     async check() {
-        if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Сейчас выполняется обновление.');
+        if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m05'));
         return this._check();
     }
     async _check() {
@@ -481,9 +482,9 @@ class Updater {
         await fsp.mkdir(tmpDir, { recursive: true });
         const zipPath = path.join(tmpDir, ox.asset);
         try {
-            this._step('Скачиваю Oxide ' + ox.tag, 0);
+            this._step(tr('updater_server.dlOxide', { tag: ox.tag }), 0);
             await this._download(ox.url, zipPath, ox.asset, ox.sha256);
-            this._step('Устанавливаю Oxide ' + ox.tag);
+            this._step(tr('updater_server.instOxide', { tag: ox.tag }));
             this.touched = true;
             const z = await ZipReader.open(zipPath);
             let n = 0, kept = 0;
@@ -506,8 +507,8 @@ class Updater {
                     n++;
                 }
             } finally { await z.close(); }
-            if (!n) throw new Error('в архиве нет файлов для установки');
-            this._say('Oxide ' + ox.tag + ': записано файлов ' + n + (kept ? ', сохранено существующих файлов пользователя: ' + kept : ''));
+            if (!n) throw new Error(tr('updater_server.m36'));
+            this._say(tr(kept ? 'updater_server.oxWrittenKept' : 'updater_server.oxWritten', { tag: ox.tag, n, kept }));
             this.db.setSetting('oxide_installed', { tag: ox.tag, at: Date.now(), asset: ox.asset, fileVer: peFileVersion(path.join(p.installDir, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll')) });
         } finally { await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {}); }
     }
@@ -517,11 +518,11 @@ class Updater {
     async run(o) {
         o = o || {};
         const what = ['all', 'rust', 'oxide'].includes(o.what) ? o.what : 'all';
-        if (!BACKUP_MODES.includes(o.backup)) throw new HttpErr(400, 'Нужно выбрать: делать ли бэкап перед обновлением.');
+        if (!BACKUP_MODES.includes(o.backup)) throw new HttpErr(400, tr('updater_server.m06'));
         const p = this.paths();
-        if (!p.serverDir) throw new HttpErr(400, 'Не задана папка сервера (Настройки).');
-        if (!fs.existsSync(p.serverDir)) throw new HttpErr(400, 'Папка сервера не найдена: ' + p.serverDir);
-        if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Обновление уже выполняется.');
+        if (!p.serverDir) throw new HttpErr(400, tr('updater_server.m04'));
+        if (!fs.existsSync(p.serverDir)) throw new HttpErr(400, tr('updater_server.noServerDir', { dir: p.serverDir }));
+        if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m07'));
         const src = o.src === 'schedule' ? 'schedule' : 'manual';
         // общий замок с бэкапами: пока идёт обновление, бэкапы и восстановление не стартуют (по расписанию — ждут своей очереди)
         await this.backups.lock('update', src === 'schedule');
@@ -534,28 +535,28 @@ class Updater {
         try {
             const oxideOn = o.oxide !== undefined ? !!o.oxide : this.settings.oxide;
             const rustDo = what !== 'oxide', oxideDo = what !== 'rust' && oxideOn;
-            if (what === 'oxide' && !oxideOn) throw new Error('Oxide отключён в настройках обновления.');
+            if (what === 'oxide' && !oxideOn) throw new Error(tr('updater_server.m37'));
 
             // 1) что нужно обновлять
             let needRust = rustDo, needOxide = oxideDo, ox = null;
             const rust0 = this.installedRust();
-            if (rustDo && !this.available()) { this._step('SteamCMD не найден — устанавливаю'); await this.installSteamcmd(); }
+            if (rustDo && !this.available()) { this._step(tr('updater_server.m27')); await this.installSteamcmd(); }
             if (o.onlyNeeded) {
-                this._step('Проверяю наличие новых версий');
-                const c = await this._check().catch((e) => { throw new Error('не удалось проверить версии: ' + e.message); });
+                this._step(tr('updater_server.m28'));
+                const c = await this._check().catch((e) => { throw new Error(tr('updater_server.checkFail', { msg: e.message })); });
                 if (rustDo) {
-                    if (!c.rust) throw new Error('версия Rust: ' + (c.errors.rust || 'неизвестная ошибка'));
+                    if (!c.rust) throw new Error(tr('updater_server.verRust', { msg: c.errors.rust || tr('updater_server.unknownErr') }));
                     needRust = !rust0.exists || rust0.buildid !== c.rust.buildid;
                 }
                 if (oxideDo) {
-                    if (!c.oxide) throw new Error('версия Oxide: ' + (c.errors.oxide || 'неизвестная ошибка'));
+                    if (!c.oxide) throw new Error(tr('updater_server.verOxide', { msg: c.errors.oxide || tr('updater_server.unknownErr') }));
                     const io = this.installedOxide();
                     needOxide = needRust || !io.exists || !io.version || cmpVer(io.version, c.oxide.tag) < 0;
                     ox = c.oxide;
                 }
                 if (!needRust && !needOxide) {
-                    this._say('Новых версий нет.');
-                    result = 'Обновлений нет — сервер не затронут.';
+                    this._say(tr('updater_server.m21'));
+                    result = tr('updater_server.noUpdates');
                     this.backups.unlock();
                     this._finishJob('ok', result);
                     return { ok: true, skipped: true, result };
@@ -564,36 +565,36 @@ class Updater {
             // после обновления Rust файлы Oxide затираются оригинальными — Oxide нужно ставить заново
             if (needRust && oxideDo) needOxide = true;
             if (needOxide) {
-                if (!ox) { this._step('Получаю данные о релизе Oxide'); ox = await this._latestOxide(); }
+                if (!ox) { this._step(tr('updater_server.m29')); ox = await this._latestOxide(); }
                 this._say('Oxide: ' + ox.tag + ' (' + ox.asset + ')');
             }
-            this._say('План: ' + [needRust ? (rust0.exists ? 'обновить Rust' : 'установить Rust') : null, needOxide ? 'установить Oxide ' + ox.tag : null].filter(Boolean).join(', ') + '.');
+            this._say(tr('updater_server.plan', { list: [needRust ? tr(rust0.exists ? 'updater_server.planUpdRust' : 'updater_server.planInstRust') : null, needOxide ? tr('updater_server.planOxide', { tag: ox.tag }) : null].filter(Boolean).join(', ') }));
 
             // место на диске
             if (needRust) {
                 const free = await this._freeSpace(p.installDir);
                 const need = (rust0.exists ? 3 : 12) * 1073741824;
-                if (free !== null && free < need) throw new Error('мало места на диске: свободно ' + fmtSize(free) + ', нужно не меньше ' + fmtSize(need));
+                if (free !== null && free < need) throw new Error(tr('updater_server.lowDisk', { free: fmtSize(free), need: fmtSize(need) }));
             }
 
             // 2) бэкап
             if (o.backup !== 'none') {
-                this._step(o.backup === 'full' ? 'Бэкап: вся папка сервера' : 'Бэкап: только данные (без файлов игры)');
+                this._step(tr(o.backup === 'full' ? 'updater_server.bkFull' : 'updater_server.bkData'));
                 const ex = o.backup === 'data' ? this._dataOnlyExclude() : [];
-                const r = await this.backups.create({ src: 'update', internal: true, note: 'перед обновлением' + (o.backup === 'data' ? ' (только данные)' : ''), force: true, save: o.save !== false, wait: true, extraExclude: ex, log: (t) => this._say(t, { progress: true }) });
-                this._say('Бэкап создан: ' + r.id + ', ' + fmtSize(r.size) + (r.skipped.length ? ' (часть файлов не удалось прочитать: ' + r.skipped.length + ')' : ''));
-                if (this.cancelled) throw new Error('отменено');
+                const r = await this.backups.create({ src: 'update', internal: true, note: tr(o.backup === 'data' ? 'updater_server.noteUpdData' : 'updater_server.noteUpd'), force: true, save: o.save !== false, wait: true, extraExclude: ex, log: (t) => this._say(t, { progress: true }) });
+                this._say(tr(r.skipped.length ? 'updater_server.bkDoneSkip' : 'updater_server.bkDone', { id: r.id, size: fmtSize(r.size), n: r.skipped.length }));
+                if (this.cancelled) throw new Error(tr('updater_server.m33'));
             }
 
             // 3) остановка сервера
             if (this.proc.state !== 'stopped') {
-                this._step('Останавливаю сервер');
+                this._step(tr('updater_server.m30'));
                 await this.proc.stop({ save: o.save !== false });
-                if (this.proc.state !== 'stopped') throw new Error('сервер не остановился');
+                if (this.proc.state !== 'stopped') throw new Error(tr('updater_server.m38'));
                 stopped = true;
-                this._say('Сервер остановлен.');
+                this._say(tr('updater_server.m22'));
             }
-            if (this.cancelled) throw new Error('отменено');
+            if (this.cancelled) throw new Error(tr('updater_server.m33'));
 
             // 4) Rust через SteamCMD
             const parts = [];
@@ -601,54 +602,54 @@ class Updater {
                 this.touched = true;
                 await fsp.mkdir(p.installDir, { recursive: true });
                 this._steamCode = null;
-                this._step((rust0.exists ? 'Обновляю' : 'Устанавливаю') + ' Rust (SteamCMD)');
+                this._step(tr(rust0.exists ? 'updater_server.stepUpdRust' : 'updater_server.stepInstRust'));
                 const app = APP_ID + (this.settings.branch !== 'public' ? ' -beta ' + this.settings.branch + (this.settings.branchPassword ? ' -betapassword ' + this.settings.branchPassword : '') : (rust0.branch && rust0.branch !== 'public' ? ' -beta public' : ''));
-                if (p.steamDir && inside(p.steamDir, p.installDir)) throw new Error('SteamCMD (' + p.steamDir + ') лежит внутри папки установки сервера (' + p.installDir + '). SteamCMD не ставит игру в папку, где лежит он сам. Укажите другую папку SteamCMD во вкладке «Обновление» (например, ' + path.join(path.dirname(p.installDir), 'steam') + ').');
+                if (p.steamDir && inside(p.steamDir, p.installDir)) throw new Error(tr('updater_server.steamInside', { steam: p.steamDir, inst: p.installDir, ex: path.join(path.dirname(p.installDir), 'steam') }));
                 const args = ['+@ShutdownOnFailedCommand', '1', '+@NoPromptForPassword', '1', '+force_install_dir', p.installDir, '+login', 'anonymous', '+app_update', app + (this.settings.validate ? ' validate' : ''), '+quit'];
                 const stopWatch = this._watchDisk(p.installDir, 'Rust');
                 let r;
                 try { r = await this._steamRun(args, (l) => this._steamLine(l.replace(this.settings.branchPassword || '\u0000', '***')), 5); } finally { stopWatch(); }
-                if (this.cancelled) throw new Error('отменено');
+                if (this.cancelled) throw new Error(tr('updater_server.m33'));
                 if (r.code !== 0) {
                     const err = /(Error!|ERROR!)[^\n]*/i.exec(r.text);
-                    throw new Error('SteamCMD завершился с кодом ' + r.code + (err ? ': ' + err[0] : '') + '.' + (/state is 0x[0-9a-f]+ after update job/i.test(r.text) ? ' Панель уже повторила запуск; если ошибка осталась, проверьте свободное место на диске, закройте программы, которые могут держать файлы сервера (антивирус, проводник), и запустите обновление ещё раз.' : '') + ' Подробности — в журнале.');
+                    throw new Error(tr(err ? 'updater_server.steamExitMsg' : 'updater_server.steamExit', { code: r.code, msg: err ? err[0] : '' }) + (/state is 0x[0-9a-f]+ after update job/i.test(r.text) ? ' ' + tr('updater_server.steamExitHint') : '') + ' ' + tr('updater_server.seeLog'));
                 }
-                if (/Please set the game install path/i.test(r.text)) throw new Error('SteamCMD отклонил папку установки (' + p.installDir + '): она совпадает с папкой SteamCMD или содержит её. Укажите другую папку SteamCMD во вкладке «Обновление».');
+                if (/Please set the game install path/i.test(r.text)) throw new Error(tr('updater_server.steamRejected', { dir: p.installDir }));
                 const after = this.installedRust();
-                if (!after.exists) throw new Error('SteamCMD завершился без ошибок, но RustDedicated не найден в ' + p.installDir);
-                parts.push('Rust ' + (after.buildid ? 'build ' + after.buildid : 'обновлён'));
+                if (!after.exists) throw new Error(tr('updater_server.noRustDed', { dir: p.installDir }));
+                parts.push(after.buildid ? tr('updater_server.partBuild', { id: after.buildid }) : tr('updater_server.partUpdated'));
             }
 
             // 5) Oxide
             if (needOxide) {
                 await this._installOxide(ox); parts.push('Oxide ' + ox.tag);
-                try { if (this.afterOxide) this.afterOxide((t) => this._say(t)); } catch (e) { this._say('Плагины панели не скопированы: ' + e.message); }
+                try { if (this.afterOxide) this.afterOxide((t) => this._say(t)); } catch (e) { this._say(tr('updater_server.pluginsNotCopied', { msg: e.message })); }
             }
 
-            result = (rust0.exists || !needRust ? 'Обновлено: ' : 'Установлено: ') + parts.join(', ') + '.';
+            result = tr(rust0.exists || !needRust ? 'updater_server.resUpdated' : 'updater_server.resInstalled', { list: parts.join(', ') });
             // повторная проверка версий: виджеты «Сервер Rust» и «Oxide» должны сразу показать «актуальная версия»
-            this._step('Проверяю версии после обновления');
+            this._step(tr('updater_server.m31'));
             try {
                 const c = await this._check();
                 const bad = Object.keys(c.errors || {});
-                if (bad.length) this._say('Проверка версий не удалась (' + bad.map(k => k + ': ' + c.errors[k]).join('; ') + ') — нажмите «Проверить обновления» позже.');
+                if (bad.length) this._say(tr('updater_server.recheckFail', { list: bad.map(k => k + ': ' + c.errors[k]).join('; ') }));
             } catch (e) { this.checkInfo = null; this.db.setSetting('update_check', null); }
         } catch (e) {
             const m = e instanceof HttpErr ? e.message : (e && e.message || String(e));
-            this._say('ОШИБКА: ' + m);
+            this._say(tr('updater_server.errorPrefix', { msg: m }));
             if (stopped && this.settings.startAfter) {
                 if (!this.touched) await this._startBack(wasRunning);
-                else this._say('Сервер оставлен остановленным: файлы могли обновиться не полностью. Повторите обновление или восстановите бэкап «перед обновлением».');
+                else this._say(tr('updater_server.m23'));
             }
             this.backups.unlock();
-            this._finishJob('err', this.cancelled ? 'Отменено пользователем.' : m);
-            throw new HttpErr(500, this.cancelled ? 'Отменено пользователем.' : m);
+            this._finishJob('err', this.cancelled ? tr('updater_server.userCancel') : m);
+            throw new HttpErr(500, this.cancelled ? tr('updater_server.userCancel') : m);
         }
         // 6) возвращаем сервер (замок снимаем до запуска — запуск от него не зависит)
         this.backups.unlock();
         let startMsg = '';
         if (stopped && this.settings.startAfter) startMsg = await this._startBack(wasRunning);
-        else if (stopped) this._say('Сервер оставлен остановленным (так задано в настройках).');
+        else if (stopped) this._say(tr('updater_server.m24'));
         this._finishJob(startMsg ? 'err' : 'ok', result + (startMsg ? ' ' + startMsg : ''));
         if (startMsg) throw new HttpErr(500, this.job.result);
         return { ok: true, result };
@@ -658,10 +659,10 @@ class Updater {
     // и (если игра лежит прямо в папке сервера) файлов запуска *.bat / *.cmd / *.sh.
     wipePlan() {
         const p = this.paths();
-        if (!p.serverDir) throw new HttpErr(400, 'Не задана папка сервера (Настройки).');
+        if (!p.serverDir) throw new HttpErr(400, tr('updater_server.m04'));
         const dir = p.installDir;
-        if (!dir) throw new HttpErr(400, 'Не удалось определить папку установки сервера.');
-        if (path.parse(dir).root === dir) throw new HttpErr(400, 'Папка установки — корень диска. Удаление отменено: укажите папку сервера в настройках.');
+        if (!dir) throw new HttpErr(400, tr('updater_server.m08'));
+        if (path.parse(dir).root === dir) throw new HttpErr(400, tr('updater_server.m09'));
         const plan = { installDir: dir, found: false, remove: [], keep: [] };
         let ents;
         try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return plan; }
@@ -669,13 +670,13 @@ class Updater {
         if (!looksLikeServer) return plan;     // сервера здесь нет — удалять нечего (защита от неверно указанной папки)
         plan.found = true;
         const root = this.backups.root, store = this.backups.storeDir();
-        const protectedPaths = [[root, 'папка панели'], [store, 'хранилище бэкапов'], [p.steamDir, 'SteamCMD']].filter(x => x[0]);
+        const protectedPaths = [[root, tr('updater_server.why.panel')], [store, tr('updater_server.why.backups')], [p.steamDir, tr('updater_server.why.steamcmd')]].filter(x => x[0]);
         const scripts = same(dir, p.serverDir) ? /\.(bat|cmd|sh|ps1|lnk)$/i : null;
         for (const e of ents.sort((a, b) => a.name.localeCompare(b.name))) {
             const abs = path.join(dir, e.name);
             const hit = protectedPaths.find(([x]) => inside(x, abs));        // запись совпадает с защищённой папкой или содержит её
             if (hit) { plan.keep.push({ name: e.name, why: hit[1] }); continue; }
-            if (scripts && e.isFile() && scripts.test(e.name)) { plan.keep.push({ name: e.name, why: 'файл запуска' }); continue; }
+            if (scripts && e.isFile() && scripts.test(e.name)) { plan.keep.push({ name: e.name, why: tr('updater_server.why.script') }); continue; }
             plan.remove.push({ name: e.name, dir: e.isDirectory() });
         }
         return plan;
@@ -684,43 +685,43 @@ class Updater {
     async reinstall(o) {
         o = o || {};
         const mode = o.mode === 'reinstall' ? 'reinstall' : 'delete';
-        if (!BACKUP_MODES.includes(o.backup)) throw new HttpErr(400, 'Нужно выбрать: делать ли бэкап перед удалением.');
-        if (this.proc.state !== 'stopped') throw new HttpErr(409, 'Сначала остановите сервер Rust.');
-        if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Сейчас выполняется другая операция.');
+        if (!BACKUP_MODES.includes(o.backup)) throw new HttpErr(400, tr('updater_server.m10'));
+        if (this.proc.state !== 'stopped') throw new HttpErr(409, tr('updater_server.m11'));
+        if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m12'));
         const plan = this.wipePlan();
         await this.backups.lock('update', false);
         try { this._job('wipe', 'manual'); } catch (e) { this.backups.unlock(); throw e; }
         this.logCb = null;
         try {
-            if (!plan.found) this._say('Установленный сервер в ' + plan.installDir + ' не найден — удалять нечего.');
+            if (!plan.found) this._say(tr('updater_server.noInstalled', { dir: plan.installDir }));
             else {
                 if (o.backup !== 'none') {
-                    this._step(o.backup === 'full' ? 'Бэкап: вся папка сервера' : 'Бэкап: только данные (без файлов игры)');
+                    this._step(tr(o.backup === 'full' ? 'updater_server.bkFull' : 'updater_server.bkData'));
                     const ex = o.backup === 'data' ? this._dataOnlyExclude() : [];
-                    const r = await this.backups.create({ src: 'update', internal: true, note: 'перед удалением сервера' + (o.backup === 'data' ? ' (только данные)' : ''), force: true, save: false, wait: true, extraExclude: ex, log: (t) => this._say(t, { progress: true }) });
-                    this._say('Бэкап создан: ' + r.id + ', ' + fmtSize(r.size));
-                    if (this.cancelled) throw new Error('отменено');
+                    const r = await this.backups.create({ src: 'update', internal: true, note: tr(o.backup === 'data' ? 'updater_server.noteDelData' : 'updater_server.noteDel'), force: true, save: false, wait: true, extraExclude: ex, log: (t) => this._say(t, { progress: true }) });
+                    this._say(tr('updater_server.bkDone', { id: r.id, size: fmtSize(r.size) }));
+                    if (this.cancelled) throw new Error(tr('updater_server.m33'));
                 }
-                this._step('Удаляю файлы сервера из ' + plan.installDir);
+                this._step(tr('updater_server.deleting', { dir: plan.installDir }));
                 let n = 0;
                 for (const e of plan.remove) {
-                    if (this.cancelled) throw new Error('отменено');
+                    if (this.cancelled) throw new Error(tr('updater_server.m33'));
                     await fsp.rm(path.join(plan.installDir, e.name), { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
-                    n++; this._say('Удалено: ' + e.name + (e.dir ? '/' : '') + ' (' + n + ' из ' + plan.remove.length + ')', { progress: true });
+                    n++; this._say(tr('updater_server.deleted', { name: e.name + (e.dir ? '/' : ''), n, total: plan.remove.length }), { progress: true });
                 }
-                for (const k of plan.keep) this._say('Оставлено: ' + k.name + ' (' + k.why + ')');
+                for (const k of plan.keep) this._say(tr('updater_server.kept', { name: k.name, why: k.why }));
             }
             this.checkInfo = null; this.db.setSetting('update_check', null);
         } catch (e) {
-            const m = e instanceof HttpErr ? e.message : (e && e.code ? 'не удалось удалить ' + (e.path || '') + ' (' + e.code + ')' : (e && e.message || String(e)));
-            this._say('ОШИБКА: ' + m);
+            const m = e instanceof HttpErr ? e.message : (e && e.code ? tr('updater_server.rmFail', { path: e.path || '', code: e.code }) : (e && e.message || String(e)));
+            this._say(tr('updater_server.errorPrefix', { msg: m }));
             this.backups.unlock();
             this._finishJob('err', m);
             throw new HttpErr(500, m);
         }
         this.backups.unlock();
-        if (mode === 'delete') { this._finishJob('ok', plan.found ? 'Сервер удалён.' : 'Удалять было нечего.'); return { ok: true }; }
-        this._finishJob('ok', plan.found ? 'Сервер удалён, начинаю установку.' : 'Начинаю установку.');
+        if (mode === 'delete') { this._finishJob('ok', tr(plan.found ? 'updater_server.deletedOk' : 'updater_server.nothingToDel')); return { ok: true }; }
+        this._finishJob('ok', tr(plan.found ? 'updater_server.delThenInst' : 'updater_server.startInst'));
         return await this.run({ what: 'all', backup: 'none', src: 'manual', oxide: !!o.oxide, save: false });
     }
     async _freeSpace(dir) {
@@ -733,12 +734,12 @@ class Updater {
     }
     close() { this.cancelled = true; if (this.child && this.child.pid) U.killTree(this.child.pid); }
     async _startBack() {
-        this._step('Запускаю сервер');
+        this._step(tr('updater_server.m32'));
         for (let i = 0; i < 50 && this.proc.rcon && this.proc.rcon.isOpen; i++) await new Promise(r => setTimeout(r, 100));
         const r = this.proc.start(true);
-        if (r.ok) { this._say('Сервер запущен (PID ' + this.proc.pid + ').'); return ''; }
-        this._say('Не удалось запустить сервер: ' + r.error);
-        return 'Сервер не запустился: ' + r.error;
+        if (r.ok) { this._say(tr('updater_server.started', { pid: this.proc.pid })); return ''; }
+        this._say(tr('updater_server.startFail', { msg: r.error }));
+        return tr('updater_server.notStarted', { msg: r.error });
     }
     // исключения для «только данные»: файлы игры и сам SteamCMD (их можно скачать заново), всё остальное — сохраняется
     _dataOnlyExclude() {
@@ -756,6 +757,7 @@ class Updater {
 
     // ---- HTTP ----
     async handle(req, res) {
+        setLang(req.headers['x-lang']);
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
             const u = new URL(req.url, 'http://localhost');
@@ -764,55 +766,55 @@ class Updater {
                 if (op === 'state') return json(200, this.state(u.searchParams.get('since')));
                 if (op === 'job' || op === 'log') return json(200, this.jobLog(u.searchParams.get('id')));
                 if (op === 'wipe-plan') return json(200, { ok: true, plan: this.wipePlan(), serverRunning: this.proc.state !== 'stopped' });
-                throw new HttpErr(404, 'Неизвестная операция.');
+                throw new HttpErr(404, tr('updater_server.m13'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('updater_server.m14'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpErr(413, tr('updater_server.m15'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('updater_server.m16'))); } });
                 req.on('error', reject);
             });
-            const bg = (p) => { p.catch(e => U.log('[обновление] ' + (e && e.message))); };
+            const bg = (p) => { p.catch(e => U.log(tr('updater_server.logGeneric', { msg: e && e.message }))); };
             if (op === 'settings') return json(200, { ok: true, settings: this.setSettings(body.settings) });
             if (op === 'check') { const info = await this.check(); return json(200, { ok: true, check: info, status: this.status() }); }
             if (op === 'cancel') { this.cancel(); return json(200, { ok: true }); }
             if (op === 'install-steamcmd') {
-                if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Обновление уже выполняется.');
-                if (this.backups.cur) throw new HttpErr(409, 'Сейчас выполняется операция с бэкапами.');
+                if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m07'));
+                if (this.backups.cur) throw new HttpErr(409, tr('updater_server.m17'));
                 this._job('steamcmd', 'manual');
-                bg(this.installSteamcmd().then(() => this._finishJob('ok', 'SteamCMD установлен.'), (e) => { this._say('ОШИБКА: ' + e.message); this._finishJob('err', e.message); }));
+                bg(this.installSteamcmd().then(() => this._finishJob('ok', tr('updater_server.steamInstalled')), (e) => { this._say(tr('updater_server.errorPrefix', { msg: e.message })); this._finishJob('err', e.message); }));
                 await new Promise(r => setTimeout(r, 50));
                 return json(200, { ok: true });
             }
             if (op === 'reinstall') {
-                if (body.confirm !== 'УДАЛИТЬ') throw new HttpErr(400, 'Нет подтверждения удаления.');
-                if (!BACKUP_MODES.includes(body.backup)) throw new HttpErr(400, 'Нужно выбрать: делать ли бэкап перед удалением.');
-                if (this.proc.state !== 'stopped') throw new HttpErr(409, 'Сначала остановите сервер Rust.');
-                if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Сейчас выполняется другая операция.');
-                if (this.backups.cur) throw new HttpErr(409, 'Сейчас выполняется операция с бэкапами.');
+                if (body.confirm !== 'DELETE' && body.confirm !== 'УДАЛИТЬ') throw new HttpErr(400, tr('updater_server.m18'));
+                if (!BACKUP_MODES.includes(body.backup)) throw new HttpErr(400, tr('updater_server.m10'));
+                if (this.proc.state !== 'stopped') throw new HttpErr(409, tr('updater_server.m11'));
+                if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m12'));
+                if (this.backups.cur) throw new HttpErr(409, tr('updater_server.m17'));
                 this.wipePlan();
                 bg(this.reinstall({ mode: body.mode, backup: body.backup, oxide: body.oxide !== false }));
                 await new Promise(r => setTimeout(r, 50));
                 return json(200, { ok: true });
             }
             if (op === 'run') {
-                if (body.confirm !== true) throw new HttpErr(400, 'Нет подтверждения обновления.');
-                if (!BACKUP_MODES.includes(body.backup)) throw new HttpErr(400, 'Нужно выбрать: делать ли бэкап перед обновлением.');
-                if (this.job && this.job.st === 'run') throw new HttpErr(409, 'Обновление уже выполняется.');
+                if (body.confirm !== true) throw new HttpErr(400, tr('updater_server.m19'));
+                if (!BACKUP_MODES.includes(body.backup)) throw new HttpErr(400, tr('updater_server.m06'));
+                if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m07'));
                 const o = { what: body.what, backup: body.backup, onlyNeeded: !!body.onlyNeeded, src: 'manual', save: body.save !== false };
                 // быстрые проверки — синхронно, чтобы ошибка попала в ответ, а не только в журнал
                 const p = this.paths();
-                if (!p.serverDir) throw new HttpErr(400, 'Не задана папка сервера (Настройки).');
-                if (this.backups.cur) throw new HttpErr(409, 'Сейчас выполняется операция с бэкапами.');
+                if (!p.serverDir) throw new HttpErr(400, tr('updater_server.m04'));
+                if (this.backups.cur) throw new HttpErr(409, tr('updater_server.m17'));
                 bg(this.run(o));
                 await new Promise(r => setTimeout(r, 50));
                 return json(200, { ok: true });
             }
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('updater_server.m13'));
         } catch (e) {
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('updater_server.error', { msg: e && e.message }));
             if (res.headersSent) { res.destroy(); return; }
             json(err.code, { ok: false, error: err.message });
         }
