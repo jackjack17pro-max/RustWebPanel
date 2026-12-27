@@ -73,7 +73,7 @@ function mdRender(text, opts) {
 async function showLicense() {
     const ov = document.createElement('div');
     ov.className = 'lic-ov';
-    ov.innerHTML = '<div class="lic-m"><div class="lic-h"><span>Лицензия и юридическая информация</span><button type="button" title="Закрыть">×</button></div><div class="lic-b md" id="lic-body">Загрузка…</div></div>';
+    ov.innerHTML = '<div class="lic-m"><div class="lic-h"><span>' + tt('common.license.title', 'Лицензия и юридическая информация') + '</span><button type="button" title="' + tt('common.license.close', 'Закрыть') + '">×</button></div><div class="lic-b md" id="lic-body">' + tt('common.license.loading', 'Загрузка…') + '</div></div>';
     const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
     const onKey = (e) => { if (e.key === 'Escape') close(); };
     ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
@@ -83,7 +83,7 @@ async function showLicense() {
     const body = ov.querySelector('#lic-body');
     try {
         const r = await (await fetch('/api/settings/license', { cache: 'no-store' })).json();
-        if (!r.ok) throw new Error(r.error || 'Ошибка');
+        if (!r.ok) throw new Error(r.error || tt('common.license.error', 'Ошибка'));
         body.innerHTML = mdRender(r.text);
-    } catch (e) { body.textContent = 'Не удалось загрузить текст лицензии: ' + e.message + '. Полный текст лежит в файле LICENSE в папке панели.'; }
+    } catch (e) { body.textContent = tt('common.license.loadFail', 'Не удалось загрузить текст лицензии: {msg}. Полный текст лежит в файле LICENSE в папке панели.', { msg: e.message }); }
 }

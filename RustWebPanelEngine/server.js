@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.13.9';
+const VERSION = '0.13.10';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -227,9 +227,9 @@ rcon.on('down', () => broadcast(rconState()));
 const isStrV = (v, max) => typeof v === 'string' && v.length <= max;
 
 function actSetLaunch(m) {
-    if (!isStrV(m.serverDir, 1000) || !isStrV(m.startBat, 50000)) return { ok: false, error: 'Неверные данные' };
+    if (!isStrV(m.serverDir, 1000) || !isStrV(m.startBat, 50000)) return { ok: false, error: tr('settings_server.badData') };
     const mode = ['auto', 'pipe', 'file'].includes(m.logMode) ? m.logMode : undefined;
-    if (m.logFile !== undefined && !isStrV(m.logFile, 1000)) return { ok: false, error: 'Неверный путь лог-файла' };
+    if (m.logFile !== undefined && !isStrV(m.logFile, 1000)) return { ok: false, error: tr('settings_server.badLog') };
     cfg.update((d) => {
         d.server.dir = m.serverDir.trim();
         d.server.startBat = m.startBat;
@@ -248,8 +248,8 @@ function actSetAutoRestart(m) {
 function actSetRcon(m) {
     let port;
     if (m.port === '' || m.port === null || m.port === undefined) port = null;
-    else { port = parseInt(m.port, 10); if (!(port > 0 && port < 65536)) return { ok: false, error: 'Неверный порт RCON' }; }
-    if (!isStrV(m.login, 200) || (m.password !== undefined && !isStrV(m.password, 500))) return { ok: false, error: 'Неверные данные' };
+    else { port = parseInt(m.port, 10); if (!(port > 0 && port < 65536)) return { ok: false, error: tr('settings_server.badPort') }; }
+    if (!isStrV(m.login, 200) || (m.password !== undefined && !isStrV(m.password, 500))) return { ok: false, error: tr('settings_server.badData') };
     cfg.update((d) => {
         d.rcon.login = m.login;
         d.rcon.port = port;
@@ -266,10 +266,10 @@ function actSetAutoStart(m) {
 }
 // Сброс панели к заводскому состоянию: настройки, задания планировщика, журналы и сохранённые версии. Файлы сервера и архивы бэкапов не трогаются.
 function actReset(m) {
-    if (m.confirm !== 'СБРОС') return { ok: false, error: 'Нет подтверждения сброса.' };
-    if (shuttingDown) return { ok: false, error: 'Панель уже выключается.' };
-    if (proc.state !== 'stopped') return { ok: false, error: 'Сначала остановите сервер Rust.' };
-    if (busyInfo().any) return { ok: false, error: 'Сейчас выполняется операция (бэкап, обновление или задание) — дождитесь её завершения.' };
+    if (m.confirm !== 'RESET' && m.confirm !== 'СБРОС') return { ok: false, error: tr('settings_server.noResetConfirm') };
+    if (shuttingDown) return { ok: false, error: tr('settings_server.alreadyDown') };
+    if (proc.state !== 'stopped') return { ok: false, error: tr('settings_server.stopFirst') };
+    if (busyInfo().any) return { ok: false, error: tr('settings_server.busy') };
     shuttingDown = true;
     broadcast({ t: 'bye' });
     setTimeout(async () => {
@@ -355,7 +355,7 @@ function settingsApi() {
                     if (op === 'state') return json(200, { ok: true, config: publicConfig(), serverState: proc.state, version: VERSION, logFile: path.join(dataDir, 'panel.log'), sysAutostart: await autostart.status(__dirname), plugin: plugins.status(__dirname, updater.paths().installDir) });
                     if (op === 'license') {   // полный текст лицензии: файл LICENSE в папке панели
                         try { return json(200, { ok: true, text: fs.readFileSync(path.join(__dirname, 'LICENSE'), 'utf8') }); }
-                        catch (e) { return json(200, { ok: false, error: 'Файл LICENSE не найден в папке панели.' }); }
+                        catch (e) { return json(200, { ok: false, error: tr('settings_server.noLicense') }); }
                     }
                     if (op === 'addrs') {
                         const args = parse(cfg.data.server.startBat).args;
@@ -370,14 +370,14 @@ function settingsApi() {
                     }
                     if (op === 'pubmap') return json(200, await pubmapState());
                     if (op === 'pubip') return json(200, { ok: true, ip: await publicIp(req.url.includes('refresh=1')) });
-                    throw HttpErrS(404, 'Неизвестная операция.');
+                    throw HttpErrS(404, tr('settings_server.unknownOp'));
                 }
-                if (req.method !== 'POST') throw HttpErrS(405, 'Метод не поддерживается.');
+                if (req.method !== 'POST') throw HttpErrS(405, tr('settings_server.badMethod'));
                 if (req.headers['x-panel'] !== '1') throw HttpErrS(403, 'Forbidden');
                 const body = await new Promise((resolve, reject) => {
                     let n = 0; const ch = [];
-                    req.on('data', c => { n += c.length; if (n > 128 * 1024) { reject(HttpErrS(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(HttpErrS(400, 'Некорректный запрос.')); } });
+                    req.on('data', c => { n += c.length; if (n > 128 * 1024) { reject(HttpErrS(413, tr('settings_server.tooBig'))); req.destroy(); } else ch.push(c); });
+                    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(HttpErrS(400, tr('settings_server.badReq'))); } });
                     req.on('error', reject);
                 });
                 if (op === 'pubmap') return json(200, await pubmapSave(body));
@@ -393,12 +393,12 @@ function settingsApi() {
                 else if (op === 'sysautostart') { await autostart.set(__dirname, !!body.value); r = { ok: true }; }
                 else if (op === 'reset') r = actReset(body);
                 else if (op === 'shutdown') r = actShutdown();
-                else throw HttpErrS(404, 'Неизвестная операция.');
+                else throw HttpErrS(404, tr('settings_server.unknownOp'));
                 if (!r.ok) throw HttpErrS(400, r.error);
                 json(200, { ok: true, config: publicConfig() });
             } catch (e) {
                 if (res.headersSent) { res.destroy(); return; }
-                json(e.code || 500, { ok: false, error: e.code ? e.message : 'Ошибка: ' + (e && e.message) });
+                json(e.code || 500, { ok: false, error: e.code ? e.message : tr('settings_server.error', { msg: e && e.message }) });
             }
         }
     };

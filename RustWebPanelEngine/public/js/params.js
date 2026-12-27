@@ -74,10 +74,10 @@
     // model = { exe, core: {ключ: значение}, extras: { list: [{key,value}] }, flags: 'текст флагов' }. Основные поля показаны отдельно, остальное — редактором дополнительных параметров.
     const CORE = ['server.hostname', 'server.identity', 'server.seed', 'server.worldsize', 'server.maxplayers', 'server.port', 'server.queryport', 'rcon.port', 'rcon.password'];
     const isCore = (k) => CORE.includes(String(k).toLowerCase()) || String(k).toLowerCase() === 'rcon.web';
-    const FIELDS = [
-        ['server.hostname', 'Название сервера', 'Так сервер виден в списке игры.'], ['server.identity', 'Папка данных (identity)', 'Имя папки с миром и данными игроков.'],
-        ['server.seed', 'Сид карты', 'Число, по которому генерируется карта. Кнопка справа — случайный.'], ['server.worldsize', 'Размер карты', '1000–6000.'],
-        ['server.maxplayers', 'Слотов игроков', ''], ['server.port', 'Игровой порт', 'UDP.'], ['server.queryport', 'Порт запросов', 'UDP.'], ['rcon.port', 'Порт RCON', 'TCP. Через него панель управляет сервером.']
+    const fieldList = () => [
+        ['server.hostname', tt('params.b.hostname.l', 'Название сервера'), tt('params.b.hostname.h', 'Так сервер виден в списке игры.')], ['server.identity', tt('params.b.identity.l', 'Папка данных (identity)'), tt('params.b.identity.h', 'Имя папки с миром и данными игроков.')],
+        ['server.seed', tt('params.b.seed.l', 'Сид карты'), tt('params.b.seed.h', 'Число, по которому генерируется карта. Кнопка справа — случайный.')], ['server.worldsize', tt('params.b.worldsize.l', 'Размер карты'), tt('params.b.worldsize.h', '1000–6000.')],
+        ['server.maxplayers', tt('params.b.maxplayers.l', 'Слотов игроков'), ''], ['server.port', tt('params.b.port.l', 'Игровой порт'), tt('params.b.port.h', 'UDP.')], ['server.queryport', tt('params.b.queryport.l', 'Порт запросов'), tt('params.b.queryport.h', 'UDP.')], ['rcon.port', tt('params.b.rconport.l', 'Порт RCON'), tt('params.b.rconport.h', 'TCP. Через него панель управляет сервером.')]
     ];
     function defaultModel() {
         return { exe: '', flags: '', core: { 'server.hostname': 'My Rust Server', 'server.identity': 'rust_server', 'server.seed': randomSeed(), 'server.worldsize': '3000', 'server.maxplayers': '10', 'server.port': '28015', 'server.queryport': '28016', 'rcon.port': '28017', 'rcon.password': genPassword() }, extras: { list: [{ key: 'server.level', value: 'Procedural Map' }] } };
@@ -113,12 +113,12 @@
         let showPw = false;
         box.style.cssText = 'display:flex;flex-direction:column;gap:16px';
         const c = model.core;
-        const inp = (k) => '<input type="text" data-k="' + k + '" value="' + esc(c[k] || '') + '" spellcheck="false" placeholder="не задан">';
+        const inp = (k) => '<input type="text" data-k="' + k + '" value="' + esc(c[k] || '') + '" spellcheck="false" placeholder="' + tt('params.b.unset', 'не задан') + '">';
         const fld = (k, label, hint, extra) => '<div class="fld"><label>' + label + '</label>' + (extra || inp(k)) + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
-        box.innerHTML = '<div class="grid3">' + FIELDS.map(f => fld(f[0], f[1], f[2], f[0] === 'server.seed' ? '<div class="inrow">' + inp('server.seed') + '<button class="btn ghost" id="b-dice" type="button" title="Случайный сид">' + ic('dice') + '</button></div>' : '')).join('') + '</div>' +
-            '<div class="fld" style="max-width:520px"><label>Пароль RCON</label><div class="inrow"><input type="' + (showPw ? 'text' : 'password') + '" data-k="rcon.password" value="' + esc(c['rcon.password'] || '') + '" spellcheck="false" autocomplete="new-password" placeholder="не задан"><button class="btn ghost" id="b-pwgen" type="button" title="Сгенерировать пароль">' + ic('dice') + '</button><button class="btn ghost" id="b-pwshow" type="button" title="Показать / скрыть">' + ic('eye') + '</button></div></div>' +
-            '<div class="fld"><label>Флаги запуска</label><input type="text" id="b-flags" value="' + esc(model.flags || '') + '" spellcheck="false" placeholder="например: -logfile log.txt"><div class="hint">Флаги с дефисом. <b>-batchmode</b>, <b>-nographics</b> и <b>+rcon.web 1</b> добавляются всегда.</div></div>' +
-            '<div class="lbl" style="margin:4px 0 0">Дополнительные параметры</div><div id="b-ex"></div>';
+        box.innerHTML = '<div class="grid3">' + fieldList().map(f => fld(f[0], f[1], f[2], f[0] === 'server.seed' ? '<div class="inrow">' + inp('server.seed') + '<button class="btn ghost" id="b-dice" type="button" title="' + tt('params.b.randSeed', 'Случайный сид') + '">' + ic('dice') + '</button></div>' : '')).join('') + '</div>' +
+            '<div class="fld" style="max-width:520px"><label>' + tt('params.b.rconPw', 'Пароль RCON') + '</label><div class="inrow"><input type="' + (showPw ? 'text' : 'password') + '" data-k="rcon.password" value="' + esc(c['rcon.password'] || '') + '" spellcheck="false" autocomplete="new-password" placeholder="' + tt('params.b.unset', 'не задан') + '"><button class="btn ghost" id="b-pwgen" type="button" title="' + tt('params.b.genPw', 'Сгенерировать пароль') + '">' + ic('dice') + '</button><button class="btn ghost" id="b-pwshow" type="button" title="' + tt('params.b.showHide', 'Показать / скрыть') + '">' + ic('eye') + '</button></div></div>' +
+            '<div class="fld"><label>' + tt('params.b.flags', 'Флаги запуска') + '</label><input type="text" id="b-flags" value="' + esc(model.flags || '') + '" spellcheck="false" placeholder="' + tt('params.b.flagsPh', 'например: -logfile log.txt') + '"><div class="hint">' + tt('params.b.flagsHint', 'Флаги с дефисом. <b>-batchmode</b>, <b>-nographics</b> и <b>+rcon.web 1</b> добавляются всегда.') + '</div></div>' +
+            '<div class="lbl" style="margin:4px 0 0">' + tt('params.b.extra', 'Дополнительные параметры') + '</div><div id="b-ex"></div>';
         box.querySelectorAll('[data-k]').forEach(i => i.oninput = () => { c[i.dataset.k] = i.value; onChange(); });
         box.querySelector('#b-flags').oninput = (e) => { model.flags = e.target.value; onChange(); };
         box.querySelector('#b-dice').onclick = () => { c['server.seed'] = randomSeed(); box.querySelector('[data-k="server.seed"]').value = c['server.seed']; onChange(); };

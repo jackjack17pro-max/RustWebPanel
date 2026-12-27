@@ -4,6 +4,7 @@
 // Заменяется только более старая версия: версия берётся из [Info("Имя", "Автор", "1.2.3")]. Чтобы обновить плагин на сервере,
 // достаточно положить новый файл в plugins/ панели.
 const fs = require('fs');
+const { tr } = require('./i18n');
 const path = require('path');
 
 const libDir = (root, group, kind) => path.join(root, 'Addons', group, kind);
@@ -46,9 +47,9 @@ function sync(o) {
         const tmp = dst + '.panel-tmp';
         fs.writeFileSync(tmp, src);
         fs.renameSync(tmp, dst);
-        const r = { name, action: cur === null ? 'установлен' : 'обновлён', from: vCur, to: vNew };
+        const r = { name, action: cur === null ? 'installed' : 'updated', from: vCur, to: vNew };
         out.push(r);
-        if (o.log) o.log('Плагин ' + name + ' ' + r.action + (vCur ? ' (' + vCur + ' → ' + vNew + ')' : ' (' + vNew + ')') + ': ' + dst);
+        if (o.log) o.log(tr(r.action === 'installed' ? 'settings_server.pl1' : 'settings_server.pl2', { name, ver: vCur ? vCur + ' → ' + vNew : vNew, dst }));
     }
     return out;
 }
@@ -63,14 +64,14 @@ function copyTree(src, dst, log, out) {
     if (same) return;
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const tmp = dst + '.panel-tmp'; fs.writeFileSync(tmp, a); fs.renameSync(tmp, dst);
-    out.push(path.basename(dst)); if (log) log('Мод ' + path.basename(dst) + ' установлен/обновлён: ' + dst);
+    out.push(path.basename(dst)); if (log) log(tr('settings_server.pl3', { name: path.basename(dst), dst }));
 }
 function syncMods(o) {
     const out = [];
     if (!o.installDir || !fs.existsSync(o.installDir)) return out;
     const src = libDir(o.root, 'Mandatory', 'Mods');
     if (!fs.existsSync(src)) return out;
-    try { copyTree(src, path.join(o.installDir, 'HarmonyMods'), o.log, out); } catch (e) { if (o.log) o.log('Обязательные моды: ' + e.message); }
+    try { copyTree(src, path.join(o.installDir, 'HarmonyMods'), o.log, out); } catch (e) { if (o.log) o.log(tr('settings_server.pl4', { msg: e.message })); }
     return out;
 }
 

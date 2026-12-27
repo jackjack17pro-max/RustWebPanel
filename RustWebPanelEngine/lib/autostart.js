@@ -11,6 +11,7 @@ const cp = require('child_process');
 const NAME = 'RustWebPanel';
 const TASK = 'RustWebPanel';
 const { isAdmin } = require('./admin');
+const { tr } = require('./i18n');
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 
 const reg = (args) => new Promise((resolve) => {
@@ -32,32 +33,32 @@ function desktopText(root) {
 async function status(root) {
     if (process.platform === 'win32') {
         const t = await schtasks(['/Query', '/TN', TASK]);
-        if (t.ok) return { supported: true, enabled: true, method: 'планировщик задач Windows (с правами администратора)' };
+        if (t.ok) return { supported: true, enabled: true, method: tr('settings_server.as1') };
         const r = await reg(['query', RUN_KEY, '/v', NAME]);
-        return { supported: true, enabled: r.ok && r.out.includes(NAME), method: 'реестр Windows (HKCU\\...\\Run)' };
+        return { supported: true, enabled: r.ok && r.out.includes(NAME), method: tr('settings_server.as2') };
     }
     if (process.platform === 'linux') return { supported: true, enabled: fs.existsSync(desktopFile()), method: '~/.config/autostart' };
-    return { supported: false, enabled: false, method: '', note: 'На этой системе автозапуск пока не поддерживается.' };
+    return { supported: false, enabled: false, method: '', note: tr('settings_server.as3') };
 }
 
 async function set(root, on) {
     if (process.platform === 'win32') {
         if (on) {
-            if (!fs.existsSync(batPath(root))) throw new Error('Не найден Start-Panel.bat: ' + batPath(root));
+            if (!fs.existsSync(batPath(root))) throw new Error(tr('settings_server.as4', { path: batPath(root) }));
             if (isAdmin()) {
                 const t = await schtasks(['/Create', '/TN', TASK, '/TR', winCommand(root), '/SC', 'ONLOGON', '/RL', 'HIGHEST', '/F']);
                 if (t.ok) { await reg(['delete', RUN_KEY, '/v', NAME, '/f']); return; }   // запись в реестре больше не нужна
             }
             const r = await reg(['add', RUN_KEY, '/v', NAME, '/t', 'REG_SZ', '/d', winCommand(root), '/f']);
-            if (!r.ok) throw new Error('не удалось записать в реестр: ' + r.out.trim());
+            if (!r.ok) throw new Error(tr('settings_server.as5', { msg: r.out.trim() }));
         } else {
             const st = await status(root);
             if (!st.enabled) return;
             const err = [];
             const t = await schtasks(['/Query', '/TN', TASK]);
-            if (t.ok) { const d = await schtasks(['/Delete', '/TN', TASK, '/F']); if (!d.ok) err.push('не удалось удалить задачу планировщика (нужны права администратора): ' + d.out.trim()); }
+            if (t.ok) { const d = await schtasks(['/Delete', '/TN', TASK, '/F']); if (!d.ok) err.push(tr('settings_server.as6', { msg: d.out.trim() })); }
             const q = await reg(['query', RUN_KEY, '/v', NAME]);
-            if (q.ok) { const r = await reg(['delete', RUN_KEY, '/v', NAME, '/f']); if (!r.ok) err.push('не удалось удалить запись из реестра: ' + r.out.trim()); }
+            if (q.ok) { const r = await reg(['delete', RUN_KEY, '/v', NAME, '/f']); if (!r.ok) err.push(tr('settings_server.as7', { msg: r.out.trim() })); }
             if (err.length) throw new Error(err.join('; '));
         }
         return;
@@ -68,7 +69,7 @@ async function set(root, on) {
         else fs.rmSync(f, { force: true });
         return;
     }
-    throw new Error('На этой системе автозапуск пока не поддерживается.');
+    throw new Error(tr('settings_server.as3'));
 }
 
 module.exports = { status, set, winCommand, desktopText };

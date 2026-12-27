@@ -3,6 +3,7 @@
 // Зачем: сервер можно запустить и без веб-панели, а при сбросе данных панели параметры запуска не потеряются (панель умеет читать этот файл).
 // Файл целиком создаётся панелью при каждом изменении параметров запуска; ручные правки в нём будут перезаписаны.
 const fs = require('fs');
+const { tr } = require('./i18n');
 const path = require('path');
 const { parse } = require('./startbat');
 
@@ -57,9 +58,9 @@ function build(startBat) {
 // Записать файл. Возвращает { file } или { fileError } / { skipped }; не бросает исключений.
 function write(serverDir, startBat) {
     try {
-        if (!serverDir || !fs.existsSync(serverDir) || !fs.statSync(serverDir).isDirectory()) return { skipped: 'Папка сервера ещё не создана' };
+        if (!serverDir || !fs.existsSync(serverDir) || !fs.statSync(serverDir).isDirectory()) return { skipped: tr('settings_server.lf1') };
         const text = build(startBat);
-        if (text === null) return { skipped: 'В параметрах запуска нет строки RustDedicated' };
+        if (text === null) return { skipped: tr('settings_server.lf2') };
         const file = path.join(serverDir, fileName());
         let note = '';
         if (fs.existsSync(file)) {
@@ -76,7 +77,7 @@ function write(serverDir, startBat) {
         if (!isWin) { try { fs.chmodSync(file, 0o755); } catch (e) { /* не критично */ } }
         return note ? { file, backup: note } : { file };
     } catch (e) {
-        return { fileError: e.code === 'EACCES' || e.code === 'EPERM' ? 'Нет прав на запись в папку сервера' : (e.message || String(e)) };
+        return { fileError: e.code === 'EACCES' || e.code === 'EPERM' ? tr('settings_server.lf3') : (e.message || String(e)) };
     }
 }
 

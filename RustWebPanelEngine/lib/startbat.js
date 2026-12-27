@@ -1,4 +1,5 @@
 'use strict';
+const { tr } = require('./i18n');
 // Разбор текста Start.bat: достаёт из него строку запуска RustDedicated (exe + аргументы).
 // Всё остальное (echo, title, set, метки, goto-циклы перезапуска, SteamCMD) игнорируется: этим управляет панель.
 
@@ -55,26 +56,26 @@ function parse(text) {
 
         if (/steamcmd/i.test(line)) { steam = true; res.ignored.push(line); continue; }
         if (!/rustdedicated/i.test(line)) continue;
-        if (res.exe) { res.warnings.push('Найдено несколько строк запуска RustDedicated — используется первая'); continue; }
+        if (res.exe) { res.warnings.push(tr('settings_server.sb1')); continue; }
 
         let toks = tokenize(line);
         const i = toks.findIndex(t => /rustdedicated/i.test(t));
         if (i > 0) {
-            if (/^start$/i.test(toks[0])) res.warnings.push('Команда start в строке запуска убрана: процессом управляет панель');
+            if (/^start$/i.test(toks[0])) res.warnings.push(tr('settings_server.sb2'));
             toks = toks.slice(i);
         }
         // перенаправления вывода (> файл, 2>&1) отбрасываем
         const cut = toks.findIndex((t, idx) => idx > 0 && /^\d?>{1,2}/.test(t));
-        if (cut > 0) { res.warnings.push('Перенаправление вывода (>) в строке запуска проигнорировано'); toks = toks.slice(0, cut); }
+        if (cut > 0) { res.warnings.push(tr('settings_server.sb3')); toks = toks.slice(0, cut); }
 
         res.exe = toks[0].replace(/^\u0001[\\/]?/, '');
         if (cwdRel && !/^([A-Za-z]:|[\\/])/.test(res.exe)) res.exe = cwdRel + (process.platform === 'win32' ? '\\' : '/') + res.exe;
         res.args = toks.slice(1).map(a => a.replace(/\u0001/g, ''));
     }
 
-    if (seenGoto) res.warnings.push('Метки и goto (цикл перезапуска) игнорируются — перезапуском управляет панель (см. «Автозапуск в случае падения»)');
-    if (steam) res.warnings.push('Строки SteamCMD игнорируются — обновление сервера будет отдельной функцией панели');
-    if (!res.exe) res.warnings.push('Строка запуска RustDedicated не найдена');
+    if (seenGoto) res.warnings.push(tr('settings_server.sb4'));
+    if (steam) res.warnings.push(tr('settings_server.sb5'));
+    if (!res.exe) res.warnings.push(tr('settings_server.sb6'));
     return res;
 }
 
