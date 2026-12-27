@@ -4,6 +4,7 @@
 // Файл создаётся из встроенного образца при первом обращении и дальше принадлежит пользователю — обновления панели его не трогают.
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('./i18n');
 
 const DEFAULT_DIR = path.join(__dirname, 'lang');
 
@@ -13,28 +14,28 @@ function stripComments(text) {
 
 // { "Название": "ключ" | {…} } -> [[название, ключ | массив]]; бросает Error с понятным текстом
 function toMenu(obj, trail) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('«' + (trail || 'корень') + '» должен быть объектом { … }.');
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error(tr('lang_server.rootObj', { where: trail || tr('lang_server.root') }));
     const out = [];
     for (const [name, v] of Object.entries(obj)) {
         const here = (trail ? trail + ' › ' : '') + name;
-        if (!name.trim()) throw new Error('Пустое название в «' + (trail || 'корне') + '».');
+        if (!name.trim()) throw new Error(tr('lang_server.emptyName', { where: trail || tr('lang_server.rootIn') }));
         if (typeof v === 'string') {
-            if (!v.trim()) throw new Error('У пункта «' + here + '» пустой ключ.');
+            if (!v.trim()) throw new Error(tr('lang_server.emptyKey', { here }));
             out.push([name, v.trim()]);
         } else if (v && typeof v === 'object' && !Array.isArray(v)) out.push([name, toMenu(v, here)]);
-        else throw new Error('У пункта «' + here + '» должно быть либо "ключ", либо вложенный { … }.');
+        else throw new Error(tr('lang_server.keyOrNested', { here }));
     }
     return out;
 }
 
 // { "Название": "правило" } -> [[правило, название]]; правило проверяется как регулярное выражение
 function toRules(obj) {
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('файл должен быть объектом { "Название": "правило" }.');
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error(tr('lang_server.fileObj'));
     const out = [];
     for (const [name, v] of Object.entries(obj)) {
-        if (!name.trim()) throw new Error('пустое название.');
-        if (typeof v !== 'string' || !v.trim()) throw new Error('у «' + name + '» должно быть правило в кавычках.');
-        try { new RegExp(v, 'i'); } catch (e) { throw new Error('у «' + name + '» некорректное правило: ' + e.message); }
+        if (!name.trim()) throw new Error(tr('lang_server.emptyName2'));
+        if (typeof v !== 'string' || !v.trim()) throw new Error(tr('lang_server.needRule', { name }));
+        try { new RegExp(v, 'i'); } catch (e) { throw new Error(tr('lang_server.badRule', { name, msg: e.message })); }
         out.push([v, name]);
     }
     return out;
@@ -45,7 +46,7 @@ function readJson(file) {
     try { return JSON.parse(txt); }
     catch (e) {
         const m = /position (\d+)/.exec(e.message);
-        throw new Error(e.message + (m ? ' (строка ' + (txt.slice(0, +m[1]).split('\n').length) + ')' : ''));
+        throw new Error(e.message + (m ? ' ' + tr('lang_server.line', { n: txt.slice(0, +m[1]).split('\n').length }) : ''));
     }
 }
 
@@ -75,21 +76,21 @@ function load(dataDir, code) {
     const res = { ok: true, code, dir, files: [name], errors: [], menu: null, npc: null, places: null };
     if (!fs.existsSync(file) && fs.existsSync(def)) {
         try { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(def, file); }
-        catch (e) { res.errors.push('Не удалось создать ' + file + ': ' + e.message); }
+        catch (e) { res.errors.push(tr('lang_server.createFail', { file, msg: e.message })); }
     }
     if (fs.existsSync(file) && fs.existsSync(def)) {
         try { if (migrate(dir, code, file, def)) res.migrated = true; }
         catch (e) { /* битый файл — ошибку покажет разбор ниже */ }
     }
-    const build = (f) => { const root = readJson(f); const o = {}; for (const sec of SECTIONS) { if (!(sec.key in root)) throw new Error('нет раздела "' + sec.key + '".'); try { o[sec.id] = sec.conv(root[sec.key], sec.key); } catch (e) { throw new Error('раздел "' + sec.key + '": ' + e.message); } } return o; };
+    const build = (f) => { const root = readJson(f); const o = {}; for (const sec of SECTIONS) { if (!(sec.key in root)) throw new Error(tr('lang_server.noSection', { key: sec.key })); try { o[sec.id] = sec.conv(root[sec.key], sec.key); } catch (e) { throw new Error(tr('lang_server.section', { key: sec.key, msg: e.message })); } } return o; };
     let parsed = null;
     try { parsed = build(fs.existsSync(file) ? file : def); }
     catch (e) {
-        res.errors.push('Ошибка в ' + name + ': ' + e.message);
+        res.errors.push(tr('lang_server.fileErr', { name, msg: e.message }));
         try { parsed = build(def); } catch (e2) { /* нет образца для этого языка */ }
     }
     if (parsed) Object.assign(res, parsed);
-    else { res.ok = false; if (!res.errors.length) res.errors.push('Нет словаря для языка ' + code + '.'); }
+    else { res.ok = false; if (!res.errors.length) res.errors.push(tr('lang_server.noDict', { code })); }
     return res;
 }
 

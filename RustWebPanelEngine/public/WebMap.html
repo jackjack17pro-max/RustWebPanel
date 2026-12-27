@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <!--PUBFLAG-->
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     :root { --bg: var(--bg-color); --panel: var(--panel-bg); --acc: var(--accent); --txt: var(--text); --mut: var(--text-muted); --bd: var(--border); }
@@ -123,30 +124,32 @@
     #pmMsg { color: var(--mut); }
 </style></head><body>
 <div id="top">
-  <b><span class="i inl" style="--ic:url(/img/icons/map.svg)"></span> Карта Rust</b><div class="mc" id="mc"><div class="mc-btn" id="mcBtn" tabindex="0"><span>Показать метки</span><label class="mc-cb"><input type="checkbox" id="mcMaster" checked><span class="mc-cb__box"><svg class="mc-cb__check" viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg><span class="mc-cb__dash"></span></span></label></div><div class="mc-menu" id="mcMenu"></div></div>
-  <div class="seg" id="seg"></div><button onclick="fit()">Вписать</button><button id="setBtn" onclick="openMapSettings()" style="display:none">Настройки</button><div class="addr" id="addr"><button type="button" class="addr-btn" id="addr-btn" onclick="addrToggle(event)" title="Адрес публичной карты для игроков"><span class="i" id="addr-ic" style="--ic:url(/img/icons/globe.svg)"></span><span class="mono" id="addr-val">—</span><span class="i" style="--ic:url(/img/icons/down.svg)"></span></button><button type="button" class="addr-copy" id="addr-copy" onclick="addrCopy()" title="Скопировать ссылку на публичную карту"><span class="i" id="addr-cic" style="--ic:url(/img/icons/fm-copy.svg)"></span></button><div class="addr-list" id="addr-list"></div></div><span id="st">…</span>
+  <b><span class="i inl" style="--ic:url(/img/icons/map.svg)"></span> <span data-i18n="map.title">Карта Rust</span></b><div class="mc" id="mc"><div class="mc-btn" id="mcBtn" tabindex="0"><span data-i18n="map.h.01">Показать метки</span><label class="mc-cb"><input type="checkbox" id="mcMaster" checked><span class="mc-cb__box"><svg class="mc-cb__check" viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg><span class="mc-cb__dash"></span></span></label></div><div class="mc-menu" id="mcMenu"></div></div>
+  <div class="seg" id="seg"></div><button onclick="fit()" data-i18n="map.h.02">Вписать</button><button id="setBtn" onclick="openMapSettings()" style="display:none" data-i18n="map.h.03">Настройки</button><div class="addr" id="addr"><button type="button" class="addr-btn" id="addr-btn" onclick="addrToggle(event)" data-i18n-title="map.h.23" title="Адрес публичной карты для игроков"><span class="i" id="addr-ic" style="--ic:url(/img/icons/globe.svg)"></span><span class="mono" id="addr-val">—</span><span class="i" style="--ic:url(/img/icons/down.svg)"></span></button><button type="button" class="addr-copy" id="addr-copy" onclick="addrCopy()" data-i18n-title="map.h.24" title="Скопировать ссылку на публичную карту"><span class="i" id="addr-cic" style="--ic:url(/img/icons/fm-copy.svg)"></span></button><div class="addr-list" id="addr-list"></div></div><span id="st">…</span>
 </div>
 <div id="main">
-  <div id="wrap"><canvas id="c"></canvas><div id="tip"></div><div id="fol"></div><div id="lite"><span></span><button type="button" onclick="this.parentElement.style.display='none'" title="Скрыть">×</button></div><div id="toast"></div><button id="tg" title="Скрыть боковую панель" onclick="togglePanel()">›</button><div id="pos"></div></div>
-  <aside id="side"><div class="h">Игроки</div><div id="pl"></div><div class="h">Существа рядом</div><div id="nc" style="color:var(--mut)">—</div></aside>
+  <div id="wrap"><canvas id="c"></canvas><div id="tip"></div><div id="fol"></div><div id="lite"><span></span><button type="button" onclick="this.parentElement.style.display='none'" data-i18n-title="map.h.25" title="Скрыть">×</button></div><div id="toast"></div><button id="tg" data-i18n-title="map.h.26" title="Скрыть боковую панель" onclick="togglePanel()">›</button><div id="pos"></div></div>
+  <aside id="side"><div class="h" data-i18n="map.h.04">Игроки</div><div id="pl"></div><div class="h" data-i18n="map.h.05">Существа рядом</div><div id="nc" style="color:var(--mut)">—</div></aside>
 </div>
-<div id="ms"><div class="card"><div class="hd"><span>Настройки карты</span><button onclick="closeMapSettings()" title="Закрыть">×</button></div>
-  <div class="sec">Вид карты</div>
-  <div class="opt" data-m="game" onclick="pickView('game')"><i class="dot"></i><div><b>Игровая карта</b><span>Текстура, которую рисует сама игра (как внутриигровая карта и Rust+). Нужен плагин WebMap.</span><span id="msGame" style="display:block;margin-top:4px"></span></div></div>
-  <div class="opt" data-m="file" onclick="pickView('file')"><i class="dot"></i><div><b>Карта из файла мира</b><span>Яркий рельеф, построенный панелью из файла карты сервера: насыщенные цвета, мягкие тени, подробная фактура.</span></div></div>
+<div id="ms"><div class="card"><div class="hd"><span data-i18n="map.h.06">Настройки карты</span><button onclick="closeMapSettings()" data-i18n-title="map.h.27" title="Закрыть">×</button></div>
+  <div class="sec" data-i18n="map.h.07">Вид карты</div>
+  <div class="opt" data-m="game" onclick="pickView('game')"><i class="dot"></i><div><b data-i18n="map.h.08">Игровая карта</b><span data-i18n="map.h.09">Текстура, которую рисует сама игра (как внутриигровая карта и Rust+). Нужен плагин WebMap.</span><span id="msGame" style="display:block;margin-top:4px"></span></div></div>
+  <div class="opt" data-m="file" onclick="pickView('file')"><i class="dot"></i><div><b data-i18n="map.h.10">Карта из файла мира</b><span data-i18n="map.h.11">Яркий рельеф, построенный панелью из файла карты сервера: насыщенные цвета, мягкие тени, подробная фактура.</span></div></div>
   <div class="hint" id="msHint"></div>
-  <div class="sec">Названия и метки</div>
-  <div style="color:var(--mut);line-height:1.4">Названия радтаунов и существ и пункты меню «Показать метки» берутся из языкового файла RU.json (разделы «Меню», «Существа», «Места»). Правьте файл и нажмите кнопку.</div>
+  <div class="sec" data-i18n="map.h.12">Названия и метки</div>
+  <div style="color:var(--mut);line-height:1.4" data-i18n="map.h.13">Названия радтаунов и существ и пункты меню «Показать метки» берутся из языкового файла RU.json (разделы «Меню», «Существа», «Места»). Правьте файл и нажмите кнопку.</div>
   <div id="msLang" style="white-space:pre-wrap;word-break:break-all;font-size:11px;color:var(--mut)"></div>
-  <div><button type="button" onclick="loadLang(1)">Перечитать словарь</button></div>
-  <div class="sec">Публичная карта для игроков</div>
-  <div style="color:var(--mut);line-height:1.4">Плагин WebMap откроет отдельный порт и покажет всем, кто введёт в браузере адрес сервера с этим портом, карту только с теми метками, которые отмечены ниже. Ваша карта в панели не меняется: вы по-прежнему видите всё.</div>
-  <label class="pmrow"><input type="checkbox" class="pmcb" id="pmOn" onchange="pmTouch()"><span>Включить публичную карту</span></label>
-  <div class="pmrow"><span>Порт</span><input type="number" id="pmPort" min="1024" max="65535" value="28018" oninput="pmTouch()"></div>
-  <div class="pmrow"><span>Метки для игроков</span><div class="mc" id="mcP"><div class="mc-btn" id="mcPBtn" tabindex="0"><span>Выбрать метки</span><label class="mc-cb"><input type="checkbox" id="mcPMaster"><span class="mc-cb__box"><svg class="mc-cb__check" viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg><span class="mc-cb__dash"></span></span></label></div><div class="mc-menu" id="mcPMenu"></div></div></div>
+  <div><button type="button" onclick="loadLang(1)" data-i18n="map.h.14">Перечитать словарь</button></div>
+  <div class="sec" data-i18n="map.h.15">Публичная карта для игроков</div>
+  <div style="color:var(--mut);line-height:1.4" data-i18n="map.h.16">Плагин WebMap откроет отдельный порт и покажет всем, кто введёт в браузере адрес сервера с этим портом, карту только с теми метками, которые отмечены ниже. Ваша карта в панели не меняется: вы по-прежнему видите всё.</div>
+  <label class="pmrow"><input type="checkbox" class="pmcb" id="pmOn" onchange="pmTouch()"><span data-i18n="map.h.17">Включить публичную карту</span></label>
+  <div class="pmrow"><span data-i18n="map.h.18">Порт</span><input type="number" id="pmPort" min="1024" max="65535" value="28018" oninput="pmTouch()"></div>
+  <div class="pmrow"><span data-i18n="map.h.19">Метки для игроков</span><div class="mc" id="mcP"><div class="mc-btn" id="mcPBtn" tabindex="0"><span data-i18n="map.h.20">Выбрать метки</span><label class="mc-cb"><input type="checkbox" id="mcPMaster"><span class="mc-cb__box"><svg class="mc-cb__check" viewBox="0 0 24 24"><polyline points="4 12 10 18 20 6"></polyline></svg><span class="mc-cb__dash"></span></span></label></div><div class="mc-menu" id="mcPMenu"></div></div></div>
   <div id="pmStat"></div>
-  <div class="pmbtns"><button type="button" onclick="pmSave()">Сохранить</button><button type="button" id="pmFw" onclick="pmFw()" style="display:none">Повторить открытие порта</button><span id="pmMsg"></span></div></div></div>
+  <div class="pmbtns"><button type="button" onclick="pmSave()" data-i18n="map.h.21">Сохранить</button><button type="button" id="pmFw" onclick="pmFw()" style="display:none" data-i18n="map.h.22">Повторить открытие порта</button><span id="pmMsg"></span></div></div></div>
 <script>
+const T = window.t || (k => k);
+const fetchL = (u, o) => fetch(u, Object.assign({}, o, { headers: Object.assign({ 'X-Lang': (window.I18n && I18n.lang) || 'ru' }, o && o.headers) }));
 // Карта подключается к бэкенду панели (/rcon на том же адресе, с которого открыта страница). Пароль RCON хранит бэкенд.
 // Меню меток: [название, ключ] — пункт; [название, [подпункты]] — подменю
 let MENU=[
@@ -214,13 +217,13 @@ const dispatch=(id,m)=>{if(id==9001)onStatic(m);else if(id==9002)onLive(m);else 
 async function pubSend(m,id){
   try{
     const r=await fetch('/c?c='+encodeURIComponent(m),{cache:'no-store'});
-    if(r.status==429){setSt('слишком много запросов, подождите…');return}
+    if(r.status==429){setSt(T('map.m.01'));return}
     if(!r.ok){pubBad();return}
     const t=await r.text();pubFails=0;dispatch(id,t)
   }catch{pubBad()}}
-function pubBad(){if(++pubFails>=3){staticOk=staticOk&&pubFails<6;setSt('нет связи, повтор…')}}
+function pubBad(){if(++pubFails>=3){staticOk=staticOk&&pubFails<6;setSt(T('map.m.02'))}}
 function pubConnect(){
-  setSt('загрузка карты…');
+  setSt(T('map.m.03'));
   send('webmap.static',9001);
   clearInterval(tm);tm=setInterval(()=>{if(staticOk)send('webmap.live',9002)},1500);
   clearInterval(tb);tb=setInterval(reqBases,30000);setTimeout(reqBases,2500);
@@ -238,12 +241,12 @@ function pubApply(){
 
 function connect(){
   if(PUB)return;
-  if(location.protocol!='http:'&&location.protocol!='https:'){setSt('откройте карту через бэкенд панели: http://localhost:8787/WebMap.html');return}
-  setSt(lite?liteSt():'подключение…');
+  if(location.protocol!='http:'&&location.protocol!='https:'){setSt(T('map.m.04'));return}
+  setSt(lite?liteSt():T('map.m.05'));
   ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/rcon');
-  ws.onopen=()=>{setSt(lite?liteSt():'загрузка карты…');send('webmap.static',9001);clearInterval(tm);tm=setInterval(()=>send('webmap.live',9002),1500);clearInterval(tb);tb=setInterval(reqBases,30000);setTimeout(reqBases,2500);clearTimeout(liteT);liteT=setTimeout(()=>{if(!staticOk)liteMap()},4000)};
+  ws.onopen=()=>{setSt(lite?liteSt():T('map.m.03'));send('webmap.static',9001);clearInterval(tm);tm=setInterval(()=>send('webmap.live',9002),1500);clearInterval(tb);tb=setInterval(reqBases,30000);setTimeout(reqBases,2500);clearTimeout(liteT);liteT=setTimeout(()=>{if(!staticOk)liteMap()},4000)};
   ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch{return}dispatch(d.Identifier,d.Message)};
-  ws.onclose=()=>{updSetBtn();clearInterval(tm);clearInterval(tb);blkBusy=false;staticOk=false;imgDone();if(!lite)liteMap();setSt(lite?liteSt():'нет связи, повтор…');setTimeout(connect,3000)};
+  ws.onclose=()=>{updSetBtn();clearInterval(tm);clearInterval(tb);blkBusy=false;staticOk=false;imgDone();if(!lite)liteMap();setSt(lite?liteSt():T('map.m.02'));setTimeout(connect,3000)};
 }
 
 // ---- простая карта без плагина: картинка рельефа из файла мира сервера (её рисует панель, /api/worldmap) ----
@@ -289,21 +292,21 @@ function drawBlocks(){
   if(sig!=bkSig){bkSig=sig;bkCv.width=cv.width;bkCv.height=cv.height;const c=bkCv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);paintBlocks(c)}
   if(bkCv.width&&bkCv.height){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bkCv,0,0);ctx.restore()}}
 let lite=false,staticOk=false,liteT=0,liteBusy=false;
-const liteSt=()=>'простая карта (без плагина)'+(S&&S.size?' · '+S.size+' м':'');
+const liteSt=()=>S&&S.size?T('map.liteSt2',{size:S.size}):T('map.liteSt');
 setInterval(()=>{if(!staticOk){if(ws&&ws.readyState==1)send('webmap.static',9001);if(!lite)liteMap()}},15000); // плагин мог загрузиться позже — спрашиваем снова
 function liteMsg(j){
-  if(!j.oxide)return'Сервер без Oxide: показана простая карта (рельеф и вода). С Oxide и плагином WebMap карта будет подробнее и функциональнее: метки монументов, игроки и события. Oxide можно установить во вкладке «Обновление».';
-  if(!j.plugin||!j.plugin.installed)return'Плагин WebMap ещё не установлен на сервере. Панель установит его при следующем запуске сервера. Пока показана простая карта — с плагином она будет подробнее и функциональнее.';
-  return j.serverRunning?'Плагин WebMap не отвечает: возможно, он ещё загружается или не скомпилировался (смотрите консоль сервера). Показана простая карта; с плагином она будет подробнее и функциональнее.':'Сервер остановлен — показана простая карта. С запущенным сервером и плагином WebMap появятся метки, игроки и события.';
+  if(!j.oxide)returnT('map.m.06');
+  if(!j.plugin||!j.plugin.installed)returnT('map.m.07');
+  return j.serverRunning?T('map.m.08'):T('map.m.09');
 }
-function showLite(j){const e=document.getElementById('lite');if(!e)return;e.querySelector('span').textContent=j.found?liteMsg(j):(j.reason||'Карта недоступна.');e.style.display='flex'}
+function showLite(j){const e=document.getElementById('lite');if(!e)return;e.querySelector('span').textContent=j.found?liteMsg(j):(j.reason||T('map.m.10'));e.style.display='flex'}
 async function liteMap(){
   if(PUB||liteBusy||staticOk)return;liteBusy=true;
   try{
-    let j;try{j=await(await fetch('/api/worldmap/info?t='+Date.now())).json()}catch{return}
+    let j;try{j=await(await fetchL('/api/worldmap/info?t='+Date.now())).json()}catch{return}
     if(staticOk)return;
     showLite(j);
-    if(!j.found){setSt('карта недоступна');return}
+    if(!j.found){setSt(T('map.m.11'));return}
     if(lite&&bg&&S&&S.size==j.size&&bg.dataset.k==j.key)return;
     const img=new Image();img.dataset.k=j.key;
     img.onload=()=>{if(staticOk)return;S={size:j.size,res:1,t:'',mon:[],rd:[],pw:[],sp:[],mr:[]};bg=img;lite=true;updSetBtn();if(layer!='surface')setLayer('surface');updDeepBtn();fit();setSt(liteSt())};
@@ -315,17 +318,17 @@ let viewMode='game',fimg=null,fsize=0,fKey='',fBusy=false,fState='';   // fState
 try{const v=localStorage.getItem('wm.view');if(!window.PUB&&(v=='file'||v=='game'))viewMode=v}catch{}
 function updSetBtn(){const b=document.getElementById('setBtn');if(b)b.style.display=PUB?'none':''}
 async function loadFileImg(){
-  if(fBusy||fimg)return;fBusy=true;fState='load';refreshMs();if(viewMode=='file')setSt('строится карта из файла мира…');
+  if(fBusy||fimg)return;fBusy=true;fState='load';refreshMs();if(viewMode=='file')setSt(T('map.m.12'));
   try{
-    const j=await(await fetch('/api/worldmap/info?t='+Date.now())).json();
+    const j=await(await fetchL('/api/worldmap/info?t='+Date.now())).json();
     if(!j.found){fState='none';return}
     await new Promise(res=>{const im=new Image();im.onload=()=>{fimg=im;fsize=j.size;fKey=j.key;fState='ok';res()};im.onerror=()=>{fState='none';res()};im.src='/api/worldmap/image.png?k='+j.key});
   }catch{fState='none'}finally{fBusy=false;refreshMs();stOnline()}
 }
 function refreshMs(){
   document.querySelectorAll('#ms .opt').forEach(o=>{const m=o.dataset.m;o.classList.toggle('on',m==viewMode);o.classList.toggle('off',m=='file'&&fState=='none')});
-  const g=document.getElementById('msGame');if(g)g.textContent=gimg&&imgInfo?'Получена текстура: '+imgInfo:imgFail?'Текстура не получена: '+imgErr:'';
-  const h=document.getElementById('msHint');if(h)h.textContent=fState=='load'?'Карта из файла строится — это занимает несколько секунд…':fState=='none'?'Файл карты мира не найден в папке сервера, поэтому этот вид недоступен.':''}
+  const g=document.getElementById('msGame');if(g)g.textContent=gimg&&imgInfo?T('map.gotTex',{info:imgInfo}):imgFail?T('map.noTex',{err:imgErr}):'';
+  const h=document.getElementById('msHint');if(h)h.textContent=fState=='load'?T('map.m.13'):fState=='none'?T('map.m.14'):''}
 function openMapSettings(){refreshMs();refreshLangInfo();document.getElementById('ms').classList.add('show');if(!fimg&&fState!='none')loadFileImg()}
 function closeMapSettings(){document.getElementById('ms').classList.remove('show')}
 document.getElementById('ms').addEventListener('mousedown',e=>{if(e.target.id=='ms')closeMapSettings()});
@@ -344,7 +347,7 @@ function onStatic(m){
   for(let i=0;i<R*R;i++){const v=b.charCodeAt(i),k=v>>5,h=v&31,col=COL[k]||COL[1];
     const f=k==7?1-h/40:.65+h/31*.6;
     im.data[i*4]=Math.min(255,col[0]*f);im.data[i*4+1]=Math.min(255,col[1]*f);im.data[i*4+2]=Math.min(255,col[2]*f);im.data[i*4+3]=255}
-  c.putImageData(im,0,0);fit();setSt(`онлайн · точек: ${S.mon.length} · ${S.size}м`);imgFail=false;imgTry=0;updSetBtn();if(viewMode=='file')loadFileImg();if(viewMode=='game'||fState=='none')reqImg();
+  c.putImageData(im,0,0);fit();setSt(T('map.online',{n:S.mon.length,size:S.size}));imgFail=false;imgTry=0;updSetBtn();if(viewMode=='file')loadFileImg();if(viewMode=='game'||fState=='none')reqImg();
 }
 
 function mkCheckbox(){ // кастомный чекбокс: label.mc-cb > input + .mc-cb__box
@@ -399,26 +402,27 @@ function buildMenuX(o){
 // Словарь data/lang/RU.json: структура = меню «Показать метки», плюс названия существ. Читается при открытии карты и по кнопке в настройках.
 var langInfo='';
 function langNote(t){let e=document.getElementById('langErr');if(!t){if(e)e.remove();return}
-  if(!e){e=document.createElement('div');e.id='langErr';e.title='Нажмите, чтобы скрыть';e.onclick=()=>e.remove();document.body.append(e)}e.textContent=t}
+  if(!e){e=document.createElement('div');e.id='langErr';e.title=T('map.m.15');e.onclick=()=>e.remove();document.body.append(e)}e.textContent=t}
 async function loadLang(manual){
   let r;
-  try{const x=await fetch(PUB?'/lang.json':'/api/lang/RU',{cache:'no-store'});r=await x.json()}catch{if(manual)langInfo='Нет связи с панелью.';refreshLangInfo();return}
+  try{const lc=((window.I18n&&I18n.lang)||'ru').toUpperCase(),get=async c=>{const x=await fetchL(PUB?(c=='RU'?'/lang.json':'/lang.'+c+'.json'):'/api/lang/'+c,{cache:'no-store'});return x.json()};r=await get(lc).catch(()=>null);if((!r||!r.ok)&&lc!='RU')r=await get('RU')}catch{r=null}
+  if(!r){if(manual)langInfo=T('common.noLink');refreshLangInfo();return}
   const errs=(r.errors||[]).join('\n');langNote(errs);
-  langInfo=(r.dir?'Файл: '+r.dir+'/'+(r.files||[])[0]:'')+(r.migrated?'\nСтарые файлы объединены в один (копии сохранены как .bak).':'')+(errs?'\n'+errs:'');
-  try{if(r.npc){RU_NPC=compRules(r.npc)}if(r.places){RU_MON=compRules(r.places)}LV++}catch(e){langNote('Ошибка в правилах названий: '+e.message)}
+  langInfo=(r.dir?T('map.langFile',{path:r.dir+'/'+(r.files||[])[0]}):'')+(r.migrated?'\n'+T('map.langMigrated'):'')+(errs?'\n'+errs:'');
+  try{if(r.npc){RU_NPC=compRules(r.npc)}if(r.places){RU_MON=compRules(r.places)}LV++}catch(e){langNote(T('map.rulesErr',{msg:e.message}))}
   if(r.menu&&r.menu.length){
     MENU=r.menu;for(const k in KEYN)delete KEYN[k];
     const walk=(l)=>{for(const[n,c]of l){if(Array.isArray(c))walk(c);else{if(L[c]===undefined)L[c]=true;if(!BUILTIN.has(c))KEYN[c.toLowerCase()]=n}}};walk(MENU);
     CK.clear();buildMenu();if(!PUB)pmMenu();
-    if(manual)langInfo+='\nПрочитано пунктов меню: '+leaves(MENU).length+'.';
-    if(manual&&!PUB)fetch('/api/settings/pubmapsync',{method:'POST',headers:{'X-Panel':'1'}}).catch(()=>{})}
+    if(manual)langInfo+='\n'+T('map.menuRead',{n:leaves(MENU).length});
+    if(manual&&!PUB)fetchL('/api/settings/pubmapsync',{method:'POST',headers:{'X-Panel':'1'}}).catch(()=>{})}
   refreshLangInfo()}
 function refreshLangInfo(){const e=document.getElementById('msLang');if(e)e.textContent=langInfo}
-function togglePanel(){const h=document.getElementById('side').classList.toggle('hide'),b=document.getElementById('tg');b.textContent=h?'‹':'›';b.title=h?'Показать боковую панель':'Скрыть боковую панель'}
+function togglePanel(){const h=document.getElementById('side').classList.toggle('hide'),b=document.getElementById('tg');b.textContent=h?'‹':'›';b.title=h?T('map.m.17'):T('map.m.18')}
 // Текстура приходит кусками. Ответы на «static» могут прийти несколько раз (повторные опросы, перезагрузка плагина) — без защиты две цепочки
 // запросов перемешиваются, JPEG склеивается битым и статус навсегда остаётся «загрузка текстуры 4/4». Поэтому цепочка одна, куски принимаются строго по порядку.
 let imgExpect=-1,imgWdT=0;
-const stOnline=()=>{if(S&&!lite)setSt(`онлайн · точек: ${S.mon.length} · ${S.size}м`)};
+const stOnline=()=>{if(S&&!lite)setSt(T('map.online',{n:S.mon.length,size:S.size}))};
 function imgDone(){imgExpect=-1;clearTimeout(imgWdT)}
 // Текстура игры: если цепочка оборвалась или плагин вернул ошибку — до двух повторов (со вторым разом просим меньший масштаб), потом показываем причину
 let imgTry=0,imgErr='',imgInfo='';
@@ -429,21 +433,21 @@ function imgFailed(why){
 function reqImg(sc){
   if(imgExpect>=0)return;                       // цепочка уже идёт
   imgExpect=0;imgParts=[];send('webmap.image 0'+(sc?' '+sc:''),9003);
-  clearTimeout(imgWdT);imgWdT=setTimeout(()=>{if(imgExpect>=0)imgFailed('плагин не ответил за 90 секунд')},90000);   // первый кусок ждёт рендера на сервере
+  clearTimeout(imgWdT);imgWdT=setTimeout(()=>{if(imgExpect>=0)imgFailed(T('map.m.19'))},90000);   // первый кусок ждёт рендера на сервере
 }
 function onImg(m){
   let d;try{d=JSON.parse(m)}catch{return}   // не JSON — это строка лога сервера, пришедшая с тем же Identifier; настоящий ответ придёт следом
   if(!d||typeof d!='object')return;
   if(d.err){if(imgExpect>=0)imgFailed(d.err);return}
-  if(!d.d){imgFailed('пустой ответ плагина');return}
+  if(!d.d){imgFailed(T('map.m.20'));return}
   if(d.i!==imgExpect)return;                    // кусок из другой цепочки или повтор
-  if(d.i==0)imgInfo=(d.kb||0)+' КБ, '+(d.px||0)+' px, масштаб '+(d.sc||'?');imgParts[d.i]=d.d;imgI=d.i+1;imgN=d.n;imgExpect=d.i+1;setSt(`загрузка текстуры ${d.i+1}/${d.n}…`);
-  clearTimeout(imgWdT);imgWdT=setTimeout(()=>{if(imgExpect>=0)imgFailed('обрыв загрузки на куске '+(imgExpect+1)+' из '+imgN)},30000);
+  if(d.i==0)imgInfo=T('map.texInfo',{kb:d.kb||0,px:d.px||0,sc:d.sc||'?'});imgParts[d.i]=d.d;imgI=d.i+1;imgN=d.n;imgExpect=d.i+1;setSt(T('map.texLoading',{i:d.i+1,n:d.n}));
+  clearTimeout(imgWdT);imgWdT=setTimeout(()=>{if(imgExpect>=0)imgFailed(T('map.texBreak',{i:imgExpect+1,n:imgN}))},30000);
   if(d.i+1<d.n){send('webmap.image '+(d.i+1),9003);return}
   const data=imgParts.join('');imgParts=[];imgDone();
   const i=new Image();
   i.onload=()=>{gimg=i;gext=d.e;imgFail=false;imgTry=0;stOnline();refreshMs()};
-  i.onerror=()=>imgFailed('браузер не смог показать картинку: '+imgInfo);
+  i.onerror=()=>imgFailed(T('map.texImgErr',{info:imgInfo}));
   stOnline();                                   // статус не зависит от декодирования картинки
   i.src='data:image/jpeg;base64,'+data;
 }
@@ -494,12 +498,12 @@ function updTimer(){
   const txt=h?`${h}:${p(m)}:${p(s)}`:`${m}:${p(s)}`;
   if(!tm){tm=document.createElement('span');tm.className='tm';b.append(tm);b.classList.add('tl')}
   if(tm.textContent!==txt)tm.textContent=txt;
-  b.title='До конца ивента Deep Sea: '+txt}
+  b.title=T('map.dsLeft',{t:txt})}
 setInterval(updTimer,500);
 function updDeepBtn(){
-  const m=document.querySelector('#seg button[data-l="metro"]');if(m){m.disabled=lite;m.title=lite?'Метро доступно только с плагином WebMap':''}
+  const m=document.querySelector('#seg button[data-l="metro"]');if(m){m.disabled=lite;m.title=lite?T('map.m.21'):''}
   const b=document.querySelector('#seg button[data-l="deep"]');if(!b)return;
-  b.disabled=lite||!dsAv;b.title=lite?'Deep Sea доступен только с плагином WebMap':(dsAv?'':'Deep Sea недоступен: ивент сейчас не идёт')}
+  b.disabled=lite||!dsAv;b.title=lite?T('map.m.22'):(dsAv?'':T('map.m.23'))}
 // Всплывающее сообщение: пока подробная карта грузится, показан упрощённый вид — предупреждаем, чтобы не думали, что вся карта такая
 const toastEl=document.getElementById('toast');
 function updToast(){
@@ -507,10 +511,10 @@ function updToast(){
   if(layer!='deep')dsWaitT=0;
   if(layer=='deep'){
     if(dsAv&&dsEv&&!dsHi){if(!dsWaitT)dsWaitT=performance.now();
-      if(performance.now()-dsWaitT<180000)msg='Строится карта Deep Sea в высоком качестве — это может занять около минуты. Пока показан упрощённый рельеф, скоро он станет чётким.'}
+      if(performance.now()-dsWaitT<180000)msg=T('map.m.24')}
     else dsWaitT=0;
-  }else if(imgFail&&!gimg&&!lite&&viewMode=='game')msg='Игровая текстура карты не получена ('+imgErr+'). Показан упрощённый вид. '+(PUB?'':'В «Настройках» можно выбрать карту из файла мира.');
-  else if(!gimg&&!imgFail&&!lite&&viewMode=='game')msg='Загружается карта в высоком качестве'+(imgN?` (${imgI} из ${imgN})`:'')+'. Пока показан упрощённый вид — через несколько секунд изображение станет чётким.';
+  }else if(imgFail&&!gimg&&!lite&&viewMode=='game')msg=T('map.texFail',{err:imgErr})+' '+(PUB?'':T('map.texFailHint'));
+  else if(!gimg&&!imgFail&&!lite&&viewMode=='game')msg=T('map.hiLoading',{p:imgN?T('map.hiLoadingP',{i:imgI,n:imgN}):''});
   if(msg){if(msg!==toastMsg){toastMsg=msg;toastEl.textContent=msg}toastEl.classList.add('show')}
   else toastEl.classList.remove('show');
 }
@@ -529,14 +533,14 @@ function onLive(m){
   if(!av){ // ивента нет и в Deep Sea никого: слой недоступен, текстуры выгружаем
     if(dsG||dsHi||dsParts.length||dsHiParts.length){dsG=null;dsHi=null;dsVer=0;dsHiVer=0;dsParts=[];dsHiParts=[]}
     if(layer=='deep')setLayer('surface')}
-  document.getElementById('pl').innerHTML=live.p.length?live.p.map(p=>`<div class="pi" data-k="p:${p.id}"><b>${esc(p.n)}</b>${p.d?' '+ic('wave','inl'):p.u?' '+ic('metro','inl'):''}<small>${cell(p.x,p.z,p.d?1:0)} · x ${p.x} z ${p.z} · высота ${p.y}</small></div>`).join(''):'<span style="color:var(--mut)">Нет игроков</span>';
+  document.getElementById('pl').innerHTML=live.p.length?live.p.map(p=>`<div class="pi" data-k="p:${p.id}"><b>${esc(p.n)}</b>${p.d?' '+ic('wave','inl'):p.u?' '+ic('metro','inl'):''}<small>${cell(p.x,p.z,p.d?1:0)} · x ${p.x} z ${p.z} · ${T('map.height',{y:p.y})}</small></div>`).join(''):'<span style="color:var(--mut)">' + T('map.m.25') + '</span>';
   const c={};live.n.forEach(n=>{const k=npcName(n);c[k]=(c[k]||0)+1});
   document.getElementById('nc').textContent=Object.entries(c).map(([k,v])=>`${k}: ${v}`).join('\n')||'—';
   document.getElementById('nc').style.whiteSpace='pre';
 }
 
 // Слои карты: добавить новый (например, глубоководье) = добавить строку сюда и ветку в render()
-const MAPS=[['surface','Поверхность'],['metro','Метро'],['deep','Deep Sea']];
+const MAPS=[['surface',T('map.layer.surface')],['metro',T('map.layer.metro')],['deep',T('map.layer.deep')]];
 const lay=o=>o.d?'deep':o.u?'metro':'surface';
 function fobj(){return follow&&(follow[0]=='p'?live.p.find(p=>'p:'+p.id==follow):live.n.find(n=>'n:'+n.id==follow))}
 function setLayer(l,keep){
@@ -558,7 +562,7 @@ function buildSeg(){
 function drawMetro(){
   const mr=S.mr||[];
   if(!mr.length){ctx.font='14px Consolas';ctx.fillStyle='#ffffffaa';ctx.textAlign='center';
-    ctx.fillText('Подземные рельсы не найдены — выполните webmap.railinfo в консоли сервера',cw/2,ch/2);ctx.textAlign='left';ctx.font='11px Consolas';return}
+    ctx.fillText(T('map.m.26'),cw/2,ch/2);ctx.textAlign='left';ctx.font='11px Consolas';return}
   if(!L.rail)return;
   const w=Math.max(3,6*view.s);
   ctx.lineCap='round';ctx.lineJoin='round';
@@ -571,11 +575,11 @@ function fit(){if(!S)return;if(!cw||!ch){needFit=true;return}let cx=0,cz=0,w=S.s
   view.x=cx;view.z=cz;view.s=Math.min(cw,ch)/w*.95}
 const DSP={city:['#ffd43b',8],ghost:['#ced4da',6],island:['#8ce99a',6],portal:['#b197fc',7],ds:['#66d9e8',5]};
 const dsName=q=>{const t=((q.p||'')+' '+(q.n||'')).toLowerCase();
-  if(q.c=='portal')return q.d?'Выход из Deep Sea':'Вход в Deep Sea (портал)';
-  if(q.c=='island')return /tropical/.test(t)?'Тропический остров':'Остров';
-  if(q.c=='city')return 'Плавучий город';
-  if(q.c=='ghost')return 'Корабль-призрак';
-  return q.n||'Объект Deep Sea'};
+  if(q.c=='portal')return q.d?T('map.m.27'):T('map.m.28');
+  if(q.c=='island')return /tropical/.test(t)?T('map.m.29'):T('map.m.30');
+  if(q.c=='city')return T('map.m.31');
+  if(q.c=='ghost')return T('map.m.32');
+  return q.n||T('map.m.33')};
 function drawDeepBase(dr){
   if(!dr)return;
   const[x0,y0]=w2s(dr[0],dr[3]),[x1,y1]=w2s(dr[2],dr[1]);
@@ -625,7 +629,7 @@ function render(){
   updToast();
   const nt=performance.now(),dt=Math.min(.1,(nt-lastT)/1000);lastT=nt;
   const fp=fobj(),fe=document.getElementById('fol');
-  if(fp){if(lay(fp)!=layer)setLayer(lay(fp),true);lostT=0;const[tx,tz]=pp(fp),a=1-Math.exp(-dt*8);view.x+=(tx-view.x)*a;view.z+=(tz-view.z)*a;fe.textContent='Слежение: '+(fp.t?npcName(fp):fp.n)+' · клик по карте — отмена'}
+  if(fp){if(lay(fp)!=layer)setLayer(lay(fp),true);lostT=0;const[tx,tz]=pp(fp),a=1-Math.exp(-dt*8);view.x+=(tx-view.x)*a;view.z+=(tz-view.z)*a;fe.textContent=T('map.follow',{name:fp.t?npcName(fp):fp.n})}
   else if(follow){if(!lostT)lostT=nt;else if(nt-lostT>4000){follow=null;lostT=0}}
   fe.style.display=fp?'block':'none';
   const half=S.size/2,dr=live.ds&&live.ds.r;
@@ -651,7 +655,7 @@ function render(){
     for(const r of pa)if(r.p&&r.p.length>3&&L[TK[r.k]]){const segs=[];
       if(r.k=='ship')segs.push(r.p);else for(let i=0;i+3<r.p.length;i+=2){const c=clip(r.p[i],r.p[i+1],r.p[i+2],r.p[i+3],half);if(c)segs.push(c)}
       path(segs,r.k=='heli'?'#ff6b6bcc':r.k=='ship'?'#74c0fccc':'#e599f7cc',2)}
-    if(L.tPlane)for(const r of pa)if(r.dp)dot(r.dp[0],r.dp[1],3,'#fff','точка сброса','Точка сброса дропа')}
+    if(L.tPlane)for(const r of pa)if(r.dp)dot(r.dp[0],r.dp[1],3,'#fff',T('map.m.34'),T('map.m.35'))}
   }
   const showLbl=view.s>.12;
   for(const m of S.mon){
@@ -659,7 +663,7 @@ function render(){
     if(layer=='deep'?!m.d:(m.d||(layer=='metro'?!(m.u||m.e):m.u)))continue;
     const[sx,sy]=w2s(m.x,m.z);
     if(layer=='surface'&&m.r>0&&view.s>.25){ctx.beginPath();ctx.arc(sx,sy,m.r*view.s,0,7);ctx.strokeStyle=m.v?'#ff922b55':'#22b8cf55';ctx.lineWidth=1;ctx.stroke()}
-    dot(m.x,m.z,m.v?5:4,m.v?'#ff922b':'#22b8cf',showLbl?pretty(m):'',`${pretty(m)}${m.v?'':' (скрыт на карте)'}\nКвадрат ${cell(m.x,m.z,m.d?1:0)}\n${m.p.split('/').pop()}`);
+    dot(m.x,m.z,m.v?5:4,m.v?'#ff922b':'#22b8cf',showLbl?pretty(m):'',`${pretty(m)}${m.v?'':' '+T('map.hidden')}\n${T('map.square',{c:cell(m.x,m.z,m.d?1:0)})}\n${m.p.split('/').pop()}`);
   }
   if(L.bases&&bases&&!lite&&(layer=='surface'||layer=='deep')){
     const sat=!!BK&&view.s>=.2;       // при достаточном приближении — настоящая раскладка блоков, иначе — жёлтые маркеры зданий
@@ -671,21 +675,21 @@ function render(){
       const mx=(sx0+sx1)/2,my=(sy0+sy1)/2,w=Math.max(7,(sx1-sx0)+8*view.s*2),h=Math.max(7,(sy1-sy0)+8*view.s*2),nm=bases.o[b[7]];
       if(!sat){ctx.fillStyle='#ffd43b99';ctx.strokeStyle='#5c3c00';ctx.lineWidth=1.2;ctx.fillRect(mx-w/2,my-h/2,w,h);ctx.strokeRect(mx-w/2,my-h/2,w,h)}
       if(view.s>.5){ctx.fillStyle='#fff';ctx.strokeStyle='#000';ctx.lineWidth=3;const t=nm+' ('+b[6]+')';ctx.strokeText(t,mx+w/2+3,my+4);ctx.fillText(t,mx+w/2+3,my+4)}
-      pts.push({sx:mx,sy:my,t:`Постройка игрока: ${nm}\nБлоков: ${b[6]}\nКвадрат ${cell(b[0],b[1],b[8]?1:0)}`});
+      pts.push({sx:mx,sy:my,t:`${T('map.base',{name:nm})}\n${T('map.blocks',{n:b[6]})}\n${T('map.square',{c:cell(b[0],b[1],b[8]?1:0)})}`});
     }}
   if(layer=='deep'&&!dr){ctx.font='14px Consolas';ctx.fillStyle='#ffffffaa';ctx.textAlign='center';
-    ctx.fillText('Deep Sea недоступен — выполните webmap.deepseainfo в консоли сервера',cw/2,ch/2);ctx.textAlign='left';ctx.font='11px Consolas'}
+    ctx.fillText(T('map.m.36'),cw/2,ch/2);ctx.textAlign='left';ctx.font='11px Consolas'}
   if(L.dsPoi&&layer!='metro'&&live.ds)for(const q of live.ds.poi||[]){
     if(layer=='deep'?!q.d:(q.d||q.c!='portal'))continue; // на поверхности — только портал входа (у края основной карты); острова и прочее внутри региона Deep Sea там не нужны
     const st=DSP[q.c]||DSP.ds,nm=dsName(q),cl=cell(q.x,q.z,q.d?1:0);
-    dot(q.x,q.z,st[1],st[0],nm,`${nm}${q.k>1?' (×'+q.k+')':''}${cl?'\nКвадрат '+cl:''}\n${q.p||''}`)}
+    dot(q.x,q.z,st[1],st[0],nm,`${nm}${q.k>1?' (×'+q.k+')':''}${cl?'\n'+T('map.square',{c:cl}):''}\n${q.p||''}`)}
   for(const n of live.n){if(!vis(n)||lay(n)!=layer)continue;const st=NS[n.t]||NS.h,nm=npcName(n),[qx,qz]=pp(n),k='n:'+n.id;
-    dot(qx,qz,st[1],st[0],!['a','h','wagon','train','car','air','boat'].includes(n.t)||view.s>.4?nm:'',`${nm}\n${cell(n.x,n.z,n.d?1:0)}${n.hp>=0?'\nЗдоровье '+n.hp:''}`,k==follow?'#fcc419':undefined,k)}
+    dot(qx,qz,st[1],st[0],!['a','h','wagon','train','car','air','boat'].includes(n.t)||view.s>.4?nm:'',`${nm}\n${cell(n.x,n.z,n.d?1:0)}${n.hp>=0?'\n'+T('map.health',{n:n.hp}):''}`,k==follow?'#fcc419':undefined,k)}
   if(L.pl)for(const p of live.p){
     if(lay(p)!=layer)continue;
     const[qx,qz]=pp(p),[sx,sy]=w2s(qx,qz),a=p.r*Math.PI/180;
     ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(sx+Math.sin(a)*16,sy-Math.cos(a)*16);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
-    dot(qx,qz,6,'p:'+p.id==follow?'#fcc419':'#fa5252',p.n,`${p.n}\nКвадрат ${cell(p.x,p.z,p.d?1:0)} (x ${p.x} z ${p.z})\nВысота ${p.y} · Здоровье ${p.hp}${p.d?'\nDeep Sea':p.u?'\nПод землёй (метро)':''}`,'#fff','p:'+p.id);
+    dot(qx,qz,6,'p:'+p.id==follow?'#fcc419':'#fa5252',p.n,`${p.n}\n${T('map.square',{c:cell(p.x,p.z,p.d?1:0)})} (x ${p.x} z ${p.z})\n${T('map.alt',{y:p.y,hp:p.hp})}${p.d?'\nDeep Sea':p.u?'\n'+T('map.underground'):''}`,'#fff','p:'+p.id);
   }
   if(mouse){
     let best=null,bd=144;for(const p of pts){const d=(p.sx-mouse.x)**2+(p.sy-mouse.y)**2;if(d<bd){bd=d;best=p}}
@@ -698,7 +702,7 @@ let drawErrT=0,drawErrN=0;
 function draw(){
   try{render()}catch(e){
     drawErrN++;const n=performance.now();
-    if(n-drawErrT>5000){drawErrT=n;console.error('WebMap: ошибка отрисовки',e);toastMsg='';toastEl.textContent='Ошибка отрисовки карты: '+(e&&e.message||e)+' (повторов: '+drawErrN+'). Карта продолжает работать.';toastEl.classList.add('show');setTimeout(()=>toastEl.classList.remove('show'),6000)}}
+    if(n-drawErrT>5000){drawErrT=n;console.error(T('map.m.37'),e);toastMsg='';toastEl.textContent=T('map.drawErr',{msg:e&&e.message||e,n:drawErrN});toastEl.classList.add('show');setTimeout(()=>toastEl.classList.remove('show'),6000)}}
   requestAnimationFrame(draw)}
 
 cv.onmousedown=e=>{drag={x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,moved:false}};
@@ -730,7 +734,7 @@ function pmFill(){
   for(const k of al)PM.PL[k]=true;
   pmMenu();PM.dirty=false}
 async function pmLoad(){
-  let j;try{j=await(await fetch('/api/settings/pubmap',{cache:'no-store'})).json()}catch{return}
+  let j;try{j=await(await fetchL('/api/settings/pubmap',{cache:'no-store'})).json()}catch{return}
   if(!j||!j.ok)return;
   const first=!PM.st;PM.st=j;
   if(first||!PM.dirty)pmFill();
@@ -739,37 +743,37 @@ function pmDraw(){
   const j=PM.st,e=document.getElementById('pmStat');if(!j||!e)return;
   const c=j.cfg,L=[];const add=(cls,t)=>L.push('<div class="'+cls+'">'+esc(t)+'</div>');
   const p=j.plugin,fw=j.firewall||{};
-  if(!j.oxide)add('warn','На сервере не установлен Oxide — публичная карта недоступна.');
-  else if(!j.pluginFile.installed)add('warn','Плагин WebMap ещё не установлен на сервере. Панель установит его при следующем запуске сервера.');
-  else if(j.pluginOld)add('warn','На сервере старая версия плагина WebMap ('+j.pluginFile.installedVersion+'): панель обновит её при следующем запуске сервера, после этого заработает публичная карта.');
-  else if(!c.enabled)add('','Публичная карта выключена.');
-  else if(!j.serverRunning)add('','Сервер остановлен — карта заработает после его запуска, порт в брандмауэре откроется сам.');
-  else if(p&&p.listening)add('ok','Работает на порту '+p.port+'. Открыто соединений: '+p.active+', обработано запросов: '+p.served+'.');
-  else if(p&&p.error)add('bad','Плагин не смог открыть порт: '+p.error+'.');
-  else if(p&&!p.enabled)add('warn','Настройки сохранены, плагин применит их в течение нескольких секунд.');
-  else if(j.rconUp)add('warn','Плагин не отвечает: он ещё загружается или не скомпилировался (смотрите консоль сервера). Если Oxide работает в «песочнице» uMod, сокеты заблокированы — создайте пустой файл RustDedicated_Data/Managed/oxide.disable-sandbox и перезапустите сервер.');
-  else add('','Нет связи с RCON сервера — состояние плагина неизвестно.');
+  if(!j.oxide)add('warn',T('map.m.38'));
+  else if(!j.pluginFile.installed)add('warn',T('map.m.39'));
+  else if(j.pluginOld)add('warn',T('map.pm.old',{v:j.pluginFile.installedVersion}));
+  else if(!c.enabled)add('',T('map.m.40'));
+  else if(!j.serverRunning)add('',T('map.m.41'));
+  else if(p&&p.listening)add('ok',T('map.pm.running',{port:p.port,active:p.active,served:p.served}));
+  else if(p&&p.error)add('bad',T('map.pm.portErr',{err:p.error}));
+  else if(p&&!p.enabled)add('warn',T('map.m.42'));
+  else if(j.rconUp)add('warn',T('map.m.43'));
+  else add('',T('map.m.44'));
   for(const w of j.warn||[])add('warn',w);
   if(c.enabled&&fw.supported){
-    if(fw.open)add('ok','Порт '+c.port+' открыт в брандмауэре Windows.');
+    if(fw.open)add('ok',T('map.pm.fwOpen',{port:c.port}));
     else if(fw.error){add('bad',fw.error);if(fw.cmd)L.push('<code>'+esc(fw.cmd)+'</code>')}
   }
-  if(j.syncError)add('bad','Не удалось записать файлы карты на сервер: '+j.syncError);
+  if(j.syncError)add('bad',T('map.pm.syncErr',{err:j.syncError}));
   e.innerHTML=L.join('');
   document.getElementById('pmFw').style.display=c.enabled&&fw.error?'':'none'}
 async function pmPost(op,body){
-  const r=await fetch('/api/settings/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Panel':'1'},body:JSON.stringify(body||{})});
-  const j=await r.json();if(!j.ok)throw new Error(j.error||'Ошибка');return j}
+  const r=await fetchL('/api/settings/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Panel':'1'},body:JSON.stringify(body||{})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||T('map.m.45'));return j}
 async function pmSave(){
-  const m=document.getElementById('pmMsg');if(PM.busy)return;PM.busy=true;m.textContent='Сохранение…';
+  const m=document.getElementById('pmMsg');if(PM.busy)return;PM.busy=true;m.textContent=T('map.m.46');
   try{
     const port=parseInt(document.getElementById('pmPort').value,10);
-    if(!(port>=1024&&port<=65535))throw new Error('Порт должен быть числом от 1024 до 65535.');
+    if(!(port>=1024&&port<=65535))throw new Error(T('map.m.47'));
     const j=await pmPost('pubmap',{enabled:document.getElementById('pmOn').checked,port,allow:leaves(MENU).filter(k=>PM.PL[k]),cls:pmClsOut(),clo:CLO,keyn:Object.keys(KEYN)});
-    PM.st=j;PM.dirty=false;pmDraw();adDraw();m.textContent='Сохранено.'
+    PM.st=j;PM.dirty=false;pmDraw();adDraw();m.textContent=T('map.m.48')
   }catch(e){m.textContent=e.message}finally{PM.busy=false}}
 async function pmFw(){
-  const m=document.getElementById('pmMsg');m.textContent='Проверка брандмауэра…';
+  const m=document.getElementById('pmMsg');m.textContent=T('map.m.49');
   try{PM.st=await pmPost('pubmapfw');pmDraw();m.textContent=''}catch(e){m.textContent=e.message}}
 // Адрес для игроков: публичный и локальные IP + порт карты (как адрес сервера во вкладке «Управление»)
 const adText=it=>it&&it.ip&&PM.st?it.ip+':'+PM.st.cfg.port:'—';
@@ -781,15 +785,15 @@ function adDraw(){
   const cur=adCur();
   document.getElementById('addr-val').textContent=adText(cur);
   document.getElementById('addr-ic').style.setProperty('--ic','url(/img/icons/'+(cur&&cur.pub?'globe':'home')+'.svg)');
-  document.getElementById('addr-list').innerHTML=AD.items.map((it,i)=>'<button type="button" class="addr-it'+(it.ip?'':' na')+(cur&&it.ip===cur.ip?' sel':'')+'" data-i="'+i+'"'+(it.name?' title="'+esc(it.name)+'"':'')+'><span class="i" style="--ic:url(/img/icons/'+(it.pub?'globe':'home')+'.svg)"></span><span>'+it.label+'</span><span class="ip">'+(it.ip||'не определён')+'</span></button>').join('')}
+  document.getElementById('addr-list').innerHTML=AD.items.map((it,i)=>'<button type="button" class="addr-it'+(it.ip?'':' na')+(cur&&it.ip===cur.ip?' sel':'')+'" data-i="'+i+'"'+(it.name?' title="'+esc(it.name)+'"':'')+'><span class="i" style="--ic:url(/img/icons/'+(it.pub?'globe':'home')+'.svg)"></span><span>'+it.label+'</span><span class="ip">'+(it.ip||T('map.m.50'))+'</span></button>').join('')}
 async function adLoad(refresh){
   if(PUB)return;
   try{
-    const r=await(await fetch('/api/settings/addrs',{cache:'no-store'})).json();if(!r.ok)return;
-    const keep=AD.items.find(x=>x.pub);AD.items=[{pub:true,label:'Публичный',ip:keep?keep.ip:''}];
-    r.local.forEach((x,i)=>AD.items.push({label:'Локальный'+(i?' #'+(i+1):''),ip:x.ip,name:x.name}));adDraw()
+    const r=await(await fetchL('/api/settings/addrs',{cache:'no-store'})).json();if(!r.ok)return;
+    const keep=AD.items.find(x=>x.pub);AD.items=[{pub:true,label:T('map.m.51'),ip:keep?keep.ip:''}];
+    r.local.forEach((x,i)=>AD.items.push({label:T('map.local')+(i?' #'+(i+1):''),ip:x.ip,name:x.name}));adDraw()
   }catch{return}
-  try{const r=await(await fetch('/api/settings/pubip'+(refresh?'?refresh=1':''),{cache:'no-store'})).json();const p=AD.items.find(x=>x.pub);if(p&&r.ok){p.ip=r.ip||'';adDraw()}}catch{}}
+  try{const r=await(await fetchL('/api/settings/pubip'+(refresh?'?refresh=1':''),{cache:'no-store'})).json();const p=AD.items.find(x=>x.pub);if(p&&r.ok){p.ip=r.ip||'';adDraw()}}catch{}}
 function addrToggle(e){e.stopPropagation();document.getElementById('addr-list').classList.toggle('open')}
 document.addEventListener('click',e=>{
   const l=document.getElementById('addr-list'),b=e.target.closest&&e.target.closest('.addr-it');
@@ -803,5 +807,5 @@ async function addrCopy(){
 if(!PUB){pmLoad();adLoad();setInterval(()=>{pmLoad();},10000);setInterval(()=>adLoad(),120000)}
 
 buildSeg();resize();draw();connect();
-if(PUB){document.title='Карта сервера Rust';document.getElementById('setBtn').remove();pubInit()}else{buildMenu();loadLang()}
+if(PUB){document.title=T('map.m.52');document.getElementById('setBtn').remove();pubInit()}else{buildMenu();loadLang()}
 </script></body></html>

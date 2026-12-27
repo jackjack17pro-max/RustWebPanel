@@ -7,6 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
+const { tr } = require('./i18n');
 
 class MapError extends Error {}
 
@@ -18,14 +19,14 @@ function lz4Block(src, dst, dp) {
         const tok = src[sp++];
         let lit = tok >> 4;
         if (lit === 15) { let b; do { b = src[sp++]; lit += b; } while (b === 255); }
-        if (dp + lit > dst.length) throw new MapError('повреждённый блок LZ4');
+        if (dp + lit > dst.length) throw new MapError(tr('map_server.m01'));
         for (let i = 0; i < lit; i++) dst[dp++] = src[sp++];
         if (sp >= n) break;
         const off = src[sp] | (src[sp + 1] << 8); sp += 2;
         let ml = tok & 15;
         if (ml === 15) { let b; do { b = src[sp++]; ml += b; } while (b === 255); }
         ml += 4;
-        if (off === 0 || off > dp || dp + ml > dst.length) throw new MapError('повреждённый блок LZ4');
+        if (off === 0 || off > dp || dp + ml > dst.length) throw new MapError(tr('map_server.m01'));
         for (let i = 0; i < ml; i++, dp++) dst[dp] = dst[dp - off];
     }
     return dp;
@@ -50,9 +51,9 @@ function lz4Stream(buf) {
         const orig = varint();
         if (orig === null || orig === 0) break;     // конец потока (нулевой маркер)
         const comp = (flags & 1) ? varint() : orig;
-        if (comp === null || comp > orig || pos + comp > buf.length) throw new MapError('файл карты повреждён');
+        if (comp === null || comp > orig || pos + comp > buf.length) throw new MapError(tr('map_server.m02'));
         if (flags & 1) {
-            if ((flags >> 2) !== 0) throw new MapError('неподдерживаемый формат сжатия');
+            if ((flags >> 2) !== 0) throw new MapError(tr('map_server.m03'));
             const out = Buffer.alloc(orig);
             lz4Block(buf.subarray(pos, pos + comp), out, 0);
             parts.push(out);
@@ -70,7 +71,7 @@ function lz4Legacy(buf) {
         const clen = buf.readUInt32LE(pos); pos += 4;
         if (clen === 0x184C2102) continue;                       // склеенные потоки
         if (clen === 0) break;
-        if (clen > buf.length - pos) throw new MapError('файл карты повреждён (обрезан блок данных)');
+        if (clen > buf.length - pos) throw new MapError(tr('map_server.m04'));
         const out = Buffer.alloc(8 * 1024 * 1024);
         const n = lz4Block(buf.subarray(pos, pos + clen), out, 0);
         parts.push(out.subarray(0, n));
@@ -88,12 +89,12 @@ function pbRead(buf, onField) {
         else if (w === 2) { const l = vi(); onField(f, buf.subarray(p, p + l)); p += l; }
         else if (w === 5) p += 4;
         else if (w === 1) p += 8;
-        else throw new MapError('неизвестный формат данных карты');
+        else throw new MapError(tr('map_server.m05'));
     }
 }
 function readWorld(file) {
     const raw = fs.readFileSync(file);
-    if (raw.length < 16) throw new MapError('файл карты слишком мал');
+    if (raw.length < 16) throw new MapError(tr('map_server.m06'));
     // заголовок: версия формата (uint32); начиная с версии 10 за ней идёт ещё 8 байт (время создания)
     const ver = raw.readUInt32LE(0);
     const body = raw.subarray(ver >= 10 ? 12 : 4);
@@ -107,7 +108,7 @@ function readWorld(file) {
             if (name && d) world.maps[name] = d;
         }
     });
-    if (!world.size || !world.maps.terrain && !world.maps.height) throw new MapError('в файле нет данных рельефа (версия формата ' + ver + ', размер ' + world.size + ', найдены слои: ' + (Object.keys(world.maps).join(', ') || 'нет') + ')');
+    if (!world.size || !world.maps.terrain && !world.maps.height) throw new MapError(tr('map_server.noRelief', { ver, size: world.size, layers: Object.keys(world.maps).join(', ') || tr('map_server.none') }));
     return world;
 }
 
@@ -139,7 +140,7 @@ const RENDER_VERSION = 2;
 function render(world, maxPx) {
     const h16 = (world.maps.terrain || world.maps.height);
     const res = Math.round(Math.sqrt(h16.length / 2));
-    if (res * res * 2 !== h16.length) throw new MapError('неожиданный размер карты высот');
+    if (res * res * 2 !== h16.length) throw new MapError(tr('map_server.m07'));
     const H = new Uint16Array(res * res);
     for (let i = 0; i < H.length; i++) H[i] = h16.readUInt16LE(i * 2);
     const wat = world.maps.water && world.maps.water.length === h16.length ? world.maps.water : null;

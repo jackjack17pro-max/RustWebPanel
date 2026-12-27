@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const cp = require('child_process');
+const { tr } = require('./i18n');
 
 const isWin = process.platform === 'win32';
 const RULE = 'RUST WebPanel Map';
@@ -28,7 +29,7 @@ function writeIfChanged(file, data) {
 function clean(b) {
     b = b || {};
     const port = parseInt(b.port, 10);
-    if (!(port >= 1024 && port <= 65535)) throw new Error('Порт карты должен быть числом от 1024 до 65535.');
+    if (!(port >= 1024 && port <= 65535)) throw new Error(tr('pubmap_server.badPort'));
     const str = (v, n) => typeof v === 'string' && v.length > 0 && v.length <= n;
     const allow = [...new Set((Array.isArray(b.allow) ? b.allow : []).filter(k => str(k, 80)))].slice(0, 2000);
     const cls = {};
@@ -60,17 +61,35 @@ function syncWww(o) {
     const www = path.join(dataDirOf(o.installDir), 'www');
     let n = 0;
     const pub = o.publicDir;
-    const html = fs.readFileSync(path.join(pub, 'WebMap.html'), 'utf8').replace('<!--PUBFLAG-->', '<script>window.PUB=1</script>');
+    // язык страницы для посетителя: по языку его браузера из доступных (список — locales.json), иначе русский
+    const flag = '<script>window.PUB=1;(function(){try{var x=new XMLHttpRequest();x.open("GET","/locales.json",false);x.send();var l=JSON.parse(x.responseText),n=navigator.languages||[navigator.language||"ru"],c="ru";for(var i=0;i<n.length;i++){var p=String(n[i]).toLowerCase().split("-")[0];if(l.indexOf(p)>=0){c=p;break}}localStorage.setItem("panelLang",c)}catch(e){}})()</script>';
+    const html = fs.readFileSync(path.join(pub, 'WebMap.html'), 'utf8').replace('<!--PUBFLAG-->', () => flag);
     if (writeIfChanged(path.join(www, 'index.html'), html)) n++;
-    for (const f of ['css/theme.css', 'css/icons.css', 'js/common.js']) if (writeIfChanged(path.join(www, f), fs.readFileSync(path.join(pub, f)))) n++;
+    for (const f of ['css/theme.css', 'css/icons.css', 'js/common.js', 'js/i18n.js']) if (writeIfChanged(path.join(www, f), fs.readFileSync(path.join(pub, f)))) n++;
     const icons = path.join(pub, 'img', 'icons');
     for (const f of fs.readdirSync(icons)) {
         if (!/\.(svg|png)$/i.test(f)) continue;
         if (writeIfChanged(path.join(www, 'img', 'icons', f), fs.readFileSync(path.join(icons, f)))) n++;
     }
-    // словарь названий: только то, что нужно странице (без путей и текстов ошибок)
-    const r = require('./lang').load(o.dataDir, 'RU');
-    if (writeIfChanged(path.join(www, 'lang.json'), JSON.stringify({ ok: r.ok, menu: r.menu, npc: r.npc, places: r.places }))) n++;
+    // тексты интерфейса: только блоки, нужные странице карты, по одному файлу на язык + список языков
+    const codes = [];
+    try {
+        for (const f of fs.readdirSync(path.join(pub, 'locales'))) {
+            const m = /^([A-Za-z]{2,8})\.json$/.exec(f); if (!m) continue;
+            let d; try { d = JSON.parse(fs.readFileSync(path.join(pub, 'locales', f), 'utf8')); } catch (e) { continue; }
+            codes.push(m[1].toLowerCase());
+            if (writeIfChanged(path.join(www, 'locales', m[1].toUpperCase() + '.json'), JSON.stringify({ language_name: d.language_name, common: d.common, map: d.map }))) n++;
+        }
+    } catch (e) { /* папки нет — страница останется на русском */ }
+    if (writeIfChanged(path.join(www, 'locales.json'), JSON.stringify(codes))) n++;
+    // словари названий (data/lang/<КОД>.json): только то, что нужно странице (без путей и текстов ошибок); RU — lang.json
+    let langs = ['RU'];
+    try { langs = [...new Set(['RU'].concat(fs.readdirSync(path.join(o.dataDir, 'lang')).map(f => (/^([A-Za-z]{2,8})\.json$/.exec(f) || [])[1]).filter(Boolean).map(x => x.toUpperCase())))]; } catch (e) { /* только RU */ }
+    for (const code of langs) {
+        const r = require('./lang').load(o.dataDir, code);
+        if (code !== 'RU' && !r.ok) continue;
+        if (writeIfChanged(path.join(www, code === 'RU' ? 'lang.json' : 'lang.' + code + '.json'), JSON.stringify({ ok: r.ok, menu: r.menu, npc: r.npc, places: r.places }))) n++;
+    }
     return n;
 }
 
@@ -95,12 +114,12 @@ const fw = {
             if (has) await netsh(['advfirewall', 'firewall', 'delete', 'rule', 'name=' + RULE]);
             const r = await netsh(['advfirewall', 'firewall', 'add', 'rule', 'name=' + RULE, 'dir=in', 'action=allow', 'protocol=TCP', 'localport=' + port]);
             if (r.code === 0) { fw.port = port; return { supported: true, open: true, error: '', cmd: '' }; }
-            return { supported: true, open: false, error: 'Не удалось открыть порт ' + port + ' в брандмауэре Windows (нужны права администратора). Запустите панель через Start-Panel.bat без ключа --no-admin и подтвердите запрос Windows или выполните команду вручную.', cmd: addCmd(port) };
+            return { supported: true, open: false, error: tr('pubmap_server.fwOpenFail', { port }), cmd: addCmd(port) };
         }
         if (!has) { fw.port = 0; return { supported: true, open: false, error: '', cmd: '' }; }
         const r = await netsh(['advfirewall', 'firewall', 'delete', 'rule', 'name=' + RULE]);
         if (r.code === 0) { fw.port = 0; return { supported: true, open: false, error: '', cmd: '' }; }
-        return { supported: true, open: true, error: 'Не удалось закрыть порт в брандмауэре Windows (нужны права администратора). Выполните команду вручную.', cmd: delCmd() };
+        return { supported: true, open: true, error: tr('pubmap_server.fwCloseFail'), cmd: delCmd() };
     },
     port: 0
 };
@@ -109,10 +128,10 @@ const fw = {
 function usedPorts(args, argValue) {
     const get = (k) => parseInt(argValue(args, k), 10);
     const list = [
-        { port: get('+server.port') || 28015, what: 'игровой порт сервера' },
-        { port: get('+server.queryport'), what: 'query-порт сервера' },
-        { port: get('+rcon.port'), what: 'порт RCON' },
-        { port: get('+app.port') || 28082, what: 'порт Rust+ (app.port)' }
+        { port: get('+server.port') || 28015, what: tr('pubmap_server.gamePort') },
+        { port: get('+server.queryport'), what: tr('pubmap_server.queryPort') },
+        { port: get('+rcon.port'), what: tr('pubmap_server.rconPort') },
+        { port: get('+app.port') || 28082, what: tr('pubmap_server.appPort') }
     ];
     return list.filter(x => x.port > 0);
 }

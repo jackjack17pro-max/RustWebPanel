@@ -37,9 +37,10 @@ const autostart = require('./lib/autostart');
 const plugins = require('./lib/plugins');
 const pubmap = require('./lib/pubmap');
 const worldmap = require('./lib/worldmap');
+const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.13.5';
+const VERSION = '0.13.6';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -170,7 +171,7 @@ async function pubmapApplyFw() {
     fwBusy = (async () => {
         const pm = cfg.data.pubmap, p = updater.paths(), ox = updater.installedOxide();
         const want = !!pm.enabled && proc.state !== 'stopped' && !!ox.exists && plugins.status(__dirname, p.installDir).installed;
-        try { fwState = await pubmap.fw.apply(want, pm.port); } catch (e) { fwState = { supported: true, open: false, error: 'Брандмауэр: ' + e.message, cmd: '' }; }
+        try { fwState = await pubmap.fw.apply(want, pm.port); } catch (e) { fwState = { supported: true, open: false, error: tr('pubmap_server.fwPrefix', { msg: e.message }), cmd: '' }; }
     })();
     try { await fwBusy; } finally { fwBusy = null; }
     return fwState;
@@ -179,7 +180,7 @@ async function pubmapState() {
     const pm = cfg.data.pubmap, p = updater.paths(), ox = updater.installedOxide(), pl = plugins.status(__dirname, p.installDir);
     let plugin = null;
     if (rcon.isOpen && pl.installed) { try { const m = await rcon.command('webmap.pub', 4000); plugin = JSON.parse(m.Message); } catch (e) { plugin = null; } }
-    const warn = pubmap.usedPorts(parse(cfg.data.server.startBat).args, argValue).filter(x => x.port === pm.port).map(x => 'Порт ' + pm.port + ' уже используется как ' + x.what + '. Выберите другой.');
+    const warn = pubmap.usedPorts(parse(cfg.data.server.startBat).args, argValue).filter(x => x.port === pm.port).map(x => tr('pubmap_server.portBusy', { port: pm.port, what: x.what }));
     return { ok: true, cfg: pm, oxide: !!ox.exists, pluginFile: pl, pluginOld: !!(pl.installedVersion && plugins.cmp(pl.installedVersion, '1.11.0') < 0), serverRunning: proc.state !== 'stopped', rconUp: rcon.isOpen, plugin, firewall: fwState, warn, syncError: pubmapSyncErr };
 }
 async function pubmapSave(body) {
@@ -309,10 +310,11 @@ function mapCacheDir() { const d = updater.paths().installDir; return d ? path.j
 function worldmapApi() {
     return {
         handle(req, res) {
+            setLang(req.headers['x-lang']);
             const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
             try {
                 const u = new URL(req.url, 'http://localhost');
-                if (req.method !== 'GET') return json(405, { ok: false, error: 'Метод не поддерживается.' });
+                if (req.method !== 'GET') return json(405, { ok: false, error: tr('map_server.method') });
                 if (u.pathname.startsWith('/api/lang/')) {
                     const r = require('./lib/lang').load(dataDir, u.pathname.slice('/api/lang/'.length));
                     return json(200, { ok: r.ok, code: r.code, dir: r.dir, files: r.files, errors: r.errors, migrated: !!r.migrated, menu: r.menu, npc: r.npc, places: r.places });
@@ -323,18 +325,18 @@ function worldmapApi() {
                 const found = p.installDir ? worldmap.findMapFile(p.installDir, identity) : null;
                 if (op === 'info') {
                     const base = { ok: true, oxide: !!ox.exists, plugin: plugins.status(__dirname, p.installDir), serverRunning: proc.state !== 'stopped' };
-                    if (!found) return json(200, Object.assign(base, { found: false, reason: 'Файл мира (.map) не найден: он появляется в папке server/<identity> после первого запуска сервера.' }));
+                    if (!found) return json(200, Object.assign(base, { found: false, reason: tr('map_server.noMapFile') }));
                     try { const m = worldmap.getMap(found.file, mapCacheDir()); return json(200, Object.assign(base, { found: true, size: m.size, seed: m.seed, name: m.name, key: m.key })); }
-                    catch (e) { return json(200, Object.assign(base, { found: false, reason: 'Не удалось прочитать файл мира ' + path.basename(found.file) + ': ' + e.message })); }
+                    catch (e) { return json(200, Object.assign(base, { found: false, reason: tr('map_server.readFail', { file: path.basename(found.file), msg: e.message }) })); }
                 }
                 if (op === 'image.png') {
-                    if (!found) return json(404, { ok: false, error: 'Файл мира не найден.' });
+                    if (!found) return json(404, { ok: false, error: tr('map_server.noWorld') });
                     const m = worldmap.getMap(found.file, mapCacheDir());
                     res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=3600', 'Content-Length': m.png.length });
                     return res.end(m.png);
                 }
-                json(404, { ok: false, error: 'Неизвестная операция.' });
-            } catch (e) { if (!res.headersSent) json(500, { ok: false, error: 'Ошибка: ' + (e && e.message) }); else res.destroy(); }
+                json(404, { ok: false, error: tr('map_server.unknownOp') });
+            } catch (e) { if (!res.headersSent) json(500, { ok: false, error: tr('map_server.error', { msg: String(e && e.message) }) }); else res.destroy(); }
         }
     };
 }
@@ -344,6 +346,7 @@ function settingsApi() {
     const HttpErrS = (code, msg) => Object.assign(new Error(msg), { code });
     return {
         async handle(req, res) {
+            setLang(req.headers['x-lang']);
             const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
             try {
                 const u = new URL(req.url, 'http://localhost');
