@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Дополнения</title>
+<title data-i18n="addons.h.01">Дополнения</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/common.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .app { height: 100%; display: flex; flex-direction: column; background: var(--panel-bg); border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
@@ -70,7 +71,7 @@
         <div class="sp"></div>
         <span id="tools" style="display:contents"></span>
     </div>
-    <div class="wrap" id="wrap"><div class="empty">Загрузка…</div></div>
+    <div class="wrap" id="wrap"><div class="empty" data-i18n="addons.h.02">Загрузка…</div></div>
     <div class="foot" id="foot"></div>
 </div>
 <input type="file" id="file" accept=".cs" multiple style="display:none">
@@ -81,19 +82,20 @@
 <div id="toast"></div>
 <script src="/js/link.js"></script>
 <script>
+const T = window.t, TH = window.tH;
 const S = { tab: 'plugins', q: '', data: null, status: null, sort: { key: 'title', dir: 1 }, mods: null, hist: null, busy: false };
-const TABS = [['plugins', 'Плагины'], ['mods', 'Моды'], ['patches', 'Патчи']];
+const TABS = [['plugins', T('addons.tab.plugins')], ['mods', T('addons.tab.mods')], ['patches', T('addons.tab.patches')]];
 const SHOP = 'https://umod.org/plugins?page=1&sort=downloads&sortdir=desc';
-const fmtSize = (n) => n < 1024 ? n + ' Б' : n < 1048576 ? (n / 1024).toFixed(1) + ' КБ' : n < 1073741824 ? (n / 1048576).toFixed(1) + ' МБ' : (n / 1073741824).toFixed(2) + ' ГБ';
-const fmtTs = (t) => new Date(t).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const fmtSize = (n) => n < 1024 ? n + ' ' + T('addons.unit.b') : n < 1048576 ? (n / 1024).toFixed(1) + ' ' + T('addons.unit.kb') : n < 1073741824 ? (n / 1048576).toFixed(1) + ' ' + T('addons.unit.mb') : (n / 1073741824).toFixed(2) + ' ' + T('addons.unit.gb');
+const fmtTs = (t) => new Date(t).toLocaleString(T('addons.locale'), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const serverOn = () => ['running', 'stopping', 'orphan'].includes(Link.S.proc);
 
 async function api(op, body) {
     let r;
-    try { r = body === undefined ? await fetch('/api/addons/' + op) : await fetch('/api/addons/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) }); }
-    catch (e) { throw new Error('Нет связи с панелью.'); }
+    try { r = body === undefined ? await fetch('/api/addons/' + op, { headers: { 'X-Lang': I18n.lang } }) : await fetch('/api/addons/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) }); }
+    catch (e) { throw new Error(T('common.noLink')); }
     const j = await r.json().catch(() => null);
-    if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || 'Ошибка ' + r.status); err.code = r.status; throw err; }
+    if (!r.ok || !j || j.ok === false) { const err = new Error((j && j.error) || T('common.httpError', { code: r.status })); err.code = r.status; throw err; }
     return j;
 }
 // запрос к серверу через RCON с ожиданием ответа
@@ -149,8 +151,8 @@ function renderTabs() {
     if (cur === S.tab) return;
     t.dataset.for = S.tab;
     t.innerHTML = S.tab === 'plugins'
-        ? '<input type="text" class="search" id="q" placeholder="Поиск по плагинам" autocomplete="off" spellcheck="false" value="' + esc(S.q) + '"><button class="btn ghost" data-act="shop" type="button">' + ic('right') + 'Магазин плагинов</button><button class="btn ghost" data-act="lib" type="button">' + ic('gift') + 'Библиотека</button><button class="btn ghost" data-act="url" type="button">' + ic('dl') + 'Установить по ссылке</button><button class="btn" data-act="up" type="button">' + ic('fm-upload') + 'Загрузить с компьютера</button><button class="btn ghost" data-act="ref" type="button" title="Обновить список">' + ic('refresh') + '</button>'
-        : '<button class="btn ghost" data-act="lib" type="button">' + ic('gift') + 'Библиотека</button><button class="btn" data-act="files" type="button">' + ic('fm-upload') + 'Установить файлы…</button><button class="btn ghost" data-act="dir" type="button">' + ic('fm-uploaddir') + 'Установить папку…</button><button class="btn ghost" data-act="ref" type="button" title="Обновить список">' + ic('refresh') + '</button>';
+        ? '<input type="text" class="search" id="q" placeholder="' + T('addons.m.01') + '" autocomplete="off" spellcheck="false" value="' + esc(S.q) + '"><button class="btn ghost" data-act="shop" type="button">' + ic('right') + T('addons.m.02') + '</button><button class="btn ghost" data-act="lib" type="button">' + ic('gift') + T('addons.m.03') + '</button><button class="btn ghost" data-act="url" type="button">' + ic('dl') + T('addons.m.04') + '</button><button class="btn" data-act="up" type="button">' + ic('fm-upload') + T('addons.m.06') + '</button><button class="btn ghost" data-act="ref" type="button" title="' + T('addons.m.05') + '">' + ic('refresh') + '</button>'
+        : '<button class="btn ghost" data-act="lib" type="button">' + ic('gift') + T('addons.m.03') + '</button><button class="btn" data-act="files" type="button">' + ic('fm-upload') + T('addons.m.07') + '</button><button class="btn ghost" data-act="dir" type="button">' + ic('fm-uploaddir') + T('addons.m.08') + '</button><button class="btn ghost" data-act="ref" type="button" title="' + T('addons.m.05') + '">' + ic('refresh') + '</button>';
 }
 $('#tools').addEventListener('input', (e) => { if (e.target.id === 'q') { S.q = e.target.value; render(); } });
 $('#tools').addEventListener('click', (e) => {
@@ -168,58 +170,58 @@ $('#tools').addEventListener('click', (e) => {
 // ---------- плагины ----------
 const statusRank = (it) => { if (!it.enabled) return 4; if (!S.status) return 3; const s = S.status[it.base]; return !s ? 2 : s.ok ? 1 : 0; };
 function statusBadge(it) {
-    if (!it.enabled) return '<span class="st st-off">выключен</span>';
-    if (!S.status) return '<span class="st st-unk" title="Статус появится, когда сервер запущен и подключён RCON">нет данных</span>';
+    if (!it.enabled) return '<span class="st st-off">' + T('addons.m.09') + '</span>';
+    if (!S.status) return '<span class="st st-unk" title="' + T('addons.m.10') + '">' + T('addons.m.11') + '</span>';
     const s = S.status[it.base];
-    if (isPending() && (!s || !s.ok)) return '<span class="st st-unk" title="Oxide компилирует и загружает плагин">загружается…</span>';
-    if (!s) return '<span class="st st-unk" title="Плагина нет в списке сервера: возможно, он ещё не загрузился">не загружен</span>';
-    return s.ok ? '<span class="st st-ok">работает</span>' : '<span class="st st-err" data-err="' + esc(it.base) + '" title="Нажмите, чтобы увидеть ошибку">ошибка</span>';
+    if (isPending() && (!s || !s.ok)) return '<span class="st st-unk" title="' + T('addons.m.12') + '">' + T('addons.m.13') + '</span>';
+    if (!s) return '<span class="st st-unk" title="' + T('addons.m.14') + '">' + T('addons.m.15') + '</span>';
+    return s.ok ? '<span class="st st-ok">' + T('addons.m.16') + '</span>' : '<span class="st st-err" data-err="' + esc(it.base) + T('addons.m.18') + '</span>';
 }
 const SORTS = { title: (a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()), author: (a, b) => (a.author || '').toLowerCase().localeCompare((b.author || '').toLowerCase()), status: (a, b) => statusRank(a) - statusRank(b), size: (a, b) => a.size - b.size, mtime: (a, b) => a.mtime - b.mtime };
 function th(label, key) { const on = S.sort.key === key; return '<th class="srt" data-sort="' + key + '">' + label + (on ? '<span class="ar">' + (S.sort.dir > 0 ? '▲' : '▼') + '</span>' : '') + '</th>'; }
 function renderPlugins(w) {
     const d = S.data;
-    if (!d) { w.innerHTML = '<div class="empty">Загрузка…</div>'; return; }
-    $('#foot').textContent = d.dir ? 'Папка плагинов: ' + d.dir + (d.framework === 'carbon' ? '  (Carbon)' : '') : '';
-    if (d.framework === 'none') { w.innerHTML = '<div class="empty"><b>Oxide не найден на сервере.</b><br>Плагины работают только с Oxide (uMod) или Carbon. Установите Oxide на вкладке «Обновление», и эта страница заработает.</div>'; return; }
+    if (!d) { w.innerHTML = '<div class="empty">' + T('addons.m.19') + '</div>'; return; }
+    $('#foot').textContent = d.dir ? T('addons.pluginsDir', { dir: d.dir }) + (d.framework === 'carbon' ? '  (Carbon)' : '') : '';
+    if (d.framework === 'none') { w.innerHTML = '<div class="empty">' + TH('addons.noOxide') + '</div>'; return; }
     const q = S.q.trim().toLowerCase(), cmp = SORTS[S.sort.key];
     const rows = d.items.filter(it => !q || (it.title + ' ' + it.file + ' ' + it.author + ' ' + it.description).toLowerCase().includes(q)).sort((a, b) => cmp(a, b) * S.sort.dir || SORTS.title(a, b));
-    if (!d.items.length) w.innerHTML = '<div class="empty"><b>Плагинов пока нет.</b><br>Откройте «Магазин плагинов», скачайте нужный плагин (файл .cs) и нажмите «Загрузить с компьютера».</div>';
-    else if (!rows.length) w.innerHTML = '<div class="empty">По запросу «' + esc(S.q) + '» ничего не найдено.</div>';
-    else w.innerHTML = '<table class="pl"><thead><tr>' + th('Плагин', 'title') + '<th>Версия</th>' + th('Автор', 'author') + '<th>Описание</th>' + th('Статус', 'status') + th('Размер', 'size') + th('Изменён', 'mtime') + '<th></th></tr></thead><tbody>' + rows.map(it =>
-        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.title) + (it.own ? '<span class="own">плагин панели</span>' : it.rec ? '<span class="own rec">Рекомендованный</span>' : '') + '</div><div class="pf">' + esc(it.file) + '</div></td><td>' + esc(it.version || '—') + '</td><td>' + esc(it.author || '—') + '</td><td class="pd">' + esc(it.description || '') + '</td><td>' + statusBadge(it) + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
-        (it.config ? '<button class="btn ghost" data-cfg="' + esc(it.config) + '" title="Открыть конфиг в редакторе" type="button">' + ic('fm-filetext') + 'Конфиг</button>' : '') +
-        (it.data ? '<button class="btn ghost" data-dat="' + esc(it.data) + '"' + (it.dataDir ? ' data-dd="1"' : '') + ' title="' + (it.dataDir ? 'Открыть папку данных' : 'Открыть файл данных в редакторе') + '" type="button">' + ic(it.dataDir ? 'fm-folder' : 'fm-file') + 'Данные</button>' : '') +
-        (it.enabled ? '<button class="btn ghost" data-re="' + esc(it.file) + '" type="button">' + ic('refresh') + 'Перезагрузить</button>' : '') +
-        '<button class="btn ghost" data-tg="' + esc(it.file) + '" type="button">' + (it.enabled ? 'Выключить' : 'Включить') + '</button>' +
-        '<button class="btn red" data-rm="' + esc(it.file) + '" title="Удалить плагин" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
+    if (!d.items.length) w.innerHTML = '<div class="empty">' + TH('addons.noPlugins') + '</div>';
+    else if (!rows.length) w.innerHTML = '<div class="empty">' + TH('addons.noMatch', { q: S.q }) + '</div>';
+    else w.innerHTML = '<table class="pl"><thead><tr>' + th(T('addons.m.20'), 'title') + '<th>' + T('addons.m.21') + '</th>' + th(T('addons.m.22'), 'author') + '<th>' + T('addons.m.23') + '</th>' + th(T('addons.m.24'), 'status') + th(T('addons.m.25'), 'size') + th(T('addons.m.26'), 'mtime') + '<th></th></tr></thead><tbody>' + rows.map(it =>
+        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.title) + (it.own ? '<span class="own">' + T('addons.m.27') + '</span>' : it.rec ? '<span class="own rec">' + T('addons.m.28') + '</span>' : '') + '</div><div class="pf">' + esc(it.file) + '</div></td><td>' + esc(it.version || '—') + '</td><td>' + esc(it.author || '—') + '</td><td class="pd">' + esc(it.description || '') + '</td><td>' + statusBadge(it) + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
+        (it.config ? '<button class="btn ghost" data-cfg="' + esc(it.config) + '" title="' + T('addons.m.29') + '" type="button">' + ic('fm-filetext') + T('addons.m.30') + '</button>' : '') +
+        (it.data ? '<button class="btn ghost" data-dat="' + esc(it.data) + '"' + (it.dataDir ? ' data-dd="1"' : '') + ' title="' + (it.dataDir ? T('addons.m.31') : T('addons.m.32')) + '" type="button">' + ic(it.dataDir ? 'fm-folder' : 'fm-file') + T('addons.m.33') + '</button>' : '') +
+        (it.enabled ? '<button class="btn ghost" data-re="' + esc(it.file) + '" type="button">' + ic('refresh') + T('addons.m.34') + '</button>' : '') +
+        '<button class="btn ghost" data-tg="' + esc(it.file) + '" type="button">' + (it.enabled ? T('addons.m.35') : T('addons.m.36')) + '</button>' +
+        '<button class="btn red" data-rm="' + esc(it.file) + '" title="' + T('addons.m.37') + '" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
 }
 
 // ---------- моды ----------
 function renderMods(w) {
     const d = S.mods;
-    const note = '<div class="nt"><b>Моды</b> — файлы и папки, которые ставятся только в папку <b>HarmonyMods</b> сервера и изменяют сам движок игры (Unity) через Harmony. Скачайте мод из надёжного источника и установите кнопками выше. Мод — это код, который запускается внутри сервера, поэтому ставьте только то, чему доверяете. Применяется после перезапуска сервера.</div>';
-    if (!d) { w.innerHTML = note + '<div class="empty">Загрузка…</div>'; return; }
-    $('#foot').textContent = d.dir ? 'Папка модов: ' + d.dir : '';
-    if (!d.installed) { w.innerHTML = note + '<div class="empty"><b>Сервер не установлен.</b><br>Папка сервера не найдена: сначала установите сервер.</div>'; return; }
-    const busy = serverOn() ? '<div class="nt wr"><b>Сервер запущен.</b> Установка и удаление модов недоступны, пока он работает — остановите сервер.</div>' : '';
-    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">В папке HarmonyMods пока ничего нет' + (d.exists ? '' : ' (папка будет создана при первой установке)') + '.</div>'; return; }
-    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>Название</th><th>Тип</th><th>Размер</th><th>Изменён</th><th></th></tr></thead><tbody>' + d.items.map(it =>
-        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.name) + '</div></td><td>' + (it.dir ? 'папка' : (it.enabled ? 'файл' : 'файл (выключен)')) + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
-        (it.dir ? '' : '<button class="btn ghost" data-mt="' + esc(it.name) + '" type="button">' + (it.enabled ? 'Выключить' : 'Включить') + '</button>') +
-        '<button class="btn red" data-mr="' + esc(it.name) + '" title="Удалить" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
+    const note = '<div class="nt">' + TH('addons.modsNote') + '</div>';
+    if (!d) { w.innerHTML = note + '<div class="empty">' + T('addons.m.19') + '</div>'; return; }
+    $('#foot').textContent = d.dir ? T('addons.modsDir', { dir: d.dir }) : '';
+    if (!d.installed) { w.innerHTML = note + '<div class="empty">' + TH('addons.noServer') + '</div>'; return; }
+    const busy = serverOn() ? '<div class="nt wr">' + TH('addons.busyMods') + '</div>' : '';
+    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">' + T(d.exists ? 'addons.modsEmpty' : 'addons.modsEmptyNew') + '</div>'; return; }
+    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>' + T('addons.m.38') + '</th><th>' + T('addons.m.39') + '</th><th>' + T('addons.m.25') + '</th><th>' + T('addons.m.26') + '</th><th></th></tr></thead><tbody>' + d.items.map(it =>
+        '<tr class="' + (it.enabled ? '' : 'off') + '"><td><div class="pn">' + esc(it.name) + '</div></td><td>' + T(it.dir ? 'addons.kindDir' : it.enabled ? 'addons.kindFile' : 'addons.kindFileOff') + '</td><td>' + fmtSize(it.size) + '</td><td>' + fmtTs(it.mtime) + '</td><td><div class="actions">' +
+        (it.dir ? '' : '<button class="btn ghost" data-mt="' + esc(it.name) + '" type="button">' + (it.enabled ? T('addons.m.35') : T('addons.m.36')) + '</button>') +
+        '<button class="btn red" data-mr="' + esc(it.name) + '" title="' + T('addons.m.40') + '" type="button">' + ic('trash') + '</button></div></td></tr>').join('') + '</tbody></table>';
 }
 
 // ---------- патчи ----------
 function renderPatches(w) {
-    const note = '<div class="nt wr"><b>Патчи</b> — файлы и папки, которые ставятся в папку сервера и <b>заменяют</b> часть его файлов. Перед установкой панель покажет список файлов и предупредит, какие будут заменены; заменяемые файлы сохраняются в резерв, и установку можно откатить. Менять сохранения мира (папка server) патчи не могут. Нужен остановленный сервер.</div>';
+    const note = '<div class="nt wr">' + TH('addons.patchesNote') + '</div>';
     const d = S.hist;
-    if (!d) { w.innerHTML = note + '<div class="empty">Загрузка…</div>'; return; }
-    $('#foot').textContent = 'Резервные копии заменённых файлов хранятся в папке данных панели.';
-    const busy = serverOn() ? '<div class="nt wr"><b>Сервер запущен.</b> Установка и откат патчей недоступны, пока он работает — остановите сервер.</div>' : '';
-    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">Установленных через панель патчей пока нет.</div>'; return; }
-    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>Патч</th><th>Установлен</th><th>Файлов</th><th>Заменено</th><th></th></tr></thead><tbody>' + d.items.map(it =>
-        '<tr><td><div class="pn">' + esc(it.name) + '</div></td><td>' + fmtTs(it.ts) + '</td><td>' + it.count + '</td><td>' + it.replaced + '</td><td><div class="actions"><button class="btn ghost" data-rb="' + esc(it.id) + '" type="button">' + ic('left') + 'Откатить</button></div></td></tr>').join('') + '</tbody></table>';
+    if (!d) { w.innerHTML = note + '<div class="empty">' + T('addons.m.19') + '</div>'; return; }
+    $('#foot').textContent = T('addons.m.41');
+    const busy = serverOn() ? '<div class="nt wr">' + TH('addons.busyPatches') + '</div>' : '';
+    if (!d.items.length) { w.innerHTML = note + busy + '<div class="empty">' + T('addons.m.42') + '</div>'; return; }
+    w.innerHTML = note + busy + '<table class="pl" style="margin-top:14px"><thead><tr><th>' + T('addons.m.43') + '</th><th>' + T('addons.m.44') + '</th><th>' + T('addons.m.45') + '</th><th>' + T('addons.m.46') + '</th><th></th></tr></thead><tbody>' + d.items.map(it =>
+        '<tr><td><div class="pn">' + esc(it.name) + '</div></td><td>' + fmtTs(it.ts) + '</td><td>' + it.count + '</td><td>' + it.replaced + '</td><td><div class="actions"><button class="btn ghost" data-rb="' + esc(it.id) + '" type="button">' + ic('left') + T('addons.m.47') + '</button></div></td></tr>').join('') + '</tbody></table>';
 }
 
 function render() {
@@ -247,7 +249,7 @@ async function loadCounts() {
     await Promise.all([S.tab !== 'plugins' && set('data', 'plugins'), S.tab !== 'mods' && set('mods', 'mods'), S.tab !== 'patches' && set('hist', 'history?kind=patches')]);
     render();
 }
-const rcon = (c) => Link.rconSend(c) || (toast('Сервер не подключён по RCON — изменения применятся при следующем запуске сервера.'), false);
+const rcon = (c) => Link.rconSend(c) || (toast(T('addons.noRcon')), false);
 const baseOf = (f) => f.replace(/\.off$/i, '').replace(/\.cs$/i, '');
 
 $('#wrap').addEventListener('click', async (e) => {
@@ -259,29 +261,29 @@ $('#wrap').addEventListener('click', async (e) => {
         parent.postMessage({ t: 'goto', tab: 'files', open: b.dataset.cfg || b.dataset.dat, dir, back: dir ? null : 'addons' }, location.origin);
         return;
     }
-    if (b.dataset.err) { const s = S.status[b.dataset.err]; modal('Ошибка плагина ' + baseOf(b.dataset.err), '<div class="term">' + esc(s ? s.error : '') + '</div>'); return; }
-    if (b.dataset.re) { if (rcon('oxide.reload ' + baseOf(b.dataset.re))) { toast('Перезагрузка: ' + baseOf(b.dataset.re)); afterChange(); } return; }
+    if (b.dataset.err) { const s = S.status[b.dataset.err]; modal(T('addons.pluginError', { name: baseOf(b.dataset.err) }), '<div class="term">' + esc(s ? s.error : '') + '</div>'); return; }
+    if (b.dataset.re) { if (rcon('oxide.reload ' + baseOf(b.dataset.re))) { toast(T('addons.reloading', { name: baseOf(b.dataset.re) })); afterChange(); } return; }
     if (b.dataset.tg) {
         const it = S.data.items.find(x => x.file === b.dataset.tg); if (!it) return;
-        try { await api('toggle', { file: it.file }); toast((it.enabled ? 'Выключен: ' : 'Включён: ') + it.title); } catch (er) { toast(er.message); }
+        try { await api('toggle', { file: it.file }); toast(T(it.enabled ? 'addons.disabled' : 'addons.enabled', { name: it.title })); } catch (er) { toast(er.message); }
         await load(); afterChange(); return;
     }
     if (b.dataset.rm) {
         const it = S.data.items.find(x => x.file === b.dataset.rm); if (!it) return;
-        if (!await Dlg.confirm('Удалить плагин «' + it.title + '» (' + it.file + ') с сервера?' + (it.own ? '\n\nЭто плагин самой панели: она установит его заново при следующем запуске сервера.' : '') + '\n\nНастройки плагина (папка oxide/config и oxide/data) останутся.', { title: 'Удаление плагина', ok: 'Удалить', danger: true })) return;
-        try { await api('remove', { file: it.file }); toast('Удалён: ' + it.title); } catch (er) { toast(er.message); }
+        if (!await Dlg.confirm(T('addons.rmPlugin', { title: it.title, file: it.file }) + (it.own ? '\n\n' + T('addons.rmOwn') : '') + '\n\n' + T('addons.rmKeep'), { title: T('addons.rmPluginTitle'), ok: T('addons.remove'), danger: true })) return;
+        try { await api('remove', { file: it.file }); toast(T('addons.removed1', { name: it.title })); } catch (er) { toast(er.message); }
         await load(); afterChange(); return;
     }
     if (b.dataset.mt) { try { await api('modtoggle', { name: b.dataset.mt }); } catch (er) { toast(er.message); } load(); return; }
     if (b.dataset.mr) {
-        if (!await Dlg.confirm('Удалить «' + b.dataset.mr + '» из папки HarmonyMods?', { title: 'Удаление мода', ok: 'Удалить', danger: true })) return;
-        try { await api('modremove', { name: b.dataset.mr }); toast('Удалено: ' + b.dataset.mr); } catch (er) { toast(er.message); }
+        if (!await Dlg.confirm(T('addons.rmMod', { name: b.dataset.mr }), { title: T('addons.rmModTitle'), ok: T('addons.remove'), danger: true })) return;
+        try { await api('modremove', { name: b.dataset.mr }); toast(T('addons.removed2', { name: b.dataset.mr })); } catch (er) { toast(er.message); }
         load(); return;
     }
     if (b.dataset.rb) {
         const it = S.hist.items.find(x => x.id === b.dataset.rb); if (!it) return;
-        if (!await Dlg.confirm('Откатить патч «' + it.name + '»?\n\nЗамещённые файлы вернутся к прежней версии, а новые файлы патча будут удалены.', { title: 'Откат патча', ok: 'Откатить', danger: true })) return;
-        try { const j = await api('rollback', { id: it.id }); toast('Откат выполнен, файлов: ' + j.count); } catch (er) { toast(er.message); }
+        if (!await Dlg.confirm(T('addons.rbConfirm', { name: it.name }), { title: T('addons.rbTitle'), ok: T('addons.rollback'), danger: true })) return;
+        try { const j = await api('rollback', { id: it.id }); toast(T('addons.rbDone', { n: j.count })); } catch (er) { toast(er.message); }
         load();
     }
 });
@@ -293,18 +295,18 @@ $('#file').addEventListener('change', async (e) => {
     await load(); afterChange();
 });
 async function upload(f, overwrite) {
-    const r = await fetch('/api/addons/upload?name=' + encodeURIComponent(f.name) + (overwrite ? '&overwrite=1' : ''), { method: 'POST', headers: { 'X-Panel': '1' }, body: f }).catch(() => null);
+    const r = await fetch('/api/addons/upload?name=' + encodeURIComponent(f.name) + (overwrite ? '&overwrite=1' : ''), { method: 'POST', headers: { 'X-Panel': '1', 'X-Lang': I18n.lang }, body: f }).catch(() => null);
     const j = r && await r.json().catch(() => null);
-    if (j && j.ok) { toast('Установлен: ' + f.name + '. Oxide загрузит его сам.'); return; }
-    if (r && r.status === 409 && !overwrite) { if (await Dlg.confirm('Плагин «' + f.name + '» уже установлен. Заменить файл?', { title: 'Замена плагина', ok: 'Заменить' })) return upload(f, true); return; }
-    toast((j && j.error) || 'Не удалось загрузить ' + f.name);
+    if (j && j.ok) { toast(T('addons.installedOx', { name: f.name })); return; }
+    if (r && r.status === 409 && !overwrite) { if (await Dlg.confirm(T('addons.replaceFile', { name: f.name }), { title: T('addons.replaceTitle'), ok: T('addons.replace') })) return upload(f, true); return; }
+    toast((j && j.error) || T('addons.uploadFail', { name: f.name }));
 }
 async function installUrl() {
-    const url = await Dlg.prompt('Прямая ссылка на файл плагина (.cs), например:\nhttps://umod.org/plugins/AutoDoors.cs', '', { title: 'Установить по ссылке' });
+    const url = await Dlg.prompt(T('addons.urlPrompt'), '', { title: T('addons.urlTitle') });
     if (!url) return;
-    try { const j = await api('url', { url }); toast('Установлен: ' + j.name); }
+    try { const j = await api('url', { url }); toast(T('addons.installed', { name: j.name })); }
     catch (e) {
-        if (e.code === 409 && await Dlg.confirm(e.message + ' Заменить?', { title: 'Замена плагина', ok: 'Заменить' })) { try { const j = await api('url', { url, overwrite: true }); toast('Заменён: ' + j.name); } catch (e2) { toast(e2.message); } }
+        if (e.code === 409 && await Dlg.confirm(e.message + ' ' + T('addons.replaceQ'), { title: T('addons.replaceTitle'), ok: T('addons.replace') })) { try { const j = await api('url', { url, overwrite: true }); toast(T('addons.replaced', { name: j.name })); } catch (e2) { toast(e2.message); } }
         else if (e.code !== 409) toast(e.message);
     }
     await load(); afterChange();
@@ -315,16 +317,16 @@ $('#f-any').addEventListener('change', (e) => { const f = [...e.target.files]; e
 $('#f-dir').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) startInstall(f.map(x => ({ f: x, rel: x.webkitRelativePath || x.name })), true); });
 async function startInstall(files, isDir) {
     const kind = S.tab;
-    if (serverOn()) { toast('Остановите сервер: файлы запущенного сервера заменить нельзя.'); return; }
+    if (serverOn()) { toast(T('addons.stopServerFiles')); return; }
     const batch = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('') + 'z';
-    const name = isDir ? files[0].rel.split('/')[0] : files.length === 1 ? files[0].f.name : files.length + ' файлов';
+    const name = isDir ? files[0].rel.split('/')[0] : files.length === 1 ? files[0].f.name : T('addons.nFiles', { n: files.length });
     let i = 0;
     try {
         for (const { f, rel } of files) {
-            toast('Загрузка ' + (++i) + ' из ' + files.length + ': ' + f.name);
-            const r = await fetch('/api/addons/stage?kind=' + kind + '&batch=' + batch + '&rel=' + encodeURIComponent(rel), { method: 'POST', headers: { 'X-Panel': '1' }, body: f });
+            toast(T('addons.uploading', { i: ++i, n: files.length, name: f.name }));
+            const r = await fetch('/api/addons/stage?kind=' + kind + '&batch=' + batch + '&rel=' + encodeURIComponent(rel), { method: 'POST', headers: { 'X-Panel': '1', 'X-Lang': I18n.lang }, body: f });
             const j = await r.json().catch(() => null);
-            if (!j || !j.ok) throw new Error((j && j.error) || 'Не удалось загрузить ' + f.name);
+            if (!j || !j.ok) throw new Error((j && j.error) || T('addons.uploadFail', { name: f.name }));
         }
         await showPlan(kind, batch, name, kind === 'patches' && isDir ? 1 : 0);
     } catch (e) { toast(e.message); api('cancel', { batch }).catch(() => {}); }
@@ -332,22 +334,22 @@ async function startInstall(files, isDir) {
 async function showPlan(kind, batch, name, strip) {
     const p = await api('plan', { kind, batch, strip });
     const busy = serverOn();
-    const rows = p.items.map(i => '<div class="' + (i.blocked ? 'x' : i.exists ? 'r' : '') + '">' + (i.blocked ? '✖ запрещено: ' : i.exists ? '↻ заменит: ' : '+ ') + esc(i.rel) + '  <span class="pf">' + fmtSize(i.size) + '</span></div>').join('') + (p.total > p.items.length ? '<div class="pf">… и ещё ' + (p.total - p.items.length) + ' файлов</div>' : '');
+    const rows = p.items.map(i => '<div class="' + (i.blocked ? 'x' : i.exists ? 'r' : '') + '">' + (i.blocked ? '✖ ' + T('addons.planBlocked') + ' ' : i.exists ? '↻ ' + T('addons.planReplace') + ' ' : '+ ') + esc(i.rel) + '  <span class="pf">' + fmtSize(i.size) + '</span></div>').join('') + (p.total > p.items.length ? '<div class="pf">… ' + T('addons.andMore', { n: p.total - p.items.length }) + '</div>' : '');
     let done = false;
     const close = () => { if (!done) { done = true; api('cancel', { batch }).catch(() => {}); } };
-    modal((kind === 'mods' ? 'Установка мода: ' : 'Установка патча: ') + name,
-        '<div class="sum">Файлов: <b>' + p.total + '</b>, новых: <b>' + (p.total - p.replace - p.blocked) + '</b>, заменит существующих: <b>' + p.replace + '</b>, размер: ' + fmtSize(p.size) + '</div><div class="pf" style="margin-top:4px">Куда: ' + esc(p.base) + '</div>' +
-        '<label class="cb-row"><input type="checkbox" id="pl-strip"' + (strip ? ' checked' : '') + '><span>Убрать верхнюю папку (если внутри архива или папки лежит папка, а её содержимое должно попасть прямо в ' + (kind === 'mods' ? 'HarmonyMods' : 'корень сервера') + ')</span></label>' +
-        (p.replace ? '<div class="nt wr" style="margin:10px 0 0">Заменяемые файлы (жёлтые) будут сохранены в резерв панели' + (kind === 'patches' ? ', откатить установку можно в списке патчей' : '') + '.</div>' : '') +
-        (p.blocked ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">Есть запрещённые пути (сохранения мира и служебные папки). Попробуйте «Убрать верхнюю папку» или уберите эти файлы из патча.</div>' : '') +
-        (busy ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">Сервер запущен — остановите его, затем нажмите «Установить».</div>' : '') +
+    modal(T(kind === 'mods' ? 'addons.instMod' : 'addons.instPatch', { name }),
+        '<div class="sum">' + TH('addons.summary', { total: p.total, added: p.total - p.replace - p.blocked, repl: p.replace, size: fmtSize(p.size) }) + '</div><div class="pf" style="margin-top:4px">' + esc(T('addons.where', { dir: p.base })) + '</div>' +
+        '<label class="cb-row"><input type="checkbox" id="pl-strip"' + (strip ? ' checked' : '') + '><span>' + esc(T('addons.strip', { dest: T(kind === 'mods' ? 'addons.destMods' : 'addons.destRoot') })) + '</span></label>' +
+        (p.replace ? '<div class="nt wr" style="margin:10px 0 0">' + esc(T(kind === 'patches' ? 'addons.backupNotePatch' : 'addons.backupNote')) + '</div>' : '') +
+        (p.blocked ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">' + esc(T('addons.blockedNote')) + '</div>' : '') +
+        (busy ? '<div class="nt wr" style="margin:10px 0 0;border-left-color:var(--bad-strong)">' + esc(T('addons.busyNote')) + '</div>' : '') +
         '<div class="plan">' + rows + '</div>',
-        '<button class="btn" id="pl-go" type="button"' + (p.blocked ? ' disabled' : '') + '>Установить</button>', () => close());
+        '<button class="btn" id="pl-go" type="button"' + (p.blocked ? ' disabled' : '') + T('addons.m.48') + '</button>', () => close());
     $('#pl-strip').onchange = async () => { done = true; try { await showPlan(kind, batch, name, $('#pl-strip').checked ? 1 : 0); } catch (e) { toast(e.message); } };
     $('#pl-go').onclick = async () => {
-        if (serverOn()) { toast('Остановите сервер.'); return; }
+        if (serverOn()) { toast(T('addons.stopServer')); return; }
         $('#pl-go').disabled = true;
-        try { const j = await api('apply', { kind, batch, strip: $('#pl-strip').checked ? 1 : 0, name }); done = true; closeModal(true); toast('Установлено файлов: ' + j.count + (j.replaced ? ' (заменено: ' + j.replaced + ')' : '') + '. Перезапустите сервер, чтобы изменения вступили в силу.'); }
+        try { const j = await api('apply', { kind, batch, strip: $('#pl-strip').checked ? 1 : 0, name }); done = true; closeModal(true); toast(T(j.replaced ? 'addons.appliedRepl' : 'addons.applied', { n: j.count, r: j.replaced })); }
         catch (e) { toast(e.message); $('#pl-go').disabled = false; }
         load();
     };
@@ -355,39 +357,39 @@ async function showPlan(kind, batch, name, strip) {
 
 // ---------- библиотека: дополнения, поставляемые вместе с панелью ----------
 async function openLibrary() {
-    const kind = S.tab, T = { plugins: 'плагинов', mods: 'модов', patches: 'патчей' }[kind];
+    const kind = S.tab;
     let j;
     try { j = await api('library?kind=' + kind); } catch (e) { toast(e.message); return; }
     const one = (it, group) => {
         let st = '', btn = '';
         if (group === 'recommended') {
             if (kind === 'plugins') {
-                if (it.installed) st = it.outdated ? '<span class="st st-unk">установлен ' + esc(it.installedVersion || '') + ' — есть новее</span>' : '<span class="st st-ok">установлен</span>';
-                btn = '<button class="btn' + (it.installed && !it.outdated ? ' ghost' : '') + '" data-li="' + esc(it.name) + '" data-ov="' + (it.installed ? 1 : 0) + '" type="button">' + (it.outdated ? 'Обновить' : it.installed ? 'Переустановить' : 'Установить') + '</button>';
+                if (it.installed) st = it.outdated ? '<span class="st st-unk">' + esc(T('addons.installedNewer', { v: it.installedVersion || '' })) + '</span>' : '<span class="st st-ok">' + T('addons.m.49') + '</span>';
+                btn = '<button class="btn' + (it.installed && !it.outdated ? ' ghost' : '') + '" data-li="' + esc(it.name) + '" data-ov="' + (it.installed ? 1 : 0) + '" type="button">' + T(it.outdated ? 'addons.update' : it.installed ? 'addons.reinstall' : 'addons.install') + '</button>';
             } else {
-                if (it.installed) st = '<span class="st st-ok">установлен</span>';
-                btn = '<button class="btn" data-li="' + esc(it.name) + '" type="button">Установить…</button>';
+                if (it.installed) st = '<span class="st st-ok">' + T('addons.m.49') + '</span>';
+                btn = '<button class="btn" data-li="' + esc(it.name) + T('addons.m.50') + '</button>';
             }
-        } else st = '<span class="st st-off">ставится автоматически</span>';
+        } else st = '<span class="st st-off">' + T('addons.m.51') + '</span>';
         return '<div class="lib-it"><div class="lib-h"><span class="pn">' + esc(it.title) + '</span>' + (it.version ? ' <span class="pf">' + esc(it.version) + '</span>' : '') + (it.author ? ' <span class="pf">· ' + esc(it.author) + '</span>' : '') + ' ' + st + '</div><div class="pd">' + esc(it.description || '') + '</div>' + (btn ? '<div class="lib-b">' + btn + '</div>' : '') + '</div>';
     };
-    const sect = (title, list, group, empty) => '<div class="lib-t">' + title + (group === 'recommended' ? ' <span class="own rec">Рекомендованные</span>' : '') + '</div>' + (list.length ? list.map(x => one(x, group)).join('') : '<div class="pf" style="padding:6px 2px 10px">' + empty + '</div>');
-    modal('Библиотека ' + T, (j.warnings && j.warnings.length ? '<div class="nt wr" style="margin:0 0 10px;border-left-color:var(--bad-strong)"><b>Ошибка в info.json — описания не показаны.</b><br>' + j.warnings.map(esc).join('<br>') + '<br>Частая причина: кавычки <b>"</b> внутри текста. Замените их на «ёлочки» или напишите <b>\\"</b>.</div>' : '') + '<div class="hint">Эти дополнения лежат в папке <b>Addons</b> рядом с панелью, проверены и безопасны для установки.</div>' +
-        sect('Рекомендованные — ставятся по вашему выбору', j.recommended, 'recommended', 'Пока пусто — рекомендованные дополнения появятся в следующих версиях панели.') +
-        (j.mandatory.length ? sect('Обязательные — входят в комплект панели', j.mandatory, 'mandatory', '') : ''));
+    const sect = (title, list, group, empty) => '<div class="lib-t">' + title + (group === 'recommended' ? ' <span class="own rec">' + T('addons.m.52') + '</span>' : '') + '</div>' + (list.length ? list.map(x => one(x, group)).join('') : '<div class="pf" style="padding:6px 2px 10px">' + empty + '</div>');
+    modal(T('addons.libTitle.' + kind), (j.warnings && j.warnings.length ? '<div class="nt wr" style="margin:0 0 10px;border-left-color:var(--bad-strong)">' + TH('addons.infoErr') + '<br>' + j.warnings.map(esc).join('<br>') + '<br>' + TH('addons.infoErrHint') + '</div>' : '') + '<div class="hint">' + TH('addons.libHint') + '</div>' +
+        sect(T('addons.secRec'), j.recommended, 'recommended', T('addons.secRecEmpty')) +
+        (j.mandatory.length ? sect(T('addons.secMand'), j.mandatory, 'mandatory', '') : ''));
     $('#modal').classList.add('wide');
     $('#modal .mb').onclick = async (e) => {
         const b = e.target.closest('[data-li]'); if (!b) return;
         const name = b.dataset.li;
         if (kind === 'plugins') {
             try {
-                if (b.dataset.ov === '1' && !await Dlg.confirm('Заменить установленный плагин «' + name + '» версией из библиотеки? Настройки плагина сохранятся.', { title: 'Замена плагина', ok: 'Заменить' })) return;
-                await api('libplugin', { entry: name, overwrite: b.dataset.ov === '1' }); toast('Установлен: ' + name + '. Oxide загрузит его сам.');
+                if (b.dataset.ov === '1' && !await Dlg.confirm(T('addons.libReplace', { name }), { title: T('addons.replaceTitle'), ok: T('addons.replace') })) return;
+                await api('libplugin', { entry: name, overwrite: b.dataset.ov === '1' }); toast(T('addons.installedOx', { name }));
                 closeModal(true); await load(); afterChange();
             } catch (er) { toast(er.message); }
             return;
         }
-        if (serverOn()) { toast('Остановите сервер: файлы запущенного сервера заменить нельзя.'); return; }
+        if (serverOn()) { toast(T('addons.stopServerFiles')); return; }
         const batch = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => (x % 36).toString(36)).join('') + 'z';
         try { await api('libstage', { kind, entry: name, batch }); closeModal(true); await showPlan(kind, batch, name.replace(/\.[^.]+$/, ''), 0); }
         catch (er) { toast(er.message); api('cancel', { batch }).catch(() => {}); }
@@ -405,7 +407,7 @@ async function collect(entry, prefix, out) {
 let dragN = 0;
 const dz = $('#dz');
 const hasFiles = (e) => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
-addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dz.textContent = S.tab === 'plugins' ? 'Отпустите файлы плагинов (.cs), чтобы установить' : S.tab === 'mods' ? 'Отпустите файлы или папки, чтобы установить мод' : 'Отпустите файлы или папки, чтобы установить патч'; dz.classList.add('on'); });
+addEventListener('dragenter', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragN++; dz.textContent = T('addons.drop.' + S.tab); dz.classList.add('on'); });
 addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
 addEventListener('dragleave', (e) => { if (!hasFiles(e)) return; if (--dragN <= 0) { dragN = 0; dz.classList.remove('on'); } });
 addEventListener('drop', async (e) => {
@@ -416,12 +418,12 @@ addEventListener('drop', async (e) => {
     const list = []; let anyDir = false;
     for (const en of items) { if (en.isDirectory) anyDir = true; await collect(en, '', list); }
     if (!items.length) for (const f of e.dataTransfer.files) list.push({ f, rel: f.name });   // браузер не отдал записи — берём плоский список файлов
-    if (!list.length) { toast('Нет файлов для установки.'); return; }
+    if (!list.length) { toast(T('addons.noFiles')); return; }
     if (S.tab === 'plugins') {
         const cs = list.filter(x => /\.cs$/i.test(x.f.name)), skipped = list.length - cs.length;
-        if (!cs.length) { toast('Плагины — это файлы .cs. Для модов и патчей откройте соответствующую вкладку.'); return; }
+        if (!cs.length) { toast(T('addons.onlyCs')); return; }
         for (const x of cs) await upload(x.f);
-        if (skipped) toast('Пропущено файлов не .cs: ' + skipped);
+        if (skipped) toast(T('addons.skipped', { n: skipped }));
         await load(); afterChange();
     } else startInstall(list, anyDir);
 });
@@ -431,7 +433,7 @@ let onClose = null;
 function closeModal(silent) { $('#ov').classList.remove('on'); const f = onClose; onClose = null; if (f && !silent) f(); }
 function modal(title, body, foot, onclose) {
     onClose = onclose || null;
-    $('#modal').innerHTML = '<div class="mh"><span>' + esc(title) + '</span><button class="mx" id="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + body + '</div><div class="mf"><button class="btn ghost" id="mclose" type="button">' + (onclose ? 'Отмена' : 'Закрыть') + '</button>' + (foot || '') + '</div>';
+    $('#modal').innerHTML = '<div class="mh"><span>' + esc(title) + '</span><button class="mx" id="mx" type="button">' + ic('x') + '</button></div><div class="mb">' + body + '</div><div class="mf"><button class="btn ghost" id="mclose" type="button">' + T(onclose ? 'addons.cancel' : 'addons.close') + '</button>' + (foot || '') + '</div>';
     $('#ov').classList.add('on'); $('#mx').onclick = $('#mclose').onclick = () => closeModal();
 }
 $('#ov').addEventListener('mousedown', (e) => { if (e.target === $('#ov')) closeModal(); });

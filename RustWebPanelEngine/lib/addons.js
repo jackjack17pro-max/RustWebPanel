@@ -7,6 +7,7 @@ const path = require('path');
 const { Transform } = require('stream');
 const { pipeline } = require('stream/promises');
 const { ZipReader, safeParts } = require('./zip');
+const { tr, setLang } = require('./i18n');
 
 const MAX_PLUGIN = 2 * 1024 * 1024;
 const MAX_STAGE_FILE = 300 * 1024 * 1024;
@@ -76,23 +77,23 @@ class Addons {
 
     ensureDir() {
         const d = this.dir();
-        if (d.framework === 'none') throw new HttpErr(409, 'На сервере не найден Oxide или Carbon: плагины некуда ставить. Установите Oxide на вкладке «Обновление».');
+        if (d.framework === 'none') throw new HttpErr(409, tr('addons_server.m01'));
         fs.mkdirSync(d.dir, { recursive: true });
         return d.dir;
     }
     static checkName(n) {
         n = String(n || '');
-        if (!NAME_RE.test(n) || n.includes('..')) throw new HttpErr(400, 'Имя файла плагина должно быть вида Имя.cs (латиница, цифры, точка, дефис).');
+        if (!NAME_RE.test(n) || n.includes('..')) throw new HttpErr(400, tr('addons_server.m02'));
         return n;
     }
     static checkSource(buf) {
         const t = buf.toString('utf8');
-        if (!/\[Info\(\s*"/.test(t) || !/class\s+\w+\s*:\s*\w*Plugin/.test(t)) throw new HttpErr(415, 'Это не похоже на плагин Oxide/Carbon: нет [Info(...)] и класса-наследника плагина.');
+        if (!/\[Info\(\s*"/.test(t) || !/class\s+\w+\s*:\s*\w*Plugin/.test(t)) throw new HttpErr(415, tr('addons_server.m03'));
     }
     async save(dir, name, buf, overwrite) {
         Addons.checkSource(buf);
         const target = path.join(dir, name);
-        if (!overwrite && (fs.existsSync(target) || fs.existsSync(target + '.off'))) throw new HttpErr(409, 'Плагин «' + name + '» уже установлен.');
+        if (!overwrite && (fs.existsSync(target) || fs.existsSync(target + '.off'))) throw new HttpErr(409, tr('addons_server.exists', { name }));
         const tmp = target + '.panel-tmp';
         await fsp.writeFile(tmp, buf);
         await fsp.rename(tmp, target);
@@ -103,13 +104,13 @@ class Addons {
     // Файлы сначала загружаются во временную папку (stage), панель показывает, что именно будет записано, и только после подтверждения копирует.
     // Каждый заменяемый файл копируется в резерв — установку можно откатить.
     kindRoot(kind) {
-        if (kind !== 'mods' && kind !== 'patches') throw new HttpErr(400, 'Неизвестный раздел.');
+        if (kind !== 'mods' && kind !== 'patches') throw new HttpErr(400, tr('addons_server.m04'));
         const root = this.updater.paths().installDir;
-        if (!root || !fs.existsSync(root)) throw new HttpErr(409, 'Папка сервера не найдена. Сначала установите сервер (мастер установки или вкладка «Обновление»).');
+        if (!root || !fs.existsSync(root)) throw new HttpErr(409, tr('addons_server.m05'));
         return kind === 'mods' ? path.join(root, 'HarmonyMods') : root;
     }
     stageDir(batch) {
-        if (!BATCH_RE.test(String(batch || ''))) throw new HttpErr(400, 'Неверный номер загрузки.');
+        if (!BATCH_RE.test(String(batch || ''))) throw new HttpErr(400, tr('addons_server.m06'));
         return path.join(this.dataDir, 'addons-stage', batch);
     }
     serverBusy() { return this.proc && this.proc.state && this.proc.state !== 'stopped'; }
@@ -119,11 +120,11 @@ class Addons {
     }
     async stagePut(batch, rel, req) {
         const parts = safeParts(rel);
-        if (!parts || !parts.length) throw new HttpErr(400, 'Недопустимый путь файла: ' + rel);
+        if (!parts || !parts.length) throw new HttpErr(400, tr('addons_server.badPath', { rel }));
         const dir = this.stageDir(batch), dst = path.join(dir, ...parts);
         await fsp.mkdir(path.dirname(dst), { recursive: true });
         let n = 0;
-        const lim = new Transform({ transform(c, e, cb) { n += c.length; cb(n > MAX_STAGE_FILE ? new HttpErr(413, 'Файл больше 300 МБ.') : null, c); } });
+        const lim = new Transform({ transform(c, e, cb) { n += c.length; cb(n > MAX_STAGE_FILE ? new HttpErr(413, tr('addons_server.m07')) : null, c); } });
         try { await pipeline(req, lim, fs.createWriteStream(dst)); }
         catch (e) { await fsp.rm(dst, { force: true }).catch(() => {}); throw e; }
     }
@@ -133,14 +134,14 @@ class Addons {
             const full = path.join(dir, e.name);
             if (e.isDirectory()) out.push(...await this.walk(full, base));
             else if (e.isFile()) out.push(path.relative(base, full).split(path.sep).join('/'));
-            if (out.length > MAX_ITEMS) throw new HttpErr(413, 'Слишком много файлов (больше ' + MAX_ITEMS + ').');
+            if (out.length > MAX_ITEMS) throw new HttpErr(413, tr('addons_server.tooMany', { n: MAX_ITEMS }));
         }
         return out;
     }
     // Что будет записано: развёрнутый список файлов с учётом .zip и «убрать верхнюю папку»
     async plan(kind, batch, strip) {
         const base = this.kindRoot(kind), sd = this.stageDir(batch);
-        if (!fs.existsSync(sd)) throw new HttpErr(404, 'Загруженные файлы не найдены (возможно, истекло время). Загрузите заново.');
+        if (!fs.existsSync(sd)) throw new HttpErr(404, tr('addons_server.m08'));
         const items = [];
         for (const rel of await this.walk(sd, sd)) {
             const src = path.join(sd, ...rel.split('/'));
@@ -154,7 +155,7 @@ class Addons {
                     }
                 } finally { await z.close(); }
             } else items.push({ parts: rel.split('/'), size: fs.statSync(src).size, file: src });
-            if (items.length > MAX_ITEMS) throw new HttpErr(413, 'Слишком много файлов (больше ' + MAX_ITEMS + ').');
+            if (items.length > MAX_ITEMS) throw new HttpErr(413, tr('addons_server.tooMany', { n: MAX_ITEMS }));
         }
         for (const it of items) {
             if (strip > 0 && it.parts.length > strip) it.parts = it.parts.slice(strip);
@@ -166,11 +167,11 @@ class Addons {
         return { base, items };
     }
     async apply(kind, batch, strip, name) {
-        if (this.serverBusy()) throw new HttpErr(409, 'Остановите сервер: файлы запущенного сервера заменить нельзя.');
+        if (this.serverBusy()) throw new HttpErr(409, tr('addons_server.m09'));
         const { base, items } = await this.plan(kind, batch, strip);
-        if (!items.length) throw new HttpErr(400, 'Нечего устанавливать.');
+        if (!items.length) throw new HttpErr(400, tr('addons_server.m10'));
         const bad = items.filter(i => i.blocked);
-        if (bad.length) throw new HttpErr(400, 'Запрещённые пути (сохранения мира и служебные папки): ' + bad.slice(0, 3).map(i => i.rel).join(', '));
+        if (bad.length) throw new HttpErr(400, tr('addons_server.forbidden', { list: bad.slice(0, 3).map(i => i.rel).join(', ') }));
         const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), bdir = path.join(this.dataDir, 'addons-backup', id);
         const done = [];
         let err = null;
@@ -194,18 +195,18 @@ class Addons {
         finally { for (const z of zips.values()) await z.close(); }
         if (done.length) {
             const hist = this.db.getSetting('addons_history', []);
-            hist.unshift({ id, kind, name: String(name || '').slice(0, 120) || 'Без названия', ts: Date.now(), files: done });
+            hist.unshift({ id, kind, name: String(name || '').slice(0, 120) || tr('addons_server.noName'), ts: Date.now(), files: done });
             for (const old of hist.splice(40)) fs.rmSync(path.join(this.dataDir, 'addons-backup', old.id), { recursive: true, force: true });
             this.db.setSetting('addons_history', hist);
         }
         fs.rmSync(this.stageDir(batch), { recursive: true, force: true });
-        if (err) throw new HttpErr(500, 'Установка прервана: ' + (err.message || err) + (done.length ? ' (уже записано файлов: ' + done.length + ', их можно откатить)' : ''));
+        if (err) throw new HttpErr(500, tr(done.length ? 'addons_server.abortDone' : 'addons_server.abort', { msg: err.message || err, n: done.length }));
         return { ok: true, id, count: done.length, replaced: done.filter(d => d.existed).length };
     }
     async rollback(id) {
-        if (this.serverBusy()) throw new HttpErr(409, 'Остановите сервер перед откатом.');
+        if (this.serverBusy()) throw new HttpErr(409, tr('addons_server.m11'));
         const hist = this.db.getSetting('addons_history', []), h = hist.find(x => x.id === id);
-        if (!h) throw new HttpErr(404, 'Запись не найдена.');
+        if (!h) throw new HttpErr(404, tr('addons_server.m12'));
         const base = this.kindRoot(h.kind), bdir = path.join(this.dataDir, 'addons-backup', h.id);
         let n = 0;
         for (const f of h.files) {
@@ -241,7 +242,7 @@ class Addons {
 
     // ---------- встроенная библиотека (папка Addons рядом с панелью) ----------
     libPath(group, kind) {
-        if (!['Mandatory', 'Recommended'].includes(group) || !['Plugins', 'Mods', 'Patches'].includes(kind)) throw new HttpErr(400, 'Неизвестный раздел библиотеки.');
+        if (!['Mandatory', 'Recommended'].includes(group) || !['Plugins', 'Mods', 'Patches'].includes(kind)) throw new HttpErr(400, tr('addons_server.m13'));
         return path.join(this.root, 'Addons', group, kind);
     }
     libFiles(group, kind) { try { return fs.readdirSync(this.libPath(group, kind)).filter(n => !/^(README\.txt|info\.json)$/i.test(n) && (kind !== 'Plugins' || /\.cs$/i.test(n))); } catch (e) { return []; } }
@@ -253,7 +254,7 @@ class Addons {
     }
     libList(kind) {
         const K = { plugins: 'Plugins', mods: 'Mods', patches: 'Patches' }[kind];
-        if (!K) throw new HttpErr(400, 'Неизвестный раздел.');
+        if (!K) throw new HttpErr(400, tr('addons_server.m04'));
         const d = this.dir(), inst = d.root ? (K === 'Plugins' ? d.dir : path.join(d.root, 'HarmonyMods')) : '';
         const out = {}, warnings = [];
         for (const group of ['Mandatory', 'Recommended']) {
@@ -276,7 +277,7 @@ class Addons {
     cmpVer(a, b) { const x = String(a).split('.').map(n => parseInt(n, 10) || 0), y = String(b).split('.').map(n => parseInt(n, 10) || 0); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0 ? -1 : 1; } return 0; }
     async libInstallPlugin(entry, overwrite) {
         const name = Addons.checkName(entry), src = path.join(this.libPath('Recommended', 'Plugins'), name);
-        if (!fs.existsSync(src)) throw new HttpErr(404, 'Такого плагина нет в библиотеке.');
+        if (!fs.existsSync(src)) throw new HttpErr(404, tr('addons_server.m14'));
         await this.save(this.ensureDir(), name, fs.readFileSync(src), overwrite === true);
         return { ok: true, name };
     }
@@ -284,9 +285,9 @@ class Addons {
     async libStage(kind, entry, batch) {
         this.kindRoot(kind);
         const K = kind === 'mods' ? 'Mods' : 'Patches', name = String(entry || '');
-        if (!name || /[\\/]/.test(name) || name === '..') throw new HttpErr(400, 'Неверное имя.');
+        if (!name || /[\\/]/.test(name) || name === '..') throw new HttpErr(400, tr('addons_server.m15'));
         const src = path.join(this.libPath('Recommended', K), name);
-        if (!fs.existsSync(src)) throw new HttpErr(404, 'Такой записи нет в библиотеке.');
+        if (!fs.existsSync(src)) throw new HttpErr(404, tr('addons_server.m16'));
         const sd = this.stageDir(batch);
         fs.rmSync(sd, { recursive: true, force: true });
         const isDir = fs.statSync(src).isDirectory();
@@ -298,6 +299,7 @@ class Addons {
     }
 
     async handle(req, res) {
+        setLang(req.headers['x-lang']);
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
             const u = new URL(req.url, 'http://localhost'), op = u.pathname.slice('/api/addons/'.length);
@@ -306,9 +308,9 @@ class Addons {
                 if (op === 'mods') return json(200, await this.listMods());
                 if (op === 'library') return json(200, this.libList(u.searchParams.get('kind')));
                 if (op === 'history') return json(200, { ok: true, items: this.history(u.searchParams.get('kind') === 'mods' ? 'mods' : 'patches'), busy: !!this.serverBusy() });
-                throw new HttpErr(404, 'Неизвестная операция.');
+                throw new HttpErr(404, tr('addons_server.m17'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('addons_server.m18'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             if (op === 'stage') {           // тело запроса — сам файл; путь внутри установки передаётся в rel
                 this.kindRoot(u.searchParams.get('kind'));
@@ -319,7 +321,7 @@ class Addons {
                 const name = Addons.checkName(u.searchParams.get('name')), dir = this.ensureDir();
                 const ch = []; let n = 0;
                 await new Promise((resolve, reject) => {
-                    req.on('data', c => { n += c.length; if (n > MAX_PLUGIN) { reject(new HttpErr(413, 'Файл больше 2 МБ — это не плагин.')); req.destroy(); } else ch.push(c); });
+                    req.on('data', c => { n += c.length; if (n > MAX_PLUGIN) { reject(new HttpErr(413, tr('addons_server.m19'))); req.destroy(); } else ch.push(c); });
                     req.on('end', resolve); req.on('error', reject);
                 });
                 await this.save(dir, name, Buffer.concat(ch), u.searchParams.get('overwrite') === '1');
@@ -327,8 +329,8 @@ class Addons {
             }
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 64 * 1024) { reject(new HttpErr(413, tr('addons_server.m20'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('addons_server.m21'))); } });
                 req.on('error', reject);
             });
             if (op === 'plan') {
@@ -343,26 +345,26 @@ class Addons {
             if (op === 'rollback') return json(200, await this.rollback(String(body.id || '')));
             if (op === 'modtoggle' || op === 'modremove') {
                 const root = this.kindRoot('mods'), name = String(body.name || '');
-                if (!name || /[\/]/.test(name) || name === '.' || name === '..') throw new HttpErr(400, 'Неверное имя.');
-                if (this.serverBusy()) throw new HttpErr(409, 'Остановите сервер: файлы запущенного сервера изменить нельзя.');
+                if (!name || /[\/]/.test(name) || name === '.' || name === '..') throw new HttpErr(400, tr('addons_server.m15'));
+                if (this.serverBusy()) throw new HttpErr(409, tr('addons_server.m22'));
                 const f = path.join(root, name);
-                if (!fs.existsSync(f)) throw new HttpErr(404, 'Файл не найден.');
+                if (!fs.existsSync(f)) throw new HttpErr(404, tr('addons_server.m23'));
                 if (op === 'modremove') { await fsp.rm(f, { recursive: true, force: true }); return json(200, { ok: true }); }
-                if (fs.statSync(f).isDirectory()) throw new HttpErr(400, 'Папки выключать нельзя — только удалять.');
+                if (fs.statSync(f).isDirectory()) throw new HttpErr(400, tr('addons_server.m24'));
                 const to = /\.off$/i.test(name) ? f.slice(0, -4) : f + '.off';
-                if (fs.existsSync(to)) throw new HttpErr(409, 'Файл с таким именем уже есть.');
+                if (fs.existsSync(to)) throw new HttpErr(409, tr('addons_server.m25'));
                 await fsp.rename(f, to); return json(200, { ok: true });
             }
             if (op === 'url') {
-                let url; try { url = new URL(String(body.url || '').trim()); } catch (e) { throw new HttpErr(400, 'Некорректная ссылка.'); }
-                if (url.protocol !== 'https:') throw new HttpErr(400, 'Нужна ссылка https://…');
+                let url; try { url = new URL(String(body.url || '').trim()); } catch (e) { throw new HttpErr(400, tr('addons_server.m26')); }
+                if (url.protocol !== 'https:') throw new HttpErr(400, tr('addons_server.m27'));
                 const name = Addons.checkName(decodeURIComponent(path.basename(url.pathname)));
                 const dir = this.ensureDir();
                 let r;
-                try { r = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'follow', headers: { 'User-Agent': 'RustWebPanel' } }); } catch (e) { throw new HttpErr(502, 'Не удалось скачать: ' + (e.cause && e.cause.code || e.message)); }
-                if (!r.ok) throw new HttpErr(502, 'Сайт ответил ошибкой ' + r.status + '.');
+                try { r = await fetch(url, { signal: AbortSignal.timeout(15000), redirect: 'follow', headers: { 'User-Agent': 'RustWebPanel' } }); } catch (e) { throw new HttpErr(502, tr('addons_server.dlFail', { msg: e.cause && e.cause.code || e.message })); }
+                if (!r.ok) throw new HttpErr(502, tr('addons_server.siteErr', { code: r.status }));
                 const buf = Buffer.from(await r.arrayBuffer());
-                if (buf.length > MAX_PLUGIN) throw new HttpErr(413, 'Файл больше 2 МБ — это не плагин.');
+                if (buf.length > MAX_PLUGIN) throw new HttpErr(413, tr('addons_server.m19'));
                 await this.save(dir, name, buf, body.overwrite === true);
                 return json(200, { ok: true, name });
             }
@@ -371,18 +373,18 @@ class Addons {
             if (op === 'toggle') {
                 if (fs.existsSync(on)) await fsp.rename(on, off);
                 else if (fs.existsSync(off)) await fsp.rename(off, on);
-                else throw new HttpErr(404, 'Файл плагина не найден.');
+                else throw new HttpErr(404, tr('addons_server.m28'));
                 return json(200, { ok: true, enabled: fs.existsSync(on) });
             }
             if (op === 'remove') {
-                if (!fs.existsSync(on) && !fs.existsSync(off)) throw new HttpErr(404, 'Файл плагина не найден.');
+                if (!fs.existsSync(on) && !fs.existsSync(off)) throw new HttpErr(404, tr('addons_server.m28'));
                 await fsp.rm(on, { force: true }); await fsp.rm(off, { force: true });
                 return json(200, { ok: true });
             }
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('addons_server.m17'));
         } catch (e) {
             if (res.headersSent) { res.destroy(); return; }
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('addons_server.error', { msg: e && e.message }));
             json(err.code, { ok: false, error: err.message });
         }
     }
