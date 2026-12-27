@@ -83,6 +83,8 @@ function parseBuildId(text, branch) {
     return id ? { buildid: id[1], updated: tu ? parseInt(tu[1], 10) * 1000 : null } : null;
 }
 
+const STEAM_STATES = new Set(['0x3', '0x5', '0x11', '0x61', '0x81', '0x101']);
+
 class Updater {
     // opts: { db, cfg, proc, backups }
     constructor(opts) {
@@ -266,7 +268,9 @@ class Updater {
                 else if (pct > (this.job.percent || 0)) this.job.percent = pct;
                 this._steamPctAt = Date.now();
             }
-            this._say('SteamCMD: ' + m[1].trim() + ', ' + pct + '%', { progress: true });
+            const stKey = 'updater_server.steamState.' + code.toLowerCase();
+            const stName = STEAM_STATES.has(code.toLowerCase()) ? tr(stKey) : m[1].trim();
+            this._say(tr('updater_server.steamProgress', { state: stName, pct }), { progress: true });
         } else this._say(line);
     }
     // SteamCMD при выводе в канал отдаёт прогресс редкими порциями (минутами ничего, потом сразу +30%). Поэтому параллельно сами смотрим на диск:

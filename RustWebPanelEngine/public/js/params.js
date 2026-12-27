@@ -4,7 +4,17 @@
     let catalog = null, loading = null;
     function load() {
         if (catalog) return Promise.resolve(catalog);
-        if (!loading) loading = fetch('/data/rust-params.json').then(r => r.json()).then(j => { catalog = j; return j; }).catch(() => { catalog = {}; return catalog; });
+        if (!loading) loading = fetch('/data/rust-params.json').then(r => r.json()).then(async (j) => {
+            // перевод описаний: data/rust-params.<КОД>.json (например rust-params.EN.json) с теми же ключами; нет файла — остаётся русский
+            const lang = (window.I18n && I18n.lang) || 'ru';
+            if (lang !== 'ru') {
+                try {
+                    const r = await fetch('/data/rust-params.' + lang.toUpperCase() + '.json');
+                    if (r.ok) { const o = await r.json(); for (const k of Object.keys(o)) j[k] = Object.assign({}, j[k] || {}, o[k]); }
+                } catch (e) { /* нет перевода — русские описания */ }
+            }
+            catalog = j; return j;
+        }).catch(() => { catalog = {}; return catalog; });
         return loading;
     }
     // Сид карты Rust — целое от 1 до 2147483647
