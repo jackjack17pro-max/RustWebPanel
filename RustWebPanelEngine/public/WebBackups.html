@@ -3,11 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Бэкапы</title>
+<title data-i18n="backups.h.01">Бэкапы</title>
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
 <link rel="stylesheet" href="/css/theme.css">
 <link rel="stylesheet" href="/css/icons.css">
 <link rel="stylesheet" href="/css/common.css">
+<script src="/js/i18n.js"></script>
 <script src="/js/common.js"></script>
 <style>
     .term { background: var(--term-bg); color: var(--term-text); border: 1px solid var(--border); border-radius: 4px; padding: 10px 12px; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5; }
@@ -46,20 +47,21 @@
     </div>
     <div class="pol"><div class="pol-h" id="pol-h"></div><div class="pol-b" id="pol-b"></div></div>
 
-    <div class="sec"><h3>Бэкапы</h3><div class="meta"><span id="b-meta"></span>
+    <div class="sec"><h3 data-i18n="backups.h.01">Бэкапы</h3><div class="meta"><span id="b-meta"></span>
         <button class="btn ghost" id="b-rescan"></button><button class="btn ghost" id="b-clean"></button></div></div>
-    <div class="tw" id="tw-b"><table class="tbl"><thead><tr><th>Создан</th><th>Размер</th><th>Запуск</th><th>Заметка</th><th>Действия</th></tr></thead><tbody id="b-rows"></tbody></table>
-        <div class="empty" id="b-empty">Бэкапов пока нет. Нажмите «Создать бэкап».</div></div>
+    <div class="tw" id="tw-b"><table class="tbl"><thead><tr><th data-i18n="backups.h.02">Создан</th><th data-i18n="backups.h.03">Размер</th><th data-i18n="backups.h.04">Запуск</th><th data-i18n="backups.h.05">Заметка</th><th data-i18n="backups.h.06">Действия</th></tr></thead><tbody id="b-rows"></tbody></table>
+        <div class="empty" id="b-empty" data-i18n="backups.h.07">Бэкапов пока нет. Нажмите «Создать бэкап».</div></div>
 
-    <div class="sec" style="margin-top:12px"><h3>Последние задачи</h3><div class="meta" id="j-meta"></div></div>
-    <div class="tw" id="tw-j"><table class="tbl"><thead><tr><th>Когда</th><th>Тип</th><th>Запуск</th><th>Состояние</th><th>Результат</th><th>Кто</th></tr></thead><tbody id="j-rows"></tbody></table>
-        <div class="empty-ic" id="j-empty"><span id="j-ic"></span><span>Задач пока нет</span></div></div>
+    <div class="sec" style="margin-top:12px"><h3 data-i18n="backups.h.08">Последние задачи</h3><div class="meta" id="j-meta"></div></div>
+    <div class="tw" id="tw-j"><table class="tbl"><thead><tr><th data-i18n="backups.h.09">Когда</th><th data-i18n="backups.h.10">Тип</th><th data-i18n="backups.h.04">Запуск</th><th data-i18n="backups.h.11">Состояние</th><th data-i18n="backups.h.12">Результат</th><th data-i18n="backups.h.13">Кто</th></tr></thead><tbody id="j-rows"></tbody></table>
+        <div class="empty-ic" id="j-empty"><span id="j-ic"></span><span data-i18n="backups.h.14">Задач пока нет</span></div></div>
     <div style="height:10px"></div>
 </div>
 <div class="ov" id="ov"></div>
 <div id="toast"></div>
 
 <script>
+const T = window.t, TH = window.tH;
 'use strict';
 // ---------- мелочи ----------
 const pad = (n, l) => String(n).padStart(l || 2, '0');
@@ -103,22 +105,23 @@ document.addEventListener('click', e => { if (e.target.isConnected && !e.target.
 // ---------- вспомогательное ----------
 const hexId = () => Math.random().toString(16).slice(2, 10).padEnd(8, '0');
 function fmtSize(b) {
-    if (b < 1024) return b + ' Б';
-    const u = ['КБ', 'МБ', 'ГБ', 'ТБ']; let v = b / 1024, i = 0;
+    if (b < 1024) return b + ' ' + T('backups.unit.b');
+    const u = [T('backups.unit.kb'), T('backups.unit.mb'), T('backups.unit.gb'), T('backups.unit.tb')]; let v = b / 1024, i = 0;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-    return v.toFixed(1).replace('.', ',').replace(/,0$/, '') + ' ' + u[i];
+    return new Intl.NumberFormat(T('backups.locale'), { maximumFractionDigits: 1, useGrouping: false }).format(v) + ' ' + u[i];
 }
 function ago(ms) {
     const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
-    if (s < 60) return 'только что';
-    const m = Math.floor(s / 60); if (m < 60) return m + ' мин назад';
-    const h = Math.floor(m / 60); if (h < 24) return h + ' ч назад';
-    const d = Math.floor(h / 24); return d + ' ' + ['день', 'дня', 'дней'][plural(d, [0, 1, 2])] + ' назад';
+    if (s < 60) return T('backups.ago.now');
+    const m = Math.floor(s / 60); if (m < 60) return T('backups.ago.min', { n: m });
+    const h = Math.floor(m / 60); if (h < 24) return T('backups.ago.h', { n: h });
+    const d = Math.floor(h / 24); return T('backups.ago.d', { n: d });
 }
-const SRC_T = { manual: 'вручную', schedule: 'по расписанию', pre: 'перед восстановлением', update: 'перед обновлением' };
-const JOB_T = { create: 'Создание', restore: 'Восстановление', delete: 'Удаление', clean: 'Очистка' };
-const JOB_ST = { ok: 'Успешно', err: 'Ошибка', run: 'Выполняется' };
-const RESTORE_WORD = 'ВОССТАНОВИТЬ';
+const SRC_T = { manual: T('backups.src.manual'), schedule: T('backups.src.schedule'), pre: T('backups.src.pre'), update: T('backups.src.update') };
+const JOB_T = { create: T('backups.job.create'), restore: T('backups.job.restore'), delete: T('backups.job.delete'), clean: T('backups.job.clean') };
+const JOB_ST = { ok: T('backups.st.ok'), err: T('backups.st.err'), run: T('backups.st.run') };
+const whoText = v => ({ schedule: T('backups.who.schedule'), you: T('backups.who.you'), 'Планировщик': T('backups.who.schedule'), 'Вы': T('backups.who.you') })[v] || v;
+const RESTORE_WORD = T('backups.restoreWord').toUpperCase();
 
 // ---------- связь с бэкендом ----------
 const store = {
@@ -129,12 +132,12 @@ async function api(op, body) {
     let r;
     try {
         r = body === undefined
-            ? await fetch('/api/backups/' + op)
-            : await fetch('/api/backups/' + op.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(body) });
-    } catch (e) { throw new Error('Нет связи с панелью.'); }
+            ? await fetch('/api/backups/' + op, { headers: { 'X-Lang': I18n.lang } })
+            : await fetch('/api/backups/' + op.split('?')[0], { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) });
+    } catch (e) { throw new Error(T('common.noLink')); }
     let j = null;
     try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || 'Ошибка ' + r.status);
+    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
     return j;
 }
 let pollT = null, wasBusy = false;
@@ -146,55 +149,55 @@ async function load(manual) {
         renderAll();
         if (wasBusy && !j.busy) {
             const last = store.jobs[store.jobs.length - 1];
-            if (last) toast(last.st === 'ok' ? last.result : 'Ошибка: ' + last.result);
+            if (last) toast(last.st === 'ok' ? last.result : T('backups.errPrefix', { msg: last.result }));
         }
         wasBusy = !!j.busy;
-        if (manual) toast('Список обновлён.');
+        if (manual) toast(T('backups.m.01'));
     } catch (e) { if (manual || !store.loaded) toast(e.message); }
     pollT = setTimeout(load, store.busy ? 1200 : 10000);
 }
-const guardBusy = () => { if (store.busy) { toast('Сейчас выполняется другая операция — дождитесь её завершения.'); return true; } return false; };
+const guardBusy = () => { if (store.busy) { toast(T('backups.m.02')); return true; } return false; };
 
 // ---------- отрисовка ----------
 const pol = { open: false };
 function renderTop() {
-    $('#b-create').innerHTML = ic('save') + 'Создать бэкап';
-    $('#b-set').innerHTML = ic('gear') + 'Настройки';
-    $('#b-ref').innerHTML = ic('refresh') + 'Обновить';
-    $('#b-rescan').innerHTML = ic('refresh') + 'Перечитать из хранилища';
-    $('#b-clean').innerHTML = ic('broom') + 'Очистить по сроку хранения';
+    $('#b-create').innerHTML = ic('save') + T('backups.m.03');
+    $('#b-set').innerHTML = ic('gear') + T('backups.m.04');
+    $('#b-ref').innerHTML = ic('refresh') + T('backups.m.05');
+    $('#b-rescan').innerHTML = ic('refresh') + T('backups.m.06');
+    $('#b-clean').innerHTML = ic('broom') + T('backups.m.07');
     $('#j-ic').innerHTML = ic('inbox');
-    const s = $('#srv'); s.textContent = store.running ? 'сервер запущен' : 'сервер остановлен'; s.classList.toggle('off', !store.running);
-    $('#pol-h').innerHTML = ic('right') + '<span>Политика бэкапов</span>';
+    const s = $('#srv'); s.textContent = store.running ? T('backups.srvOn') : T('backups.srvOff'); s.classList.toggle('off', !store.running);
+    $('#pol-h').innerHTML = ic('right') + '<span>' + T('backups.m.08') + '</span>';
     $('#pol-h').classList.toggle('open', pol.open); $('#pol-b').classList.toggle('open', pol.open);
     const st = store.settings, keep = [];
-    if (st.keepLast) keep.push('последних — ' + st.keepLast);
-    if (st.keepDaily) keep.push('дневных — ' + st.keepDaily);
-    if (st.keepWeekly) keep.push('недельных — ' + st.keepWeekly);
-    if (st.keepMonthly) keep.push('месячных — ' + st.keepMonthly);
+    if (st.keepLast) keep.push(T('backups.keep.last', { n: st.keepLast }));
+    if (st.keepDaily) keep.push(T('backups.keep.daily', { n: st.keepDaily }));
+    if (st.keepWeekly) keep.push(T('backups.keep.weekly', { n: st.keepWeekly }));
+    if (st.keepMonthly) keep.push(T('backups.keep.monthly', { n: st.keepMonthly }));
     const ex = st.exclude.split('\n').map(x => x.trim()).filter(Boolean);
     $('#pol-b').innerHTML =
-        '<div><b>Что копируется:</b> папка сервера целиком в один .zip-файл' + (ex.length ? ' (исключения: ' + ex.map(esc).join(', ') + ')' : '') + '</div>' +
-        '<div><b>Где хранятся:</b> <span class="mono">' + esc(store.storeDir || st.dir) + '</span></div>' +
-        '<div><b>Срок хранения:</b> ' + (keep.length ? 'хранить ' + keep.join(', ') : 'без ограничений') + '</div>' +
-        '<div><b>Автоматические бэкапы:</b> настраиваются во вкладке «Планировщик задач» (команда «Бэкап»)</div>' +
-        '<div><b>Восстановление по умолчанию:</b> ' + (st.exact ? 'точная копия (лишние файлы удаляются)' : 'слияние (файлы из бэкапа перезаписывают текущие)') + '</div>';
+        '<div>' + TH('backups.pol.what') + (ex.length ? ' ' + TH('backups.pol.excl', { list: ex.join(', ') }) : '') + '</div>' +
+        '<div>' + TH('backups.pol.where', { dir: store.storeDir || st.dir }) + '</div>' +
+        '<div>' + TH('backups.pol.keep', { v: keep.length ? T('backups.pol.keepSome', { list: keep.join(', ') }) : T('backups.pol.keepNone') }) + '</div>' +
+        '<div>' + TH('backups.pol.auto') + '</div>' +
+        '<div>' + TH('backups.pol.restore', { v: st.exact ? T('backups.pol.exact') : T('backups.pol.merge') }) + '</div>';
 }
 function renderBackups() {
     const list = store.backups.slice().sort((a, b) => b.created - a.created);
     $('#b-rows').innerHTML = list.map(b => '<tr data-id="' + b.id + '"><td class="when"><div class="mono">' + fmtDT(new Date(b.created)) + '</div><div class="sub">' + ago(b.created) + ' · ' + b.id + '</div></td>' +
-        '<td>' + fmtSize(b.size) + '</td><td>' + SRC_T[b.source] + '</td><td>' + (b.scope ? '<span class="scope" title="' + esc(b.scope.map(x => x === '/' ? 'файлы в корне' : x).join(', ')) + '">частичный: ' + esc(b.scope.map(x => x === '/' ? 'корень' : x).join(', ')) + '</span> ' : '') + esc(b.note || '') + '</td>' +
-        '<td><div class="acts"><button class="btn dark" data-a="view">' + ic('folder') + 'Просмотр</button><button class="btn dark" data-a="dl">' + ic('dl') + 'Скачать</button>' +
-        '<button class="btn blue" data-a="restore">' + ic('ul') + 'Восстановить</button><button class="btn red" data-a="del">' + ic('trash') + 'Удалить</button></div></td></tr>').join('');
+        '<td>' + fmtSize(b.size) + '</td><td>' + SRC_T[b.source] + '</td><td>' + (b.scope ? '<span class="scope" title="' + esc(b.scope.map(x => x === '/' ? T('backups.rootFiles') : x).join(', ')) + '">' + esc(T('backups.partial', { list: b.scope.map(x => x === '/' ? T('backups.root') : x).join(', ') })) + '</span> ' : '') + esc(b.note || '') + '</td>' +
+        '<td><div class="acts"><button class="btn dark" data-a="view">' + ic('folder') + T('backups.m.09') + '</button><button class="btn dark" data-a="dl">' + ic('dl') + T('backups.m.10') + '</button>' +
+        '<button class="btn blue" data-a="restore">' + ic('ul') + T('backups.m.11') + '</button><button class="btn red" data-a="del">' + ic('trash') + T('backups.m.12') + '</button></div></td></tr>').join('');
     $('#b-empty').style.display = list.length ? 'none' : 'block';
-    $('#b-meta').textContent = 'бэкапов: ' + list.length + ' · список обновлён ' + ago(store.refreshedAt);
+    $('#b-meta').textContent = T('backups.meta', { n: list.length, ago: ago(store.refreshedAt) });
     const last = list[0];
-    $('#j-meta').textContent = last ? 'последний бэкап ' + ago(last.created) : '';
+    $('#j-meta').textContent = last ? T('backups.lastBackup', { ago: ago(last.created) }) : '';
 }
 function renderJobs() {
     const list = store.jobs.slice().sort((a, b) => b.when - a.when);
     $('#j-rows').innerHTML = list.map(j => '<tr><td class="mono">' + fmtDT(new Date(j.when)) + '</td><td>' + JOB_T[j.type] + '</td><td>' + SRC_T[j.src] + '</td>' +
-        '<td><span class="badge ' + j.st + '">' + JOB_ST[j.st] + '</span></td><td>' + esc(j.result || '') + '</td><td>' + esc(j.who) + '</td></tr>').join('');
+        '<td><span class="badge ' + j.st + '">' + JOB_ST[j.st] + '</span></td><td>' + esc(j.result || '') + '</td><td>' + esc(whoText(j.who)) + '</td></tr>').join('');
     $('#j-empty').style.display = list.length ? 'none' : 'flex';
     $('#j-rows').closest('table').style.display = list.length ? '' : 'none';
 }
@@ -246,16 +249,16 @@ const radio = (name, val, label, small, on, dis) => '<label class="cb"><input ty
 function openCreate() {
     if (guardBusy()) return;
     const run = store.running;
-    showModal(head('Создать бэкап') + '<div class="mb">' +
-        (run ? '<div class="warn">' + ic('warn') + '<div><b>Сервер запущен</b>Файлы, которые сервер пишет во время копирования, могут оказаться неконсистентными (например, база данных или сохранение мира в процессе записи). Перед копированием панель выполнит <span class="mono">server.save</span>. Для полностью целостного бэкапа остановите сервер или продолжайте, если вас это устраивает.</div></div>' +
-            checkbox('c-force', 'Всё равно создать бэкап', '', false) : '') +
-        '<div class="fld"><label>Что копировать</label><div class="scopes">' +
-        radio('c-scope', 'all', 'Весь сервер', 'Папка сервера целиком (с учётом исключений из настроек бэкапов).', true) +
-        radio('c-scope', 'oxide', 'Только Oxide', 'Папка <span class="mono">oxide</span>: плагины, конфиги, данные и языки.', false) +
-        radio('c-scope', 'custom', 'Выбрать папки', 'Отметьте папки, которые нужно сохранить.', false) +
+    showModal(head(T('backups.m.03')) + '<div class="mb">' +
+        (run ? '<div class="warn">' + ic('warn') + '<div>' + TH('backups.runWarn') + '</div></div>' +
+            checkbox('c-force', T('backups.m.13'), '', false) : '') +
+        '<div class="fld"><label>' + T('backups.m.14') + '</label><div class="scopes">' +
+        radio('c-scope', 'all', T('backups.m.15'), T('backups.m.16'), true) +
+        radio('c-scope', 'oxide', T('backups.m.17'), TH('backups.scopeOxide'), false) +
+        radio('c-scope', 'custom', T('backups.m.18'), T('backups.m.19'), false) +
         '</div><div class="ctree" id="c-tree" hidden></div></div>' +
-        '<div class="fld"><label>Заметка (необязательно)</label><div class="cnt"><input type="text" id="c-note" maxlength="64" placeholder="например, «перед обновлением»"><span id="c-cnt">0 / 64</span></div></div>' +
-        '<div class="err" id="c-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="c-no">Отмена</button><button type="button" id="c-ok"' + (run ? ' disabled' : '') + '>Создать бэкап</button></div>');
+        '<div class="fld"><label>' + T('backups.m.20') + '</label><div class="cnt"><input type="text" id="c-note" maxlength="64" placeholder="' + T('backups.notePh') + '"><span id="c-cnt">0 / 64</span></div></div>' +
+        '<div class="err" id="c-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="c-no">' + T('backups.m.21') + '</button><button type="button" id="c-ok"' + (run ? ' disabled' : '') + '>' + T('backups.m.03') + '</button></div>');
     const note = $('#c-note');
     note.oninput = () => { $('#c-cnt').textContent = note.value.length + ' / 64'; };
     if (run) $('#c-force').onchange = e => { $('#c-ok').disabled = !e.target.checked; };
@@ -267,14 +270,14 @@ function openCreate() {
         '<label class="cb"><input type="checkbox" data-p="' + esc(path) + '"><span class="bx">' + ic('check') + '</span><span class="mono">' + esc(name) + '</span></label></div>';
     function drawTree() {
         const host = $('#c-tree');
-        if (!tree) { host.innerHTML = '<div class="sub">Загрузка списка папок…</div>'; return; }
+        if (!tree) { host.innerHTML = '<div class="sub">' + T('backups.m.23') + '</div>'; return; }
         let h = '';
         for (const d of tree.dirs) {
             h += nodeRow(d.path, d.name + '/', 0, d.children.length);
             if (d.children.length) h += '<div class="kids" data-k="' + esc(d.path) + '" hidden>' + d.children.map(c => nodeRow(c.path, c.name + '/', 1, 0)).join('') + '</div>';
         }
-        if (tree.rootFiles) h += nodeRow('/', 'файлы в корне сервера (' + tree.rootFiles + ')', 0, 0);
-        host.innerHTML = h || '<div class="sub">В папке сервера нет подпапок.</div>';
+        if (tree.rootFiles) h += nodeRow('/', T('backups.treeRoot', { n: tree.rootFiles }), 0, 0);
+        host.innerHTML = h || '<div class="sub">' + T('backups.m.24') + '</div>';
         host.querySelectorAll('.tx[data-x]').forEach(b => b.onclick = () => { const k = host.querySelector('.kids[data-k="' + CSS.escape(b.dataset.x) + '"]'); k.hidden = !k.hidden; b.classList.toggle('open', !k.hidden); });
         host.querySelectorAll('input[type=checkbox]').forEach(cb => cb.onchange = () => {
             const k = host.querySelector('.kids[data-k="' + CSS.escape(cb.dataset.p) + '"]');
@@ -301,10 +304,10 @@ function openCreate() {
         if (v === 'oxide') include = ['oxide'];
         else if (v === 'custom') {
             include = picked();
-            if (!include.length) { $('#c-err').textContent = 'Отметьте хотя бы одну папку.'; return; }
+            if (!include.length) { $('#c-err').textContent = T('backups.m.25'); return; }
         }
         $('#c-ok').disabled = true; $('#c-err').textContent = '';
-        try { await api('create', { note: note.value.trim(), force: run, include }); hideModal(); toast('Создание бэкапа запущено.'); load(); }
+        try { await api('create', { note: note.value.trim(), force: run, include }); hideModal(); toast(T('backups.m.26')); load(); }
         catch (e) { $('#c-err').textContent = e.message; $('#c-ok').disabled = false; }
     };
     note.focus();
@@ -314,23 +317,23 @@ function openCreate() {
 function openSettings() {
     if (guardBusy()) return;
     const st = store.settings;
-    showModal(head('Настройки бэкапов') + '<div class="mb">' +
-        '<div class="fld"><label>Папка хранения бэкапов</label><input type="text" id="s-dir" autocomplete="off" spellcheck="false"><div class="hint">Относительный путь считается от папки панели. Не указывайте папку внутри папки сервера — иначе бэкапы попали бы сами в себя.</div></div>' +
-        '<div><span class="lbl">Срок хранения</span><div class="hint" style="margin:-2px 0 10px">После каждого успешного бэкапа лишние удаляются. Пустое значение — не ограничивать.</div>' +
-        '<div class="grid4"><div class="fld"><label>Последних</label><div id="s-last"></div></div><div class="fld"><label>Дневных</label><div id="s-day"></div></div><div class="fld"><label>Недельных</label><div id="s-week"></div></div><div class="fld"><label>Месячных</label><div id="s-mon"></div></div></div></div>' +
-        '<div class="fld"><label>Исключить из бэкапа (по одному пути или маске на строку)</label><textarea id="s-ex" spellcheck="false" placeholder="oxide/logs&#10;*.log"></textarea><div class="hint">Пути указываются от папки сервера, например <span class="mono">oxide/logs</span> или <span class="mono">*.log</span>. Исключённые файлы не удаляются и при восстановлении в режиме «точная копия».</div></div>' +
-        checkbox('s-exact', 'Режим восстановления по умолчанию: точная копия', 'Предвыбирает «Точная копия» в диалоге восстановления (лишние файлы будут удалены).', st.exact) +
-        '<div class="hint">Автоматические бэкапы по расписанию настраиваются во вкладке «Планировщик задач»: создайте задание с командой «Бэкап».</div>' +
-        '<div class="err" id="s-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="s-no">Отмена</button><button type="button" id="s-ok">Сохранить</button></div>');
+    showModal(head(T('backups.m.27')) + '<div class="mb">' +
+        '<div class="fld"><label>' + T('backups.m.28') + '</label><input type="text" id="s-dir" autocomplete="off" spellcheck="false"><div class="hint">' + T('backups.dirHint') + '</div></div>' +
+        '<div><span class="lbl">' + T('backups.m.29') + '</span><div class="hint" style="margin:-2px 0 10px">' + T('backups.m.30') + '</div>' +
+        '<div class="grid4"><div class="fld"><label>' + T('backups.m.31') + '</label><div id="s-last"></div></div><div class="fld"><label>' + T('backups.m.32') + '</label><div id="s-day"></div></div><div class="fld"><label>' + T('backups.m.33') + '</label><div id="s-week"></div></div><div class="fld"><label>' + T('backups.m.34') + '</label><div id="s-mon"></div></div></div></div>' +
+        '<div class="fld"><label>' + T('backups.m.35') + '</label><textarea id="s-ex" spellcheck="false" placeholder="oxide/logs&#10;*.log"></textarea><div class="hint">' + TH('backups.exHint') + '</div></div>' +
+        checkbox('s-exact', T('backups.m.36'), T('backups.m.37'), st.exact) +
+        '<div class="hint">' + T('backups.m.38') + '</div>' +
+        '<div class="err" id="s-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="s-no">' + T('backups.m.21') + '</button><button type="button" id="s-ok">' + T('backups.m.39') + '</button></div>');
     $('#s-dir').value = st.dir; $('#s-ex').value = st.exclude;
     const nl = NumOpt($('#s-last'), st.keepLast, 1), nd = NumOpt($('#s-day'), st.keepDaily, 1), nw = NumOpt($('#s-week'), st.keepWeekly, 1), nm = NumOpt($('#s-mon'), st.keepMonthly, 1);
     $('#s-no').onclick = hideModal;
     $('#s-ok').onclick = async () => {
         const dir = $('#s-dir').value.trim();
-        if (!dir) { $('#s-err').textContent = 'Укажите папку хранения бэкапов.'; return; }
+        if (!dir) { $('#s-err').textContent = T('backups.m.40'); return; }
         try {
             await api('settings', { settings: { dir, keepLast: nl.get(), keepDaily: nd.get(), keepWeekly: nw.get(), keepMonthly: nm.get(), exclude: $('#s-ex').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), exact: $('#s-exact').checked } });
-            hideModal(); toast('Настройки сохранены.'); load();
+            hideModal(); toast(T('backups.m.41')); load();
         } catch (e) { $('#s-err').textContent = e.message; }
     };
 }
@@ -338,11 +341,11 @@ function openSettings() {
 // ---- удаление и очистка ----
 function confirmDelete(b) {
     if (guardBusy()) return;
-    showModal(head('Удаление бэкапа') + '<div class="mb">Удалить бэкап <b>' + b.id + '</b> от ' + fmtDT(new Date(b.created)) + ' (' + fmtSize(b.size) + ')? Это действие нельзя отменить.<div class="err" id="d-err"></div></div>' +
-        '<div class="mf"><button class="btn ghost" type="button" id="d-no">Отмена</button><button class="btn red" type="button" id="d-yes">Удалить</button></div>', 'small');
+    showModal(head(T('backups.m.42')) + '<div class="mb">' + TH('backups.delText', { id: b.id, d: fmtDT(new Date(b.created)), size: fmtSize(b.size) }) + '<div class="err" id="d-err"></div></div>' +
+        '<div class="mf"><button class="btn ghost" type="button" id="d-no">' + T('backups.m.21') + '</button><button class="btn red" type="button" id="d-yes">' + T('backups.m.12') + '</button></div>', 'small');
     $('#d-no').onclick = hideModal; $('#d-no').focus();
     $('#d-yes').onclick = async () => {
-        try { await api('delete', { id: b.id }); hideModal(); toast('Бэкап удалён.'); load(); }
+        try { await api('delete', { id: b.id }); hideModal(); toast(T('backups.m.43')); load(); }
         catch (e) { $('#d-err').textContent = e.message; }
     };
 }
@@ -350,12 +353,12 @@ function toPrune() { return store.backups.filter(b => store.prune.includes(b.id)
 function confirmClean() {
     if (guardBusy()) return;
     const list = toPrune();
-    if (!list.length) { toast('Нечего очищать: все бэкапы укладываются в срок хранения.'); return; }
-    showModal(head('Очистка по сроку хранения') + '<div class="mb">Будет удалено бэкапов: <b>' + list.length + '</b> (' + fmtSize(list.reduce((s, b) => s + b.size, 0)) + '). Это действие нельзя отменить.<div class="err" id="d-err"></div></div>' +
-        '<div class="mf"><button class="btn ghost" type="button" id="d-no">Отмена</button><button class="btn red" type="button" id="d-yes">Удалить</button></div>', 'small');
+    if (!list.length) { toast(T('backups.m.44')); return; }
+    showModal(head(T('backups.m.45')) + '<div class="mb">' + TH('backups.cleanText', { n: list.length, size: fmtSize(list.reduce((s, b) => s + b.size, 0)) }) + '<div class="err" id="d-err"></div></div>' +
+        '<div class="mf"><button class="btn ghost" type="button" id="d-no">' + T('backups.m.21') + '</button><button class="btn red" type="button" id="d-yes">' + T('backups.m.12') + '</button></div>', 'small');
     $('#d-no').onclick = hideModal; $('#d-no').focus();
     $('#d-yes').onclick = async () => {
-        try { await api('clean', {}); hideModal(); toast('Очистка выполнена.'); load(); }
+        try { await api('clean', {}); hideModal(); toast(T('backups.m.46')); load(); }
         catch (e) { $('#d-err').textContent = e.message; }
     };
 }
@@ -363,8 +366,8 @@ function confirmClean() {
 // ---- просмотр ----
 function openView(b) {
     let path = [], tab = 'files', items = null, cmp = null, failed = '';
-    showModal(head('Бэкап ' + b.id + ' · ' + fmtDT(new Date(b.created))) + '<div class="mb"><div class="tabs"><div class="tab on" data-t="files">Файлы</div><div class="tab" data-t="cmp">Сравнить</div></div><div id="v-body"></div></div>' +
-        '<div class="mf"><button class="btn ghost" type="button" id="v-close">Закрыть</button></div>', 'wide');
+    showModal(head(T('backups.viewTitle', { id: b.id, d: fmtDT(new Date(b.created)) })) + '<div class="mb"><div class="tabs"><div class="tab on" data-t="files">' + T('backups.m.47') + '</div><div class="tab" data-t="cmp">' + T('backups.m.48') + '</div></div><div id="v-body"></div></div>' +
+        '<div class="mf"><button class="btn ghost" type="button" id="v-close">' + T('backups.m.49') + '</button></div>', 'wide');
     let seq = 0;
     const loadDir = async () => {
         const my = ++seq; items = null; failed = ''; draw();
@@ -382,21 +385,21 @@ function openView(b) {
         if (!body) return;
         if (failed) { body.innerHTML = '<div class="err" style="display:block">' + esc(failed) + '</div>'; return; }
         if (tab === 'cmp') {
-            if (!cmp) { body.innerHTML = '<div class="hint">Сравниваю с текущей папкой сервера…</div>'; return; }
-            body.innerHTML = '<div class="hint" style="margin-bottom:10px">Сравнение бэкапа с текущей папкой сервера' + (cmp.total > cmp.rows.length ? ' (показано ' + cmp.rows.length + ' из ' + cmp.total + ')' : '') + '.</div>' +
-                (cmp.rows.length ? '<div style="overflow-x:auto"><table class="htbl"><thead><tr><th>Состояние</th><th>Файл</th><th>В бэкапе</th><th>Сейчас</th></tr></thead><tbody>' +
-                cmp.rows.map(r => '<tr><td>' + { ch: '<span class="st-ch">изменён</span>', rm: '<span class="st-rm">удалён после бэкапа</span>', ad: '<span class="st-ad">новый (нет в бэкапе)</span>' }[r[0]] + '</td><td class="mono">' + esc(r[1]) + '</td><td>' + (r[2] === null ? '—' : fmtSize(r[2])) + '</td><td>' + (r[3] === null ? '—' : fmtSize(r[3])) + '</td></tr>').join('') + '</tbody></table></div>'
-                : '<div class="hint">Различий нет: папка сервера совпадает с бэкапом.</div>');
+            if (!cmp) { body.innerHTML = '<div class="hint">' + T('backups.m.50') + '</div>'; return; }
+            body.innerHTML = '<div class="hint" style="margin-bottom:10px">' + T('backups.cmpIntro') + (cmp.total > cmp.rows.length ? ' ' + T('backups.cmpShown', { n: cmp.rows.length, total: cmp.total }) : '') + '.</div>' +
+                (cmp.rows.length ? '<div style="overflow-x:auto"><table class="htbl"><thead><tr><th>' + T('backups.m.51') + '</th><th>' + T('backups.m.52') + '</th><th>' + T('backups.m.53') + '</th><th>' + T('backups.m.54') + '</th></tr></thead><tbody>' +
+                cmp.rows.map(r => '<tr><td>' + { ch: '<span class="st-ch">' + T('backups.cmp.ch') + '</span>', rm: '<span class="st-rm">' + T('backups.cmp.rm') + '</span>', ad: '<span class="st-ad">' + T('backups.cmp.ad') + '</span>' }[r[0]] + '</td><td class="mono">' + esc(r[1]) + '</td><td>' + (r[2] === null ? '—' : fmtSize(r[2])) + '</td><td>' + (r[3] === null ? '—' : fmtSize(r[3])) + '</td></tr>').join('') + '</tbody></table></div>'
+                : '<div class="hint">' + T('backups.m.55') + '</div>');
             return;
         }
         const crumbs = '<div class="crumbs"><button data-p="-1">/</button>' + path.map((p, i) => '<span class="sep">›</span><button data-p="' + i + '">' + esc(p) + '</button>').join('') + '</div>';
-        if (!items) { body.innerHTML = crumbs + '<div class="hint" style="margin-top:8px">Загрузка…</div>'; return; }
+        if (!items) { body.innerHTML = crumbs + '<div class="hint" style="margin-top:8px">' + T('backups.m.56') + '</div>'; return; }
         const rows = items.slice().sort((x, y) => (!!y.d - !!x.d) || x.n.localeCompare(y.n, 'ru'));
         body.innerHTML = crumbs +
-            '<div style="overflow-x:auto;margin-top:8px"><table class="htbl"><thead><tr><th>Имя</th><th>Размер</th><th>Изменён</th>' + (store.perms ? '<th>Права</th>' : '') + '<th style="text-align:right">Действия</th></tr></thead><tbody>' +
+            '<div style="overflow-x:auto;margin-top:8px"><table class="htbl"><thead><tr><th>' + T('backups.m.57') + '</th><th>' + T('backups.m.58') + '</th><th>' + T('backups.m.59') + '</th>' + (store.perms ? '<th>' + T('backups.m.60') + '</th>' : '') + '<th style="text-align:right">' + T('backups.m.61') + '</th></tr></thead><tbody>' +
             rows.map(x => '<tr><td><span class="fn ' + (x.d ? 'dir' : 'file') + '"' + (x.d ? ' data-d="' + esc(x.n) + '"' : '') + '>' + ic(x.d ? 'folder' : 'file') + esc(x.n) + '</span></td><td>' + fmtSize(x.s) + '</td><td class="mono">' + (x.m ? fmtDT(new Date(x.m)) : '—') + '</td>' +
-                (store.perms ? '<td class="mono" style="color:var(--text-muted)">' + esc(x.p || '') + '</td>' : '') + '<td style="text-align:right"><button class="btn blue sm-ghost" data-r="' + esc(x.n) + '">' + ic('ul') + 'Восстановить</button></td></tr>').join('') + '</tbody></table></div>' +
-            (rows.length ? '' : '<div class="hint" style="margin-top:8px">Папка пуста.</div>');
+                (store.perms ? '<td class="mono" style="color:var(--text-muted)">' + esc(x.p || '') + '</td>' : '') + '<td style="text-align:right"><button class="btn blue sm-ghost" data-r="' + esc(x.n) + '">' + ic('ul') + T('backups.m.11') + '</button></td></tr>').join('') + '</tbody></table></div>' +
+            (rows.length ? '' : '<div class="hint" style="margin-top:8px">' + T('backups.m.62') + '</div>');
     };
     loadDir();
     ov.querySelector('.tabs').addEventListener('click', e => { const t = e.target.closest('.tab'); if (!t) return; tab = t.dataset.t; ov.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t)); if (tab === 'cmp') { draw(); loadCmp(); } else draw(); });
@@ -412,25 +415,25 @@ function openView(b) {
 function openRestore(b, o) {
     if (guardBusy()) return;
     const run = store.running, sub = o.sub || '';
-    showModal(head(sub ? 'Восстановить из бэкапа: ' + esc(sub) : 'Восстановить бэкап') + '<div class="mb">' +
-        '<div class="hint" style="margin:0">Бэкап <span class="mono" style="color:#fff">' + b.id + '</span> · ' + fmtDT(new Date(b.created)) + ' · ' + fmtSize(b.size) + '</div>' +
-        '<div>' + (sub ? 'Выбранный файл или папка из бэкапа будут записаны обратно в папку сервера.' : 'Файлы из бэкапа будут записаны обратно в папку сервера.') + '</div>' +
-        (run ? '<div class="warn">' + ic('warn') + '<div>Сервер запущен: на время восстановления он будет остановлен и запущен снова по завершении — в том числе если восстановление завершится ошибкой.</div></div>' : '') +
-        '<div><span class="lbl">Режим</span><div class="radios">' +
-        '<label class="radio"><input type="radio" name="mode" value="merge"><span class="dot"></span><span>Слияние<div class="hint" style="margin:2px 0 0">Файлы из бэкапа перезаписывают текущие; файлы, созданные после бэкапа, сохраняются.</div></span></label>' +
-        '<label class="radio"><input type="radio" name="mode" value="exact"><span class="dot"></span><span>Точная копия<div class="hint" style="margin:2px 0 0">' + (sub ? 'Выбранный путь станет точной копией бэкапа: файлов, которых в нём нет, не останется.' : 'Папка сервера станет точной копией бэкапа: файлы, которых в нём нет, будут удалены.') + '</div></span></label></div></div>' +
-        (sub ? '' : '<div class="fld"><label>Только подкаталог (необязательно)</label><input type="text" id="r-sub" placeholder="oxide/data" autocomplete="off" spellcheck="false"><div class="hint">Относительно папки сервера. Пусто — восстановить всё.</div></div>') +
-        '<div><button class="btn ghost" type="button" id="r-prev">' + ic('eye') + 'Показать изменения</button></div><div id="r-dry"></div>' +
-        '</div><div class="mf"><button class="btn ghost" type="button" id="r-no">Отмена</button><button class="btn red" type="button" id="r-ok">Восстановить…</button></div>');
+    showModal(head(sub ? T('backups.restFrom', { sub }) : T('backups.restTitle')) + '<div class="mb">' +
+        '<div class="hint" style="margin:0">' + T('backups.m.63') + ' <span class="mono" style="color:#fff">' + b.id + '</span> · ' + fmtDT(new Date(b.created)) + ' · ' + fmtSize(b.size) + '</div>' +
+        '<div>' + T(sub ? 'backups.restSelHint' : 'backups.restAllHint') + '</div>' +
+        (run ? '<div class="warn">' + ic('warn') + '<div>' + T('backups.restRunWarn') + '</div></div>' : '') +
+        '<div><span class="lbl">' + T('backups.m.64') + '</span><div class="radios">' +
+        '<label class="radio"><input type="radio" name="mode" value="merge"><span class="dot"></span><span>' + T('backups.m.65') + '<div class="hint" style="margin:2px 0 0">' + T('backups.m.66') + '</div></span></label>' +
+        '<label class="radio"><input type="radio" name="mode" value="exact"><span class="dot"></span><span>' + T('backups.m.67') + '<div class="hint" style="margin:2px 0 0">' + T(sub ? 'backups.exactSel' : 'backups.exactAll') + '</div></span></label></div></div>' +
+        (sub ? '' : '<div class="fld"><label>' + T('backups.m.68') + '</label><input type="text" id="r-sub" placeholder="oxide/data" autocomplete="off" spellcheck="false"><div class="hint">' + T('backups.subHint') + '</div></div>') +
+        '<div><button class="btn ghost" type="button" id="r-prev">' + ic('eye') + T('backups.m.69') + '</button></div><div id="r-dry"></div>' +
+        '</div><div class="mf"><button class="btn ghost" type="button" id="r-no">' + T('backups.m.21') + '</button><button class="btn red" type="button" id="r-ok">' + T('backups.m.70') + '</button></div>');
     ov.querySelector('input[name=mode][value=' + (o.mode || (store.settings.exact ? 'exact' : 'merge')) + ']').checked = true;
     if (o.subInput) $('#r-sub').value = o.subInput;
     const mode = () => ov.querySelector('input[name=mode]:checked').value;
     const subVal = () => (sub || ($('#r-sub') ? $('#r-sub').value.trim().replace(/^\/+|\/+$/g, '') : ''));
     $('#r-prev').onclick = async () => {
-        $('#r-dry').innerHTML = '<div class="hint">Считаю…</div>';
+        $('#r-dry').innerHTML = '<div class="hint">' + T('backups.m.71') + '</div>';
         try {
             const r = await api('restore-preview', { id: b.id, sub: subVal(), mode: mode() });
-            $('#r-dry').innerHTML = '<div class="box2"><h4>Пробный запуск</h4>будет записано файлов: ' + r.write + ' (' + fmtSize(r.bytes) + ')<br>будет удалено файлов: ' + r.del + '<br><span class="m">без изменений: ' + r.same + '</span>' + (subVal() ? '<br><span class="m">путь: ' + esc(subVal()) + '</span>' : '') + (r.links ? '<br><span class="m">символических ссылок пропущено: ' + r.links + '</span>' : '') + '</div>';
+            $('#r-dry').innerHTML = '<div class="box2"><h4>' + T('backups.dry.title') + '</h4>' + T('backups.dry.write', { n: r.write, size: fmtSize(r.bytes) }) + '<br>' + T('backups.dry.del', { n: r.del }) + '<br><span class="m">' + T('backups.dry.same', { n: r.same }) + '</span>' + (subVal() ? '<br><span class="m">' + esc(T('backups.dry.path', { p: subVal() })) + '</span>' : '') + (r.links ? '<br><span class="m">' + T('backups.dry.links', { n: r.links }) + '</span>' : '') + '</div>';
         } catch (e) { $('#r-dry').innerHTML = '<div class="err" style="display:block">' + esc(e.message) + '</div>'; }
     };
     $('#r-no').onclick = () => (o.back ? o.back() : hideModal());
@@ -438,20 +441,20 @@ function openRestore(b, o) {
 }
 function confirmRestore(b, o) {
     const run = store.running;
-    showModal(head('Подтвердите восстановление') + '<div class="mb">' +
-        '<div class="warn red">' + ic('warn') + '<div><b>Это опасная операция</b>Текущие файлы сервера ' + (o.sub ? '(<span class="mono">' + esc(o.sub) + '</span>) ' : '') + 'будут заменены файлами из бэкапа <span class="mono">' + b.id + '</span> от ' + fmtDT(new Date(b.created)) + '.' +
-        (o.mode === 'exact' ? ' Файлы, которых нет в бэкапе, будут <u>удалены безвозвратно</u>.' : ' Изменения, сделанные после этого бэкапа, в перезаписанных файлах будут потеряны.') + (run ? ' Сервер будет остановлен на время восстановления.' : '') + '</div></div>' +
-        checkbox('x-safe', 'Сначала создать бэкап текущего состояния', 'Рекомендуется: если что-то пойдёт не так, можно вернуться назад.', true) +
-        '<div class="fld"><label>Для подтверждения введите слово <b style="color:#fff">' + RESTORE_WORD + '</b></label><input type="text" id="x-word" class="typed" autocomplete="off" spellcheck="false"></div>' +
-        '<div class="err" id="x-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="x-back">Назад</button><button class="btn red" type="button" id="x-ok" disabled>Заменить файлы сервера</button></div>');
+    showModal(head(T('backups.m.72')) + '<div class="mb">' +
+        '<div class="warn red">' + ic('warn') + '<div><b>' + T('backups.danger') + '</b>' + TH(o.sub ? 'backups.dangerSub' : 'backups.dangerAll', { sub: o.sub || '', id: b.id, d: fmtDT(new Date(b.created)) }) +
+        ' ' + TH(o.mode === 'exact' ? 'backups.lossExact' : 'backups.lossMerge') + (run ? ' ' + T('backups.srvStop') : '') + '</div></div>' +
+        checkbox('x-safe', T('backups.m.73'), T('backups.m.74'), true) +
+        '<div class="fld"><label>' + TH('backups.typeWord', { word: RESTORE_WORD }).replace('<b>', '<b style="color:#fff">') + '</label><input type="text" id="x-word" class="typed" autocomplete="off" spellcheck="false"></div>' +
+        '<div class="err" id="x-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="x-back">' + T('backups.m.75') + '</button><button class="btn red" type="button" id="x-ok" disabled>' + T('backups.m.76') + '</button></div>');
     const w = $('#x-word');
     w.oninput = () => { $('#x-ok').disabled = w.value.trim().toUpperCase() !== RESTORE_WORD; };
     $('#x-back').onclick = o.back;
     $('#x-ok').onclick = async () => {
         $('#x-ok').disabled = true;
         try {
-            await api('restore', { id: b.id, sub: o.sub, mode: o.mode, safe: $('#x-safe').checked, confirm: RESTORE_WORD });
-            hideModal(); toast('Восстановление запущено.'); load();
+            await api('restore', { id: b.id, sub: o.sub, mode: o.mode, safe: $('#x-safe').checked, confirm: 'RESTORE' });
+            hideModal(); toast(T('backups.m.77')); load();
         } catch (e) { $('#x-err').textContent = e.message; $('#x-ok').disabled = false; }
     };
     w.focus();

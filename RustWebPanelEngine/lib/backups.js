@@ -9,6 +9,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { writeZip, ZipReader, readComment, safeParts } = require('./zip');
 const U = require('./util');
+const { tr, setLang } = require('./i18n');
 
 const isWin = process.platform === 'win32';
 const PREFIX = 'backup-';
@@ -30,10 +31,10 @@ const stamp = (d) => { const p = (n) => String(n).padStart(2, '0'); return d.get
 
 function fsMsg(e) {
     switch (e && e.code) {
-        case 'ENOSPC': return 'недостаточно места на диске';
-        case 'EACCES': case 'EPERM': return 'нет доступа (файл занят?): ' + (e.path || '');
-        case 'EBUSY': return 'файл занят другим процессом: ' + (e.path || '');
-        case 'ENOENT': return 'не найден файл или папка: ' + (e.path || '');
+        case 'ENOSPC': return tr('backups_server.enospc');
+        case 'EACCES': case 'EPERM': return tr('backups_server.eacces', { path: e.path || '' });
+        case 'EBUSY': return tr('backups_server.ebusy', { path: e.path || '' });
+        case 'ENOENT': return tr('backups_server.enoent', { path: e.path || '' });
     }
     return e && e.message ? e.message : String(e);
 }
@@ -91,13 +92,13 @@ class BackupManager {
             const st = this.db.getSetting('backups', null);
             if (st) this.settings = this._cleanSettings(Object.assign({}, DEFAULTS, st));
             this.jobs = this.db.loadBackupJobs().slice(-50);
-        } catch (e) { U.log('[бэкапы] не удалось прочитать базу: ' + e.message); }
-        for (const j of this.jobs) if (j.st === 'run') { j.st = 'err'; j.result = 'Прервано: панель была закрыта во время операции.'; }
+        } catch (e) { U.log(tr('backups_server.logRead', { msg: e.message })); }
+        for (const j of this.jobs) if (j.st === 'run') { j.st = 'err'; j.result = tr('backups_server.interrupted'); }
     }
     _flush() {
         try {
             this.db.tx(() => { this.db.setSetting('backups', this.settings); this.db.saveBackupJobs(this.jobs.slice(-50)); });
-        } catch (e) { U.log('[бэкапы] не удалось сохранить: ' + e.message); }
+        } catch (e) { U.log(tr('backups_server.logSave', { msg: e.message })); }
     }
     _cleanSettings(s) {
         const n = (v) => { v = parseInt(v, 10); return v >= 1 && v <= 9999 ? v : null; };
@@ -108,24 +109,24 @@ class BackupManager {
         };
     }
     setSettings(body) {
-        if (this.cur) throw new HttpErr(409, 'Сейчас выполняется другая операция с бэкапами.');
+        if (this.cur) throw new HttpErr(409, tr('backups_server.m01'));
         const s = this._cleanSettings(Object.assign({}, this.settings, body || {}));
         const sd = this.serverDir(true);
         const st = this.storeDir(s);
-        if (sd && inside(st, sd)) throw new HttpErr(400, 'Папка хранения не должна находиться внутри папки сервера — бэкапы попали бы сами в себя.');
-        if (sd && inside(sd, st)) throw new HttpErr(400, 'Папка сервера не должна находиться внутри папки хранения.');
+        if (sd && inside(st, sd)) throw new HttpErr(400, tr('backups_server.m02'));
+        if (sd && inside(sd, st)) throw new HttpErr(400, tr('backups_server.m03'));
         this.settings = s;
         this._flush();
         return s;
     }
     serverDir(soft) {
         const d = this.cfg.data.server.dir;
-        if (!d || !String(d).trim()) { if (soft) return null; throw new HttpErr(400, 'Не задана папка сервера (Настройки).'); }
+        if (!d || !String(d).trim()) { if (soft) return null; throw new HttpErr(400, tr('backups_server.m04')); }
         return norm(d);
     }
     storeDir(s) { return path.resolve(this.root, (s || this.settings).dir); }
     _addJob(type, src, st, result, who) {
-        const j = { id: crypto.randomBytes(4).toString('hex'), when: Date.now(), type, src, st, result: result || '', who: who || (src === 'schedule' ? 'Планировщик' : 'Вы') };
+        const j = { id: crypto.randomBytes(4).toString('hex'), when: Date.now(), type, src, st, result: result || '', who: who || (src === 'schedule' ? 'schedule' : 'you') };
         this.jobs.push(j); if (this.jobs.length > 50) this.jobs.shift();
         this._flush();
         return j;
@@ -160,9 +161,9 @@ class BackupManager {
         return out;
     }
     async _find(id) {
-        if (!/^[0-9a-f]{8}$/.test(String(id))) throw new HttpErr(400, 'Некорректный идентификатор бэкапа.');
+        if (!/^[0-9a-f]{8}$/.test(String(id))) throw new HttpErr(400, tr('backups_server.m05'));
         const b = (await this.list()).find(x => x.id === id);
-        if (!b) throw new HttpErr(404, 'Бэкап не найден.');
+        if (!b) throw new HttpErr(404, tr('backups_server.m06'));
         b.path = path.join(this.storeDir(), b.file);
         return b;
     }
@@ -223,19 +224,19 @@ class BackupManager {
         o = o || {};
         const src = SRC.includes(o.src) ? o.src : 'manual';
         const sd = this.serverDir();
-        if (!fs.existsSync(sd) || !fs.statSync(sd).isDirectory()) throw new HttpErr(400, 'Папка сервера не найдена: ' + sd);
+        if (!fs.existsSync(sd) || !fs.statSync(sd).isDirectory()) throw new HttpErr(400, tr('backups_server.noServerDir', { dir: sd }));
         const store = this.storeDir();
-        if (inside(store, sd)) throw new HttpErr(400, 'Папка хранения находится внутри папки сервера. Измените её в настройках бэкапов.');
+        if (inside(store, sd)) throw new HttpErr(400, tr('backups_server.m07'));
         const running = this.proc.state !== 'stopped';
-        if (running && !o.force && src === 'manual') throw new HttpErr(409, 'Сервер запущен: подтвердите создание бэкапа на работающем сервере.');
+        if (running && !o.force && src === 'manual') throw new HttpErr(409, tr('backups_server.m08'));
         // обновление сервера держит замок само и делает бэкап «изнутри» — тогда второй замок не берём
         const held = !!(o.internal && this.cur && this.cur.type === 'update');
         if (!held) await this._lock('create', o.wait);
-        const j = this._addJob('create', src, 'run', 'Подготовка…');
+        const j = this._addJob('create', src, 'run', tr('backups_server.m28'));
         const say = (t) => { this.cur.text = t; j.result = t; if (o.log) o.log(t); };
         try {
             const r = await this._create(sd, store, src, String(o.note || '').slice(0, 64), o.save !== false, say, o.extraExclude, cleanInclude(o.include));
-            this._finish(j, 'ok', 'Создан бэкап ' + r.id + ', ' + fmtSize(r.size) + (r.skipped.length ? ' (не удалось скопировать файлов: ' + r.skipped.length + ')' : ''));
+            this._finish(j, 'ok', tr('backups_server.created', { id: r.id, size: fmtSize(r.size), skipped: r.skipped.length ? tr('backups_server.createdSkipped', { n: r.skipped.length }) : '' }));
             if (o.log) o.log(j.result);
             await this._autoPrune(src === 'pre' || src === 'update' ? r.id : null);
             return r;
@@ -247,12 +248,12 @@ class BackupManager {
     }
     async _create(sd, store, src, note, save, say, extraExclude, include) {
         if (save && this.proc.state === 'running' && this.rcon && this.rcon.isOpen) {
-            say('Сохраняю мир (server.save)…');
+            say(tr('backups_server.m15'));
             try { await this.rcon.command('server.save', 30000); await wait(1500); } catch (e) { /* бэкап всё равно делаем */ }
         }
         await fsp.mkdir(store, { recursive: true });
         // место: нужно примерно столько же, сколько занимает папка сервера (сжатие обычно даёт запас)
-        say('Собираю список файлов…');
+        say(tr('backups_server.m16'));
         const exclude0 = compileExclude(this.settings.exclude + (extraExclude && extraExclude.length ? '\n' + extraExclude.join('\n') : ''));
         const exclude = include ? (rel, isDir) => exclude0(rel) || (isDir ? !incWalk(rel, include) : !incMatch(rel, include)) : exclude0;
         const list = [];
@@ -266,11 +267,11 @@ class BackupManager {
         const created = Date.now();
         const name = PREFIX + stamp(new Date(created)) + '-' + id + '.zip';
         const tmp = path.join(store, name + '.part');
-        say('Копирую файлы: 0 из ' + fmtSize(total) + '…');
+        say(tr('backups_server.copy0', { total: fmtSize(total) }));
         let r;
         try {
             r = await writeZip(tmp, list, {
-                level: 5, onProgress: (p) => say('Копирую файлы: ' + fmtSize(p.bytes) + ' из ' + fmtSize(total) + ' (' + p.files + ' файлов)'),
+                level: 5, onProgress: (p) => say(tr('backups_server.copyProg', { done: fmtSize(p.bytes), total: fmtSize(total), files: p.files })),
                 comment: (info) => JSON.stringify({ app: 'rust-webpanel', v: 1, id, created, source: src, note, scope: include || undefined, files: info.files, bytes: info.bytes, skipped: info.skipped.length + unreadable.length || undefined })
             });
             await fsp.rename(tmp, path.join(store, name));
@@ -283,26 +284,26 @@ class BackupManager {
             const list = await this.list();
             for (const b of this.prune(list)) { if (b.id === protectId) continue; await fsp.rm(path.join(this.storeDir(), b.file), { force: true }); }
             this.cache.clear();
-        } catch (e) { U.log('[бэкапы] очистка по сроку хранения: ' + e.message); }
+        } catch (e) { U.log(tr('backups_server.logPrune', { msg: e.message })); }
     }
 
     // ---- удаление и очистка ----
     async remove(id) {
         const b = await this._find(id);
         await this._lock('delete');
-        const j = this._addJob('delete', 'manual', 'run', 'Удаляю бэкап ' + id + '…');
-        try { await fsp.rm(b.path, { force: true }); this.cache.clear(); this._finish(j, 'ok', 'Удалён бэкап ' + id); }
+        const j = this._addJob('delete', 'manual', 'run', tr('backups_server.deleting', { id }));
+        try { await fsp.rm(b.path, { force: true }); this.cache.clear(); this._finish(j, 'ok', tr('backups_server.deleted', { id })); }
         catch (e) { this._finish(j, 'err', fsMsg(e)); throw new HttpErr(500, fsMsg(e)); }
         finally { this.cur = null; }
     }
     async clean() {
         await this._lock('clean');
-        const j = this._addJob('clean', 'manual', 'run', 'Очистка…');
+        const j = this._addJob('clean', 'manual', 'run', tr('backups_server.m29'));
         try {
             const old = this.prune(await this.list());
             for (const b of old) await fsp.rm(path.join(this.storeDir(), b.file), { force: true });
             this.cache.clear();
-            this._finish(j, 'ok', old.length ? 'Удалено бэкапов: ' + old.length : 'Нечего очищать');
+            this._finish(j, 'ok', old.length ? tr('backups_server.cleaned', { n: old.length }) : tr('backups_server.nothingClean'));
             return old.length;
         } catch (e) { this._finish(j, 'err', fsMsg(e)); throw new HttpErr(500, fsMsg(e)); }
         finally { this.cur = null; }
@@ -314,7 +315,7 @@ class BackupManager {
     async _lock(type, waitMs) {
         const until = Date.now() + (waitMs ? 6 * 3600e3 : 0);
         while (this.cur) {
-            if (Date.now() >= until) throw new HttpErr(409, 'Сейчас выполняется другая операция с бэкапами (' + ({ create: 'создание', restore: 'восстановление', delete: 'удаление', clean: 'очистка', update: 'обновление сервера' }[this.cur.type] || this.cur.type) + ').');
+            if (Date.now() >= until) throw new HttpErr(409, tr('backups_server.busyOp', { op: this.cur.type in { create: 1, restore: 1, delete: 1, clean: 1, update: 1 } ? tr('backups_server.op.' + this.cur.type) : this.cur.type }));
             await wait(1000);
         }
         this.cur = { type, started: Date.now(), text: '' };
@@ -328,7 +329,7 @@ class BackupManager {
     async ls(id, sub) {
         const b = await this._find(id);
         const parts = sub ? safeParts(sub) : [];
-        if (!parts) throw new HttpErr(400, 'Недопустимый путь.');
+        if (!parts) throw new HttpErr(400, tr('backups_server.m09'));
         const pre = parts.length ? parts.join('/') + '/' : '';
         const z = await this._open(b);
         try {
@@ -405,7 +406,7 @@ class BackupManager {
     // o: { id, sub, mode: 'merge'|'exact', safe, dry, src, log }
     _scope(sub) {
         const parts = sub ? safeParts(sub) : [];
-        if (!parts) throw new HttpErr(400, 'Недопустимый путь.');
+        if (!parts) throw new HttpErr(400, tr('backups_server.m09'));
         return parts.join('/');
     }
     async _plan(b, sd, scope, mode) {
@@ -425,7 +426,7 @@ class BackupManager {
             files.push({ rel, abs, e });
             names.add(rel);
         }
-        if (!files.length && !dirs.length) { await z.close(); throw new HttpErr(404, scope ? 'В бэкапе нет такого файла или папки: ' + scope : 'Бэкап пуст.'); }
+        if (!files.length && !dirs.length) { await z.close(); throw new HttpErr(404, scope ? tr('backups_server.noScope', { scope }) : tr('backups_server.empty')); }
         return { z, files, dirs, names, skippedLinks, bad };
     }
     async _extras(sd, scope, names, dirNames, inc) {
@@ -486,25 +487,25 @@ class BackupManager {
         const mode = o.mode === 'exact' ? 'exact' : 'merge';
         if (!fs.existsSync(sd)) { await fsp.mkdir(sd, { recursive: true }); }
         await this._lock('restore');
-        const label = 'Восстановление из бэкапа ' + b.id + (scope ? ' (' + scope + ')' : '') + (mode === 'exact' ? ', точная копия' : ', слияние');
+        const label = tr('backups_server.restoreLabel', { id: b.id, scope: scope ? ' (' + scope + ')' : '', mode: tr(mode === 'exact' ? 'backups_server.modeExact' : 'backups_server.modeMerge') });
         const j = this._addJob('restore', o.src || 'manual', 'run', label + '…');
         const say = (t) => { this.cur.text = t; j.result = t; if (o.log) o.log(t); };
         const wasRunning = this.proc.state !== 'stopped';
-        let stage = null, phase = 'подготовка', moved = 0;
+        let stage = null, phase = tr('backups_server.phase.prep'), moved = 0;
         // от текущего состояния «pre»-бэкап создаёт отдельная операция: освобождаем замок на время
         try {
             if (o.safe) {
                 this.cur = null;
-                try { phase = 'бэкап текущего состояния'; await this.create({ src: 'pre', note: 'перед восстановлением ' + b.id, force: true, save: true, wait: true }); }
+                try { phase = tr('backups_server.m22'); await this.create({ src: 'pre', note: tr('backups_server.noteBefore', { id: b.id }), force: true, save: true, wait: true }); }
                 finally { await this._lock('restore', true); }
                 this.cur.text = '';
             }
-            phase = 'проверка архива';
-            say('Проверяю архив…');
+            phase = tr('backups_server.m23');
+            say(tr('backups_server.m17'));
             const plan = await this._plan(b, sd, scope, mode);
             try {
                 // 1) распаковка во временную папку внутри папки сервера (тот же диск): испорченный архив сервер не затронет
-                phase = 'распаковка';
+                phase = tr('backups_server.m24');
                 stage = path.join(sd, STAGE + b.id);
                 await fsp.rm(stage, { recursive: true, force: true });
                 await fsp.mkdir(stage, { recursive: true });
@@ -517,18 +518,18 @@ class BackupManager {
                     if (f.e.mtime) { const t = new Date(f.e.mtime); await fsp.utimes(dst, t, t).catch(() => {}); }
                     if (!isWin && f.e.mode !== null) await fsp.chmod(dst, f.e.mode || 0o644).catch(() => {});
                     done += f.e.usize;
-                    if (this.cur) say('Распаковываю: ' + fmtSize(done) + ' из ' + fmtSize(total));
+                    if (this.cur) say(tr('backups_server.unpacking', { done: fmtSize(done), total: fmtSize(total) }));
                 }
                 // 2) остановка сервера
                 if (wasRunning) {
-                    phase = 'остановка сервера';
-                    say('Останавливаю сервер…');
+                    phase = tr('backups_server.m25');
+                    say(tr('backups_server.m18'));
                     await this.proc.stop({ save: false });
-                    if (this.proc.state !== 'stopped') throw new Error('сервер не остановился');
+                    if (this.proc.state !== 'stopped') throw new Error(tr('backups_server.m21'));
                 }
                 // 3) замена файлов
-                phase = 'замена файлов';
-                say('Заменяю файлы сервера…');
+                phase = tr('backups_server.m26');
+                say(tr('backups_server.m19'));
                 for (const d of plan.dirs) await fsp.mkdir(d.abs, { recursive: true });
                 for (const f of plan.files) {
                     await fsp.mkdir(path.dirname(f.abs), { recursive: true });
@@ -540,17 +541,17 @@ class BackupManager {
                 }
                 let deleted = 0;
                 if (mode === 'exact') {
-                    phase = 'удаление лишних файлов';
-                    say('Удаляю файлы, которых нет в бэкапе…');
+                    phase = tr('backups_server.m27');
+                    say(tr('backups_server.m20'));
                     const extra = await this._extras(sd, scope, plan.names, new Set(plan.dirs.map(d => d.rel)), b.scope);
                     for (const x of extra.filter(x => !x.dir)) { await fsp.rm(x.abs, { force: true }); deleted++; }
                     for (const x of extra.filter(x => x.dir)) await fsp.rmdir(x.abs).catch(() => {});
                 }
-                this._finish(j, 'ok', label + ': записано файлов ' + moved + (mode === 'exact' ? ', удалено ' + deleted : ''));
+                this._finish(j, 'ok', tr('backups_server.restored', { label, moved, deleted: mode === 'exact' ? tr('backups_server.restoredDel', { n: deleted }) : '' }));
             } finally { await plan.z.close(); }
         } catch (e) {
             const m = (e instanceof HttpErr ? e.message : fsMsg(e));
-            this._finish(j, 'err', 'Ошибка на этапе «' + phase + '»: ' + m + (moved ? ' (уже заменено файлов: ' + moved + ')' : ''));
+            this._finish(j, 'err', tr('backups_server.phaseErr', { phase, msg: m, moved: moved ? tr('backups_server.phaseErrMoved', { n: moved }) : '' }));
             if (o.log) o.log(j.result);
             await this._cleanup(stage);
             await this._restartIf(wasRunning, j);
@@ -575,7 +576,7 @@ class BackupManager {
         if (!was || this.proc.state !== 'stopped') { this.cur = null; return null; }
         const r = this.proc.start(true);
         this.cur = null;
-        if (!r.ok) { j.result += ' Сервер не удалось запустить: ' + (r.error || '?'); j.st = 'err'; this._flush(); return r.error || 'ошибка'; }
+        if (!r.ok) { j.result += ' ' + tr('backups_server.startFail', { msg: r.error || '?' }); j.st = 'err'; this._flush(); return r.error || tr('backups_server.errWord'); }
         return null;
     }
 
@@ -595,6 +596,7 @@ class BackupManager {
 
     // ---- HTTP ----
     async handle(req, res) {
+        setLang(req.headers['x-lang']);
         const json = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
         try {
             const u = new URL(req.url, 'http://localhost');
@@ -605,21 +607,21 @@ class BackupManager {
                 if (op === 'ls') return json(200, { ok: true, items: await this.ls(u.searchParams.get('id'), u.searchParams.get('path') || '') });
                 if (op === 'compare') return json(200, Object.assign({ ok: true }, await this.compare(u.searchParams.get('id'))));
                 if (op === 'download') return await this.download(req, res, u.searchParams.get('id'));
-                throw new HttpErr(404, 'Неизвестная операция.');
+                throw new HttpErr(404, tr('backups_server.m10'));
             }
-            if (req.method !== 'POST') throw new HttpErr(405, 'Метод не поддерживается.');
+            if (req.method !== 'POST') throw new HttpErr(405, tr('backups_server.m11'));
             if (req.headers['x-panel'] !== '1') throw new HttpErr(403, 'Forbidden');
             const body = await new Promise((resolve, reject) => {
                 let n = 0; const ch = [];
-                req.on('data', c => { n += c.length; if (n > 256 * 1024) { reject(new HttpErr(413, 'Слишком большой запрос.')); req.destroy(); } else ch.push(c); });
-                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, 'Некорректный запрос.')); } });
+                req.on('data', c => { n += c.length; if (n > 256 * 1024) { reject(new HttpErr(413, tr('backups_server.m12'))); req.destroy(); } else ch.push(c); });
+                req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || '{}')); } catch (e) { reject(new HttpErr(400, tr('backups_server.m13'))); } });
                 req.on('error', reject);
             });
             // долгие операции запускаются в фоне; клиент следит за ходом через /state
-            const bg = (p) => { p.catch(e => U.log('[бэкапы] ' + (e && e.message))); };
+            const bg = (p) => { p.catch(e => U.log(tr('backups_server.logGeneric', { msg: String(e && e.message) }))); };
             if (op === 'settings') return json(200, { ok: true, settings: this.setSettings(body.settings) });
             if (op === 'create') {
-                if (this.cur) throw new HttpErr(409, 'Сейчас выполняется другая операция с бэкапами.');
+                if (this.cur) throw new HttpErr(409, tr('backups_server.m01'));
                 this.serverDir();
                 bg(this.create({ src: 'manual', note: body.note, force: !!body.force, include: body.include }));
                 await wait(50);
@@ -629,16 +631,16 @@ class BackupManager {
             if (op === 'clean') return json(200, { ok: true, removed: await this.clean() });
             if (op === 'restore-preview') return json(200, await this.restorePreview(body));
             if (op === 'restore') {
-                if (this.cur) throw new HttpErr(409, 'Сейчас выполняется другая операция с бэкапами.');
-                if (body.confirm !== 'ВОССТАНОВИТЬ') throw new HttpErr(400, 'Нет подтверждения восстановления.');
+                if (this.cur) throw new HttpErr(409, tr('backups_server.m01'));
+                if (body.confirm !== 'RESTORE' && body.confirm !== 'ВОССТАНОВИТЬ') throw new HttpErr(400, tr('backups_server.m14'));
                 await this._find(body.id); this._scope(body.sub);
                 bg(this.restore({ id: body.id, sub: body.sub, mode: body.mode, safe: !!body.safe }));
                 await wait(50);
                 return json(200, { ok: true });
             }
-            throw new HttpErr(404, 'Неизвестная операция.');
+            throw new HttpErr(404, tr('backups_server.m10'));
         } catch (e) {
-            const err = e instanceof HttpErr ? e : new HttpErr(500, 'Ошибка: ' + (e && e.message));
+            const err = e instanceof HttpErr ? e : new HttpErr(500, tr('backups_server.error', { msg: String(e && e.message) }));
             if (res.headersSent) { res.destroy(); return; }
             json(err.code, { ok: false, error: err.message });
         }
@@ -646,10 +648,10 @@ class BackupManager {
 }
 
 function fmtSize(b) {
-    if (b < 1024) return b + ' Б';
-    const u = ['КБ', 'МБ', 'ГБ', 'ТБ']; let v = b / 1024, i = 0;
+    if (b < 1024) return b + ' ' + tr('backups_server.unit.b');
+    const u = [tr('backups_server.unit.kb'), tr('backups_server.unit.mb'), tr('backups_server.unit.gb'), tr('backups_server.unit.tb')]; let v = b / 1024, i = 0;
     while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
-    return v.toFixed(1).replace('.', ',').replace(/,0$/, '') + ' ' + u[i];
+    return new Intl.NumberFormat(tr('backups_server.locale'), { maximumFractionDigits: 1, useGrouping: false }).format(v) + ' ' + u[i];
 }
 function modeStr(m, dir) {
     let s = dir ? 'd' : '-';
