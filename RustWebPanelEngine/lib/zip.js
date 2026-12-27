@@ -7,6 +7,7 @@ const fsp = fs.promises;
 const zlib = require('zlib');
 const { Transform } = require('stream');
 const { pipeline } = require('stream/promises');
+const { tr } = require('./i18n');
 
 const U32 = 0xFFFFFFFF;
 
@@ -110,7 +111,7 @@ async function writeZip(outPath, list, opts) {
                 try {
                     for await (const chunk of deflateFile(e.abs, level, st, (n) => progress(n))) { await wr(chunk); csize += chunk.length; }
                     usize = st.n; crc = st.crc;
-                    if (usize >= U32 && !big) throw new Error('файл вырос во время копирования');
+                    if (usize >= U32 && !big) throw new Error(tr('core_server.zip.grew'));
                 } catch (err) {
                     off = hOff;                                 // откатываем запись этого файла: следующая запись перекроет его
                     skipped.push(e.rel);
@@ -215,14 +216,14 @@ async function readAt(fh, pos, len) {
     let got = 0;
     while (got < len) {
         const r = await fh.read(b, got, len - got, pos + got);
-        if (!r.bytesRead) throw new Error('Архив повреждён или обрезан.');
+        if (!r.bytesRead) throw new Error(tr('core_server.zip.broken'));
         got += r.bytesRead;
     }
     return b;
 }
 
 async function readEocd(fh, size) {
-    if (size < 22) throw new Error('Это не ZIP-архив.');
+    if (size < 22) throw new Error(tr('core_server.zip.notZip'));
     const tailLen = Math.min(size, 65535 + 22 + 20);
     const tail = await readAt(fh, size - tailLen, tailLen);
     let e = -1;
@@ -233,17 +234,17 @@ async function readEocd(fh, size) {
         e = i;
         if (i + 22 + cl === tailLen) break;
     }
-    if (e < 0) throw new Error('Это не ZIP-архив или он повреждён.');
+    if (e < 0) throw new Error(tr('core_server.zip.notZip2'));
     const cl = tail.readUInt16LE(e + 20);
     const comment = tail.subarray(e + 22, e + 22 + cl).toString('utf8');
     let total = tail.readUInt16LE(e + 10), cdSize = tail.readUInt32LE(e + 12), cdOff = tail.readUInt32LE(e + 16);
     if (total === 0xFFFF || cdSize === U32 || cdOff === U32) {
         const lpos = size - tailLen + e - 20;
-        if (lpos < 0) throw new Error('ZIP64: не найден указатель на оглавление.');
+        if (lpos < 0) throw new Error(tr('core_server.zip.z64ptr'));
         const loc = await readAt(fh, lpos, 20);
-        if (loc.readUInt32LE(0) !== 0x07064b50) throw new Error('ZIP64: не найден указатель на оглавление.');
+        if (loc.readUInt32LE(0) !== 0x07064b50) throw new Error(tr('core_server.zip.z64ptr'));
         const rec = await readAt(fh, Number(loc.readBigUInt64LE(8)), 56);
-        if (rec.readUInt32LE(0) !== 0x06064b50) throw new Error('ZIP64: оглавление повреждено.');
+        if (rec.readUInt32LE(0) !== 0x06064b50) throw new Error(tr('core_server.zip.z64dir'));
         total = Number(rec.readBigUInt64LE(32)); cdSize = Number(rec.readBigUInt64LE(40)); cdOff = Number(rec.readBigUInt64LE(48));
     }
     return { comment, total, cdSize, cdOff };
@@ -259,7 +260,7 @@ function parseCentral(cd, total) {
         const nl = cd.readUInt16LE(p + 28), xl = cd.readUInt16LE(p + 30), cl = cd.readUInt16LE(p + 32);
         const ext = cd.readUInt32LE(p + 38);
         let off = cd.readUInt32LE(p + 42);
-        if (p + 46 + nl + xl + cl > cd.length) throw new Error('Оглавление архива повреждено.');
+        if (p + 46 + nl + xl + cl > cd.length) throw new Error(tr('core_server.zip.dirBroken'));
         const name = decodeName(cd.subarray(p + 46, p + 46 + nl), !!(flags & 0x0800));
         let x = p + 46 + nl;
         const xe = x + xl;
@@ -282,7 +283,7 @@ function parseCentral(cd, total) {
             mode: unix ? (um & 0o777) : null, isLink: (um & 0o170000) === 0o120000
         });
     }
-    if (out.length !== total) throw new Error('Оглавление архива повреждено (не совпало число записей).');
+    if (out.length !== total) throw new Error(tr('core_server.zip.dirCount'));
     return out;
 }
 
@@ -294,7 +295,7 @@ class ZipReader {
         try {
             const st = await fh.stat();
             const eo = await readEocd(fh, st.size);
-            if (eo.cdSize > (1 << 30) || eo.total > 2000000) throw new Error('Оглавление архива слишком большое.');
+            if (eo.cdSize > (1 << 30) || eo.total > 2000000) throw new Error(tr('core_server.zip.dirBig'));
             const cd = eo.cdSize ? await readAt(fh, eo.cdOff, eo.cdSize) : Buffer.alloc(0);
             return new ZipReader(file, fh, parseCentral(cd, eo.total), eo.comment, st.size);
         } catch (e) { await fh.close(); throw e; }
@@ -302,22 +303,22 @@ class ZipReader {
 
     // Распаковывает запись в файл destPath (каталог должен существовать). Размер и CRC проверяются; при ошибке файл удаляется
     async extract(e, destPath) {
-        if (e.flags & 1) throw new Error('Архив защищён паролем.');
-        if (e.method !== 0 && e.method !== 8) throw new Error('Неподдерживаемый метод сжатия.');
+        if (e.flags & 1) throw new Error(tr('core_server.zip.pwd'));
+        if (e.method !== 0 && e.method !== 8) throw new Error(tr('core_server.zip.method'));
         const lh = await readAt(this.fh, e.off, 30);
-        if (lh.readUInt32LE(0) !== 0x04034b50) throw new Error('Архив повреждён (локальный заголовок).');
+        if (lh.readUInt32LE(0) !== 0x04034b50) throw new Error(tr('core_server.zip.lh'));
         const start = e.off + 30 + lh.readUInt16LE(26) + lh.readUInt16LE(28);
         const out = fs.createWriteStream(destPath, { flags: 'w' });
         if (e.csize === 0) {
             await new Promise((res, rej) => { out.on('error', rej); out.on('finish', res); out.end(); });
-            if (e.usize !== 0) { await fsp.rm(destPath, { force: true }); throw new Error('Размер не совпал: ' + e.name); }
+            if (e.usize !== 0) { await fsp.rm(destPath, { force: true }); throw new Error(tr('core_server.zip.sizeMismatch', { name: e.name })); }
             return;
         }
         const st = { crc: 0, n: 0 };
         const tap = new Transform({
             transform(chunk, enc, cb) {
                 st.n += chunk.length;
-                if (st.n > e.usize) return cb(new Error('Размер файла больше заявленного: ' + e.name));
+                if (st.n > e.usize) return cb(new Error(tr('core_server.zip.sizeOver', { name: e.name })));
                 st.crc = crcFn(st.crc, chunk);
                 cb(null, chunk);
             }
@@ -326,7 +327,7 @@ class ZipReader {
         try {
             if (e.method === 8) await pipeline(rs, zlib.createInflateRaw(), tap, out);
             else await pipeline(rs, tap, out);
-            if (st.n !== e.usize || st.crc !== e.crc) throw new Error('Не совпала контрольная сумма: ' + e.name);
+            if (st.n !== e.usize || st.crc !== e.crc) throw new Error(tr('core_server.zip.crc', { name: e.name }));
         } catch (err) {
             await fsp.rm(destPath, { force: true }).catch(() => {});
             throw err;

@@ -11,6 +11,7 @@ const cp = require('child_process');
 const readline = require('readline');
 const EventEmitter = require('events');
 const { isWin, log } = require('./util');
+const { tr } = require('./i18n');
 
 const INTERVAL_MS = 2000;
 const NCPU = Math.max(1, os.cpus().length);
@@ -85,9 +86,9 @@ class Sampler extends EventEmitter {
         try {
             ps = cp.spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', enc],
                 { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
-        } catch (e) { log('Статистика: не удалось запустить PowerShell: ' + e.message); return; }
+        } catch (e) { log(tr('core_server.stats.psStart', { msg: e.message })); return; }
         this.ps = ps;
-        ps.on('error', (e) => log('Статистика: PowerShell недоступен: ' + e.message));
+        ps.on('error', (e) => log(tr('core_server.stats.psMissing', { msg: e.message })));
         readline.createInterface({ input: ps.stdout }).on('line', (line) => {
             try {
                 const o = JSON.parse(line);
@@ -98,7 +99,7 @@ class Sampler extends EventEmitter {
         ps.stderr.on('data', (d) => { if (err.length < 2000) err += d; });
         ps.on('close', (code) => {
             if (this.ps === ps) this.ps = null;
-            if (err.trim()) log('Статистика: PowerShell сообщил об ошибке: ' + err.trim().slice(0, 500));
+            if (err.trim()) log(tr('core_server.stats.psErr', { msg: err.trim().slice(0, 500) }));
         });
     }
 

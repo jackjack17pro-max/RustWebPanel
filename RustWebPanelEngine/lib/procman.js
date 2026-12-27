@@ -8,6 +8,7 @@ const EventEmitter = require('events');
 const { StringDecoder } = require('string_decoder');
 const U = require('./util');
 const { parse, argValue, maskArgs } = require('./startbat');
+const { tr } = require('./i18n');
 
 const LOG_MAX = 2000;                 // строк консоли, которые панель помнит (новое подключение получает их сразу)
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
@@ -81,7 +82,7 @@ class ProcMan extends EventEmitter {
         if (!this.flushT) this.flushT = setTimeout(() => this._flushNow(), 100);
     }
 
-    sys(text) { this._line('sys', text); U.log('[сервер] ' + text); }
+    sys(text) { this._line('sys', text); U.log(tr('core_server.proc.log', { text })); }
 
     // Сервер (или система вывода) иногда присылает каждую строку дважды: по stdout и stderr, либо ещё и через лог-файл.
     // Такая копия — та же строка из ДРУГОГО потока в течение 2 с (или та же строка тем же потоком в пределах 30 мс) — отбрасывается.
@@ -127,13 +128,13 @@ class ProcMan extends EventEmitter {
         const s = this.cfg.data.server;
         const p = parse(s.startBat);
         const info = { exe: p.exe, args: p.args, warnings: p.warnings.slice(), ignored: p.ignored, dir: s.dir, exeAbs: null, logFile: null, error: null };
-        if (!s.dir) { info.error = 'Укажите папку сервера'; return info; }
-        try { if (!fs.statSync(s.dir).isDirectory()) throw new Error(); } catch (e) { info.error = 'Папка сервера не найдена: ' + s.dir; return info; }
-        if (!p.exe) { info.error = 'В тексте Start.bat не найдена строка запуска RustDedicated'; return info; }
+        if (!s.dir) { info.error = tr('core_server.proc.noDir'); return info; }
+        try { if (!fs.statSync(s.dir).isDirectory()) throw new Error(); } catch (e) { info.error = tr('core_server.proc.dirMissing', { dir: s.dir }); return info; }
+        if (!p.exe) { info.error = tr('core_server.proc.noExeLine'); return info; }
         let exe = path.resolve(s.dir, p.exe);
         if (!fs.existsSync(exe) && U.isWin && !path.extname(exe) && fs.existsSync(exe + '.exe')) exe += '.exe';
         info.exeAbs = exe;
-        if (!fs.existsSync(exe)) { info.error = 'Не найден файл запуска: ' + exe; return info; }
+        if (!fs.existsSync(exe)) { info.error = tr('core_server.proc.noExeFile', { file: exe }); return info; }
         // Rust ищет Bundles, server/<identity>, относительные пути лога и т.п. от рабочей папки процесса, поэтому запускаем из папки с RustDedicated
         // (если Start.bat лежит выше, например rustds\RustDedicated.exe, то там Bundles не найдётся и сервер не загрузится)
         info.cwd = path.dirname(exe);
@@ -144,8 +145,8 @@ class ProcMan extends EventEmitter {
 
     // ---------- запуск ----------
     start(manual) {
-        if (this.state !== 'stopped') return { ok: false, error: 'Сервер уже запущен (состояние: ' + this.state + ')' };
-        if (this.rcon.isOpen) return { ok: false, error: 'Сервер уже отвечает по RCON: похоже, он запущен не из панели. Остановите его и повторите' };
+        if (this.state !== 'stopped') return { ok: false, error: tr('core_server.proc.alreadyRunning', { state: this.state }) };
+        if (this.rcon.isOpen) return { ok: false, error: tr('core_server.proc.notFromPanel') };
         const li = this.launchInfo();
         if (li.error) { this.sys(li.error); return { ok: false, error: li.error }; }
 
@@ -167,11 +168,11 @@ class ProcMan extends EventEmitter {
         try {
             child = cp.spawn(li.exeAbs, li.args, { cwd: li.cwd || li.dir, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
         } catch (e) {
-            this.sys('Не удалось запустить сервер: ' + e.message);
+            this.sys(tr('core_server.proc.startFail', { msg: e.message }));
             return { ok: false, error: e.message };
         }
-        child.on('error', (e) => this.sys('Ошибка процесса: ' + e.message));
-        if (!child.pid) return { ok: false, error: 'Не удалось запустить процесс (см. консоль)' };
+        child.on('error', (e) => this.sys(tr('core_server.proc.procErr', { msg: e.message })));
+        if (!child.pid) return { ok: false, error: tr('core_server.proc.procFail') };
 
         this.child = child;
         this.pid = child.pid;
@@ -184,7 +185,7 @@ class ProcMan extends EventEmitter {
         try { fs.writeFileSync(this.pidFile, JSON.stringify({ pid: child.pid, exe: li.exeAbs, started: this.startedAt })); } catch (e) { /* не критично */ }
         this._spawnGuard(child.pid);
         this.stats.attach(child.pid);
-        this.sys('Сервер запущен (PID ' + child.pid + '): ' + path.basename(li.exeAbs) + ' ' + maskArgs(li.args).join(' '));
+        this.sys(tr('core_server.proc.started', { pid: child.pid, cmd: path.basename(li.exeAbs) + ' ' + maskArgs(li.args).join(' ') }));
         this._setupLog(li);
         this._setState('running');
         return { ok: true };
@@ -196,24 +197,24 @@ class ProcMan extends EventEmitter {
                 { detached: true, stdio: 'ignore', windowsHide: true });
             g.on('error', () => {});
             g.unref();
-        } catch (e) { this.sys('Охранник не запущен: ' + e.message + ' — при падении панели сервер может остаться работать'); }
+        } catch (e) { this.sys(tr('core_server.proc.guardFail', { msg: e.message })); }
     }
 
     _setupLog(li) {
         const mode = this.cfg.data.server.logMode;
         if (mode === 'file') {
             if (li.logFile) this._startTail(li.logFile);
-            else this.sys('Режим чтения лог-файла включён, но в строке запуска нет -logfile');
+            else this.sys(tr('core_server.proc.noLogfile'));
             return;
         }
         if (mode === 'auto') {
             this.silentT = setTimeout(() => {
                 if (this.lineCount > 0 || this.state !== 'running') return;
                 if (li.logFile) {
-                    this.sys('Вывод процесса пуст — читаю лог-файл: ' + li.logFile);
+                    this.sys(tr('core_server.proc.emptyReadLog', { file: li.logFile }));
                     this._startTail(li.logFile);
                 } else {
-                    this.sys('Вывод процесса пуст. Добавьте в строку запуска -logfile "output.txt" — панель будет читать этот файл');
+                    this.sys(tr('core_server.proc.emptyAddLog'));
                 }
             }, SILENT_WAIT_MS);
         }
@@ -260,12 +261,12 @@ class ProcMan extends EventEmitter {
         this.stopTimer = null;
         this.exitInfo = { code, signal: sig, at: Date.now() };
         const planned = this.wantStop;
-        this.sys('Процесс сервера завершён' + (code !== null ? ' (код ' + code + ')' : sig ? ' (сигнал ' + sig + ')' : ''));
+        this.sys(tr('core_server.proc.exited', { extra: code !== null ? tr('core_server.proc.exitCode', { code }) : sig ? tr('core_server.proc.exitSig', { sig }) : '' }));
         this._setState('stopped');
         this.wantStop = false;
         if (!planned) {
             if (this.cfg.data.server.autoRestart) this._scheduleRestart();
-            else this.sys('Сервер остановился не по команде панели. Автозапуск выключен.');
+            else this.sys(tr('core_server.proc.stoppedNoAuto'));
         }
     }
 
@@ -273,11 +274,11 @@ class ProcMan extends EventEmitter {
         const now = Date.now();
         this.restartTimes = this.restartTimes.filter((t) => now - t < RESTART_WINDOW_MS);
         if (this.restartTimes.length >= RESTART_LIMIT) {
-            this.sys('Слишком много аварийных перезапусков (' + RESTART_LIMIT + ' за 10 минут) — автозапуск остановлен до ручного запуска');
+            this.sys(tr('core_server.proc.tooMany', { n: RESTART_LIMIT }));
             return;
         }
         this.restartTimes.push(now);
-        this.sys('Автозапуск: перезапуск через ' + RESTART_DELAY_MS / 1000 + ' с (попытка ' + this.restartTimes.length + ')');
+        this.sys(tr('core_server.proc.autoRestart', { sec: RESTART_DELAY_MS / 1000, n: this.restartTimes.length }));
         this.restartTimer = setTimeout(() => { this.restartTimer = null; this.start(false); }, RESTART_DELAY_MS);
     }
 
@@ -292,17 +293,17 @@ class ProcMan extends EventEmitter {
     // Мягкая остановка: server.save, затем quit; если не успел за stopTimeoutSec — принудительно
     async stop(opts) {
         if (this.state === 'stopped') {
-            if (this.restartTimer) { clearTimeout(this.restartTimer); this.restartTimer = null; this.sys('Автоперезапуск отменён'); }
+            if (this.restartTimer) { clearTimeout(this.restartTimer); this.restartTimer = null; this.sys(tr('core_server.proc.autoCancelled')); }
             return;
         }
         if (this.state === 'stopping') return this._waitStopped();
 
         this.wantStop = true;
         this._setState('stopping');
-        this.sys('Останавливаю сервер…');
+        this.sys(tr('core_server.proc.stopping'));
         const sec = Math.max(5, +this.cfg.data.server.stopTimeoutSec || 60);
         this.stopTimer = setTimeout(() => {
-            this.sys('Сервер не остановился за ' + sec + ' с — завершаю принудительно');
+            this.sys(tr('core_server.proc.forceTimeout', { sec }));
             this.kill();
         }, sec * 1000);
 
@@ -312,7 +313,7 @@ class ProcMan extends EventEmitter {
             }
             if (this.state !== 'stopped') this.rcon.command('quit', 3000).catch(() => {});
         } else {
-            this.sys('RCON недоступен — завершаю принудительно');
+            this.sys(tr('core_server.proc.noRconForce'));
             this.kill();
         }
         return this._waitStopped();
@@ -322,7 +323,7 @@ class ProcMan extends EventEmitter {
         if (!this.pid) return;
         this.wantStop = true;
         if (this.state === 'running' || this.state === 'orphan') this._setState('stopping');
-        this.sys('Принудительное завершение (PID ' + this.pid + ')');
+        this.sys(tr('core_server.proc.forceKill', { pid: this.pid }));
         U.killTree(this.pid);
     }
 
@@ -331,10 +332,10 @@ class ProcMan extends EventEmitter {
         if (this.state === 'stopped') {
             // процесс уже завершился, но RCON-сокет может закрыться на мгновение позже — иначе start() решит, что сервер ещё жив
             for (let i = 0; i < 50 && this.rcon.isOpen; i++) await new Promise((r) => setTimeout(r, 100));
-            this.sys('Запускаю сервер заново…');
+            this.sys(tr('core_server.proc.restarting'));
             return this.start();
         }
-        return { ok: false, error: 'Сервер не остановился' };
+        return { ok: false, error: tr('core_server.proc.notStopped') };
     }
 
     // Для выхода самой панели: мягко остановить, а если не вышло за maxSec — убить
@@ -360,11 +361,11 @@ class ProcMan extends EventEmitter {
                 .then((m) => {
                     if (m && m.Message) for (const l of String(m.Message).split(/\r?\n/)) if (l.trim()) this._line('out', l);
                 })
-                .catch((e) => this._line('sys', 'Команда не выполнена: ' + e.message));
+                .catch((e) => this._line('sys', tr('core_server.proc.cmdFail', { msg: e.message })));
             return;
         }
         if (this.child && this.child.stdin.writable) this.child.stdin.write(text + '\n');
-        else this._line('sys', 'Команду некуда отправить: RCON не подключён, процесс не запущен');
+        else this._line('sys', tr('core_server.proc.cmdNowhere'));
     }
 
     // ---------- сервер от прошлого сеанса ----------
@@ -375,7 +376,7 @@ class ProcMan extends EventEmitter {
             this.pid = j.pid;
             this.startedAt = j.started || null;
             this.state = 'orphan';
-            this.sys('Найден сервер от прошлого сеанса панели (PID ' + j.pid + '). Его консоль недоступна — остановите его кнопкой панели.');
+            this.sys(tr('core_server.proc.orphan', { pid: j.pid }));
             this.stats.attach(j.pid);
             this.orphanT = setInterval(() => {
                 if (U.isAlive(this.pid)) return;
@@ -384,7 +385,7 @@ class ProcMan extends EventEmitter {
                 this.pid = null;
                 clearTimeout(this.stopTimer);
                 try { fs.unlinkSync(this.pidFile); } catch (e) {}
-                this.sys('Сервер от прошлого сеанса завершён');
+                this.sys(tr('core_server.proc.orphanGone'));
                 this.ready = true; this._setState('stopped');
             }, 2000);
         } else {

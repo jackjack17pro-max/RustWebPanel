@@ -17,7 +17,7 @@ const Link = (() => {
 
     function send(obj) {
         if (ctl && ctl.readyState === WebSocket.OPEN) { ctl.send(JSON.stringify(obj)); return true; }
-        if (typeof toast === 'function') toast('Нет связи с бэкендом панели.');
+        if (typeof toast === 'function') toast(window.t('common.linkLost'));
         return false;
     }
 
@@ -75,7 +75,7 @@ const Link = (() => {
             case 'busy': S.busy = m.busy; emit('state'); break;
             case 'config': S.cfg = m.config; emit('config', m.config); break;
             case 'bye': S.bye = true; emit('bye'); emit('state'); break;
-            case 'result': if (!m.ok && typeof toast === 'function') toast(m.error || 'Не удалось выполнить действие'); break;
+            case 'result': if (!m.ok && typeof toast === 'function') toast(m.error || window.t('common.actionFail')); break;
         }
     }
 

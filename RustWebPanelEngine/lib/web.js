@@ -4,6 +4,7 @@
 // что открытая в браузере посторонняя страница начнёт слать команды на localhost.
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('./i18n');
 
 const MIME = {
     '.html': 'text/html; charset=utf-8',
@@ -77,7 +78,7 @@ function createWeb(publicDir, getHttpCfg, getInfo, files, sched, backups, update
         if (!file.startsWith(publicDir + path.sep)) { res.writeHead(403); res.end(); return; }
 
         fs.readFile(file, (err, data) => {
-            if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end('Не найдено: ' + rel); return; }
+            if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); res.end(tr('core_server.web.notFound', { path: rel })); return; }
             res.writeHead(200, {
                 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
                 'Cache-Control': 'no-store'

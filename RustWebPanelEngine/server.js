@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.13.10';
+const VERSION = '0.13.11';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -140,7 +140,7 @@ function syncPlugins(say) {
         const p = updater.paths(), ox = updater.installedOxide();
         plugins.sync({ root: __dirname, installDir: p.installDir, oxideExists: ox.exists, log: say || ((m) => log(m)) });
         if (proc.state === 'stopped') plugins.syncMods({ root: __dirname, installDir: p.installDir, log: say || ((m) => log(m)) });   // у запущенного сервера файлы заняты
-    } catch (e) { log('плагины панели: ' + e.message); }
+    } catch (e) { log(tr('core_server.app.plugins', { msg: e.message })); }
 }
 updater.afterOxide = (say) => { syncPlugins(say); pubmapSync(); };
 {
@@ -161,7 +161,7 @@ function pubmapSync() {
         pubmap.writeConfig(p.installDir, pm);
         if (pm.enabled) pubmap.syncWww({ installDir: p.installDir, publicDir, dataDir });
         pubmapSyncErr = '';
-    } catch (e) { pubmapSyncErr = e.message; log('публичная карта: ' + e.message); }
+    } catch (e) { pubmapSyncErr = e.message; log(tr('core_server.app.pubmap', { msg: e.message })); }
     return pubmapSyncErr;
 }
 // Порт в брандмауэре открыт, только пока карта включена, плагин установлен и сервер запущен
@@ -273,13 +273,13 @@ function actReset(m) {
     shuttingDown = true;
     broadcast({ t: 'bye' });
     setTimeout(async () => {
-        log('Сброс панели: удаляю настройки и журналы, панель выключается');
-        try { await autostart.set(__dirname, false); } catch (e) { log('сброс: автозапуск не снят: ' + e.message); }
+        log(tr('core_server.app.reset'));
+        try { await autostart.set(__dirname, false); } catch (e) { log(tr('core_server.app.resetAuto', { msg: e.message })); }
         try { sched.close(); } catch (e) { /* не мешаем */ }
         try { updater.close(); } catch (e) { /* не мешаем */ }
         try { db.close(); } catch (e) { /* не мешаем */ }
         const f = path.join(dataDir, 'panel.db');
-        for (const suf of ['', '-wal', '-shm', '-journal']) { try { fs.rmSync(f + suf, { force: true }); } catch (e) { log('сброс: не удалось удалить ' + f + suf + ': ' + e.message); } }
+        for (const suf of ['', '-wal', '-shm', '-journal']) { try { fs.rmSync(f + suf, { force: true }); } catch (e) { log(tr('core_server.app.resetRm', { file: f + suf, msg: e.message })); } }
         process.exit(0);
     }, 400);
     return { ok: true };
@@ -299,7 +299,7 @@ function actShutdown() {
     // Выключение панели кнопкой из интерфейса: сервер Rust сохраняется и останавливается, затем панель выходит
     if (!shuttingDown) {
         broadcast({ t: 'bye' });     // браузеры не должны пытаться переподключиться
-        setTimeout(() => gracefulExit('выключение из панели'), 300);
+        setTimeout(() => gracefulExit(tr('core_server.app.byPanel')), 300);
     }
     return { ok: true };
 }
@@ -442,7 +442,7 @@ function onCtl(ws, raw) {
         case 'setAutoRestart': { const r = actSetAutoRestart(m); reply(r.ok, r.error); break; }
         case 'setRcon': { const r = actSetRcon(m); reply(r.ok, r.error); break; }
         default:
-            reply(false, 'Неизвестная команда');
+            reply(false, tr('core_server.app.unknownCmd'));
     }
 }
 
@@ -478,21 +478,21 @@ server.listen(cfg.data.http.port, cfg.data.http.host, () => {
     if (process.env.PANEL_BACKGROUND) console.log('  Панель работает в фоне, без окна. Выключить её можно кнопкой выключения в панели: сервер Rust будет остановлен вместе с ней.');
     else console.log('  Закрытие этого окна или Ctrl+C остановит и сервер Rust.');
     console.log('');
-    if (proc.state === 'orphan') log('Найден работающий сервер от прошлого сеанса (PID ' + proc.pid + ')');
+    if (proc.state === 'orphan') log(tr('core_server.app.orphan', { pid: proc.pid }));
     rcon.start();
     syncPlugins();
     // кэш простой карты раньше лежал в data панели и копился после переустановок сервера — убираем остатки
     try { for (const f of fs.readdirSync(dataDir)) if (/^worldmap-.*\.png(\.json)?$/.test(f)) fs.rmSync(path.join(dataDir, f), { force: true }); } catch (e) { /* не критично */ }
     // проверка новых версий Rust/Oxide при запуске панели (отключается в «Обновление» → «Настройки»)
     if (updater.settings.checkOnStart !== false && cfg.data.server.dir && wizard.isDone()) {
-        setTimeout(() => { if (shuttingDown || (updater.job && updater.job.st === 'run')) return; updater.check().then(() => log('Проверка версий при запуске: выполнена')).catch((e) => log('Проверка версий при запуске: ' + e.message)); }, 5000);
+        setTimeout(() => { if (shuttingDown || (updater.job && updater.job.st === 'run')) return; updater.check().then(() => log(tr('core_server.app.checkOk'))).catch((e) => log(tr('core_server.app.checkFail', { msg: e.message }))); }, 5000);
     }
     pubmapApplyFw().catch(() => {});
     if (cfg.data.server.autoStart && proc.state === 'stopped') {
         setTimeout(() => {
             if (shuttingDown || proc.state !== 'stopped') return;
             const r = proc.start(true);
-            log(r.ok ? 'Автозапуск: сервер Rust запущен вместе с панелью' : 'Автозапуск: сервер не запущен — ' + r.error);
+            log(r.ok ? tr('core_server.app.autoOk') : tr('core_server.app.autoFail', { msg: r.error }));
         }, 3000);
     }
 });
@@ -507,7 +507,7 @@ setInterval(() => {
     if (!everClient || shuttingDown || cfg.data.panel.exitWhenClosed === false) return;
     if (proc.state !== 'stopped' || rcon.isOpen || busyInfo().any || !wizard.isDone()) { idleSince = 0; return; }   // пока не пройден мастер установки, панель не выключается
     if (!idleSince) { idleSince = Date.now(); return; }
-    if (Date.now() - idleSince >= IDLE_GRACE_MS) gracefulExit('вкладка панели закрыта, сервер не запущен');
+    if (Date.now() - idleSince >= IDLE_GRACE_MS) gracefulExit(tr('core_server.app.tabClosed'));
 }, 2000);
 
 // ---------- завершение ----------
@@ -522,7 +522,7 @@ async function gracefulExit(reason) {
         process.exit(1);
     }
     shuttingDown = true;
-    log(reason + ': останавливаю сервер и выхожу (повторный Ctrl+C — принудительно)');
+    log(tr('core_server.app.exiting', { reason }));
     try { sched.close(); } catch (e) { /* не мешаем выходу */ }
     try { updater.close(); } catch (e) { /* не мешаем выходу */ }
     try { await proc.shutdown(25); } catch (e) { /* выходим в любом случае */ }
@@ -531,6 +531,6 @@ async function gracefulExit(reason) {
 }
 
 ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGBREAK'].forEach((s) => process.on(s, () => gracefulExit(s)));
-process.on('uncaughtException', (e) => { log('Критическая ошибка: ' + (e && e.stack || e)); gracefulExit('сбой панели'); });
-process.on('unhandledRejection', (e) => log('Необработанная ошибка: ' + (e && e.stack || e)));
+process.on('uncaughtException', (e) => { log(tr('core_server.app.fatal', { msg: e && e.stack || e })); gracefulExit(tr('core_server.app.crash')); });
+process.on('unhandledRejection', (e) => log(tr('core_server.app.unhandled', { msg: e && e.stack || e })));
 process.on('exit', () => { try { proc.killSync(); } catch (e) {} });

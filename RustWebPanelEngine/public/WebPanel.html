@@ -7,6 +7,7 @@
 <link rel="icon" type="image/png" href="/img/icons/RPIcon.png">
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/css/icons.css">
+    <script src="/js/i18n.js"></script>
     <script src="/js/common.js"></script>
     <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Consolas', 'Courier New', monospace; }
@@ -68,18 +69,18 @@
         <div class="ld-title">Rust <span>WebPanel</span></div>
     </div>
     <nav class="tabbar">
-        <button class="tab on" data-t="control" onclick="showTab('control')"><span class="i" style="--ic:url(/img/icons/play.svg)"></span>Управление</button>
+        <button class="tab on" data-t="control" onclick="showTab('control')"><span class="i" style="--ic:url(/img/icons/play.svg)"></span><span data-i18n="shell.tab.control">Управление</span></button>
         <button class="tab" data-t="rcon" onclick="showTab('rcon')"><span class="i" style="--ic:url(/img/icons/term.svg)"></span>RCON</button>
-        <button class="tab" data-t="files" onclick="showTab('files')"><span class="i" style="--ic:url(/img/icons/folder.svg)"></span>Файлы</button>
-        <button class="tab" data-t="sched" onclick="showTab('sched')"><span class="i" style="--ic:url(/img/icons/cal.svg)"></span>Планировщик задач</button>
-        <button class="tab" data-t="players" onclick="showTab('players')"><span class="i" style="--ic:url(/img/icons/users.svg)"></span>Список игроков</button>
-        <button class="tab" data-t="map" onclick="showTab('map')"><span class="i" style="--ic:url(/img/icons/map.svg)"></span>Карта</button>
-        <button class="tab" data-t="backups" onclick="showTab('backups')"><span class="i" style="--ic:url(/img/icons/arc.svg)"></span>Бэкапы</button>
-        <button class="tab" data-t="addons" onclick="showTab('addons')"><span class="i" style="--ic:url(/img/icons/plug.svg)"></span>Дополнения</button>
-        <button class="tab" data-t="update" onclick="showTab('update')"><span class="i" style="--ic:url(/img/icons/ul.svg)"></span>Обновление</button>
-        <button class="tab" data-t="settings" onclick="showTab('settings')"><span class="i" style="--ic:url(/img/icons/gear.svg)"></span>Настройки</button>
-        <button class="tab tab-theme" id="theme-btn" onclick="PanelTheme.toggle()" title="Сменить тему: тёмная / светлая"><span class="i"></span></button>
-        <button class="tab tab-power" onclick="panelShutdown()" title="Выключить панель (сервер Rust будет сохранён и остановлен)">
+        <button class="tab" data-t="files" onclick="showTab('files')"><span class="i" style="--ic:url(/img/icons/folder.svg)"></span><span data-i18n="shell.tab.files">Файлы</span></button>
+        <button class="tab" data-t="sched" onclick="showTab('sched')"><span class="i" style="--ic:url(/img/icons/cal.svg)"></span><span data-i18n="shell.tab.sched">Планировщик задач</span></button>
+        <button class="tab" data-t="players" onclick="showTab('players')"><span class="i" style="--ic:url(/img/icons/users.svg)"></span><span data-i18n="shell.tab.players">Список игроков</span></button>
+        <button class="tab" data-t="map" onclick="showTab('map')"><span class="i" style="--ic:url(/img/icons/map.svg)"></span><span data-i18n="shell.tab.map">Карта</span></button>
+        <button class="tab" data-t="backups" onclick="showTab('backups')"><span class="i" style="--ic:url(/img/icons/arc.svg)"></span><span data-i18n="shell.tab.backups">Бэкапы</span></button>
+        <button class="tab" data-t="addons" onclick="showTab('addons')"><span class="i" style="--ic:url(/img/icons/plug.svg)"></span><span data-i18n="shell.tab.addons">Дополнения</span></button>
+        <button class="tab" data-t="update" onclick="showTab('update')"><span class="i" style="--ic:url(/img/icons/ul.svg)"></span><span data-i18n="shell.tab.update">Обновление</span></button>
+        <button class="tab" data-t="settings" onclick="showTab('settings')"><span class="i" style="--ic:url(/img/icons/gear.svg)"></span><span data-i18n="shell.tab.settings">Настройки</span></button>
+        <button class="tab tab-theme" id="theme-btn" onclick="PanelTheme.toggle()" data-i18n-title="shell.theme" title="Сменить тему: тёмная / светлая"><span class="i"></span></button>
+        <button class="tab tab-power" onclick="panelShutdown()" data-i18n-title="shell.powerTip" title="Выключить панель (сервер Rust будет сохранён и остановлен)">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
         </button>
     </nav>
@@ -202,12 +203,10 @@
 
         // Выключение самой панели (окна у неё нет, поэтому кнопка нужна в интерфейсе)
         async function panelShutdown() {
-            if (!Link.S.ctlUp) { toast('Нет связи с панелью.'); return; }
+            if (!Link.S.ctlUp) { toast(t('common.noLink')); return; }
             const p = Link.S.proc, srv = p === 'running' || p === 'orphan' || p === 'stopping';
-            const msg = srv
-                ? 'Выключить панель? Сервер Rust будет сохранён и остановлен, затем панель закроется. Запустить её снова можно через Start-Panel.bat.'
-                : 'Выключить панель? Запустить её снова можно через Start-Panel.bat.';
-            if (!(await Dlg.confirm(msg, { title: 'Выключить панель', ok: 'Выключить', danger: true }))) return;
+            const msg = t(srv ? 'shell.shutdownSrv' : 'shell.shutdown');
+            if (!(await Dlg.confirm(msg, { title: t('shell.shutdownTitle'), ok: t('shell.shutdownOk'), danger: true }))) return;
             Link.send({ t: 'shutdown' });
         }
 
@@ -221,13 +220,13 @@ addEventListener('beforeunload', (e) => {
 });
 
 let wasUp = false;
-        Link.on('bye', () => toast('Панель выключается: сервер сохраняется и останавливается…'));
+        Link.on('bye', () => toast(t('shell.byeSoon')));
         Link.on('state', () => {
-            if (Link.S.bye && wasUp && !Link.S.ctlUp) toast('Панель выключена. Чтобы запустить её снова, откройте Start-Panel.bat.');
+            if (Link.S.bye && wasUp && !Link.S.ctlUp) toast(t('shell.byeDone'));
             wasUp = Link.S.ctlUp;
         });
 
-        if (!Link.HAS_BACKEND) toast('Панель нужно открывать через бэкенд: запустите Start-Panel.bat и перейдите на http://localhost:8787/');
+        if (!Link.HAS_BACKEND) toast(t('shell.noBackend'));
         // страницы-вкладки могут попросить оболочку переключиться (например, «Настройки» -> «Обновление»)
         addEventListener('message', (e) => {
             if (e.origin !== location.origin || !e.data || e.data.t !== 'goto') return;

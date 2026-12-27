@@ -9,6 +9,7 @@
 const WebSocket = require('./vendor/ws');
 const EventEmitter = require('events');
 const { log } = require('./util');
+const { tr } = require('./i18n');
 
 const RETRY_MS = 3000;
 const PENDING_TTL_MS = 5 * 60 * 1000;
@@ -59,7 +60,7 @@ class RconHub extends EventEmitter {
         ws.on('open', () => {
             opened = true;
             this.opened = true;
-            log('RCON подключён (' + c.host + ':' + c.port + ')');
+            log(tr('core_server.rcon.connected', { host: c.host, port: c.port }));
             this.emit('up');
         });
         ws.on('message', (data) => this._onUp(data.toString()));
@@ -68,11 +69,11 @@ class RconHub extends EventEmitter {
             if (this.up === ws) this.up = null;
             if (opened) {
                 this.opened = false;
-                log('RCON отключён');
+                log(tr('core_server.rcon.disconnected'));
                 for (const cl of this.clients) { try { cl.close(1013, 'rcon down'); } catch (e) {} }
                 this.clients.clear();
                 for (const [id, p] of this.pending) {
-                    if (p.cb) { clearTimeout(p.timer); p.cb(new Error('RCON отключён')); }
+                    if (p.cb) { clearTimeout(p.timer); p.cb(new Error(tr('core_server.rcon.disconnected'))); }
                     this.pending.delete(id);
                 }
                 this.emit('down');
@@ -127,9 +128,9 @@ class RconHub extends EventEmitter {
     // Команда от самой панели: Promise с ответом сервера (или ошибка по таймауту)
     command(cmd, timeoutMs) {
         return new Promise((resolve, reject) => {
-            if (!this.isOpen) { reject(new Error('RCON не подключён')); return; }
+            if (!this.isOpen) { reject(new Error(tr('core_server.rcon.notConnected'))); return; }
             const id = this.nextId++;
-            const timer = setTimeout(() => { this.pending.delete(id); reject(new Error('таймаут')); }, timeoutMs || 10000);
+            const timer = setTimeout(() => { this.pending.delete(id); reject(new Error(tr('core_server.rcon.timeout'))); }, timeoutMs || 10000);
             this.pending.set(id, { cb: (err, m) => (err ? reject(err) : resolve(m)), timer, t: Date.now() });
             this.up.send(JSON.stringify({ Identifier: id, Message: cmd, Name: 'WebPanel' }));
         });

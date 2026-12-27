@@ -5,6 +5,7 @@
 // и переименовываются в *.json.imported (их можно удалить вручную, когда убедитесь, что всё на месте).
 const fs = require('fs');
 const path = require('path');
+const { tr } = require('./i18n');
 
 // модуль помечен как экспериментальный, и Node печатает об этом предупреждение — оно в логе только мешает
 let sqlite;
@@ -39,7 +40,7 @@ class PanelDb {
             this.db.exec('PRAGMA foreign_keys = ON');
             for (const q of SCHEMA) this.db.exec(q);
             const v = this.db.prepare('PRAGMA user_version').get().user_version;
-            if (v > SCHEMA_VERSION) throw new Error('База данных создана более новой версией панели (схема ' + v + ').');
+            if (v > SCHEMA_VERSION) throw new Error(tr('core_server.db.newer', { v }));
             if (v < SCHEMA_VERSION) this.db.exec('PRAGMA user_version = ' + SCHEMA_VERSION);
         }
         this._st = new Map();
@@ -116,7 +117,7 @@ class PanelDb {
             const f = path.join(dataDir, name);
             if (!fs.existsSync(f) || this.getMeta('imported:' + name)) return null;
             try { return { f, j: JSON.parse(fs.readFileSync(f, 'utf8')) }; }
-            catch (e) { log('[база] не удалось прочитать ' + name + ' (' + e.message + ') — файл оставлен как есть, он не перенесён.'); return null; }
+            catch (e) { log(tr('core_server.db.readFail', { name, msg: e.message })); return null; }
         };
         const mark = (name, r) => {
             this.setMeta('imported:' + name, new Date().toISOString());
@@ -148,8 +149,8 @@ class PanelDb {
             }
         });
         for (const f of done) {
-            try { fs.renameSync(f, f + '.imported'); log('[база] перенесено в panel.db: ' + path.basename(f) + ' (файл переименован в ' + path.basename(f) + '.imported)'); }
-            catch (e) { log('[база] ' + path.basename(f) + ' перенесён, но переименовать файл не удалось: ' + e.message); }
+            try { fs.renameSync(f, f + '.imported'); log(tr('core_server.db.imported', { file: path.basename(f) })); }
+            catch (e) { log(tr('core_server.db.renameFail', { file: path.basename(f), msg: e.message })); }
         }
     }
 
