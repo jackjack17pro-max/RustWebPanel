@@ -19,7 +19,8 @@ function load(code) {
 }
 const look = (d, key) => { let v = d; for (const p of key.split('.')) { if (v == null || typeof v !== 'object') return undefined; v = v[p]; } return v; };
 
-function setLang(code) { cur = load(code) ? String(code).toLowerCase() : REF; }
+// Запрос без заголовка X-Lang (например, служебный) язык не меняет: фоновые сообщения остаются на языке, выбранном в панели.
+function setLang(code) { if (!code) return; cur = load(code) && /^[a-z]{2,8}(-[a-z0-9]{2,8})?$/i.test(String(code)) ? String(code).toLowerCase() : REF; }
 function tr(key, params, lang) {
     const code = lang || cur;
     let v = look(load(code) || {}, key);
