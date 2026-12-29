@@ -1,13 +1,13 @@
 @echo off
 chcp 65001 >nul
 setlocal
-cd /d "%~dp0RustWebPanelEngine"
+cd /d "%~dp0.."
 
 rem Checks translation files (public\locales\*.json) against RU.json and lists missing keys.
 rem Usage: double-click, then type a language code (BE, EN, FR...) or just press Enter to check all languages.
 rem Also works from a console:  Check-Locales.bat BE
 
-set "NODE=%~dp0RustWebPanelEngine\node\node.exe"
+set "NODE=%~dp0..\node\node.exe"
 if exist "%NODE%" goto run
 where node >nul 2>nul
 if errorlevel 1 goto nonode
@@ -20,7 +20,7 @@ set /p "LANGCODE=Language code (BE, EN, FR, IT, PT...) or Enter for all: "
 
 :check
 echo.
-"%NODE%" tools\check-locales.js %LANGCODE%
+"%NODE%" "%~dp0check-locales.js" %LANGCODE%
 echo.
 pause
 exit /b 0
