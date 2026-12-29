@@ -4,17 +4,7 @@
     let catalog = null, loading = null;
     function load() {
         if (catalog) return Promise.resolve(catalog);
-        if (!loading) loading = fetch('/data/rust-params.json').then(r => r.json()).then(async (j) => {
-            // перевод описаний: data/rust-params.<КОД>.json (например rust-params.EN.json) с теми же ключами; нет файла — остаётся русский
-            const lang = (window.I18n && I18n.lang) || 'ru';
-            if (lang !== 'ru') {
-                try {
-                    const r = await fetch('/data/rust-params.' + lang.toUpperCase() + '.json');
-                    if (r.ok) { const o = await r.json(); for (const k of Object.keys(o)) j[k] = Object.assign({}, j[k] || {}, o[k]); }
-                } catch (e) { /* нет перевода — русские описания */ }
-            }
-            catalog = j; return j;
-        }).catch(() => { catalog = {}; return catalog; });
+        if (!loading) loading = fetch('/data/rust-params.json').then(r => r.json()).then((j) => { catalog = j; return j; }).catch(() => { catalog = {}; return catalog; });
         return loading;
     }
     // Сид карты Rust — целое от 1 до 2147483647
@@ -27,10 +17,15 @@
         let s = ''; for (let i = 0; i < n; i++) s += ab[a[i] % ab.length];
         return s;
     }
+    // Тексты (название и описание) лежат в языковых файлах: блок rparams, ключ — имя параметра с «_» вместо точек.
+    const ACC = { 'greater than 0': 'gt0', 'greater than or equal to 0': 'ge0', 'greater than or equal to 1': 'ge1', 'greater than or equal to -1': 'gem1', 'text': 'text' };
+    function loc(key) { const v = window.t(key); return v === key ? '' : v; }
     function info(key) {
         const c = (catalog || {})[key] || {};
+        const id = 'rparams.' + key.replace(/\./g, '_');
         const pretty = key.split(/[._]/).filter(Boolean).map((p, i) => i === 0 ? p : p.charAt(0).toUpperCase() + p.slice(1)).join(' · ');
-        return { label: c.label || pretty || tt('params.newParam', 'Новый параметр'), desc: c.desc || tt('params.newParamDesc', 'Дополнительный параметр Rust. Его точное назначение зависит от версии сервера.'), accepted: c.accepted || '', def: c.default === undefined ? '' : c.default, known: !!c.label || !!c.desc };
+        const label = loc(id + '.label'), desc = loc(id + '.desc');
+        return { label: label || pretty || tt('params.newParam', 'Новый параметр'), desc: desc || tt('params.newParamDesc', 'Дополнительный параметр Rust. Его точное назначение зависит от версии сервера.'), accepted: c.accepted ? (ACC[c.accepted] ? tt('params.acc.' + ACC[c.accepted], c.accepted) : c.accepted) : '', def: c.default === undefined ? '' : c.default, known: !!label || !!desc };
     }
     function keys() { return Object.keys(catalog || {}).sort(); }
 
