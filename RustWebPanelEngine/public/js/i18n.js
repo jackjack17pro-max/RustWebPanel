@@ -6,12 +6,12 @@
    Подстановки: {имя}. Множественное число: значение-объект { one, few, many, other } + параметр n.
    Нет ключа в выбранном языке — берётся русский, нет и там — выводится сам ключ.
    Разметка в HTML: data-i18n (текст), data-i18n-html, data-i18n-title, data-i18n-ph (placeholder).
-   Язык хранится в localStorage (panelLang) — его видят все вкладки; до выбора языка — ru.
+   Язык хранится в localStorage (panelLang) — его видят все вкладки; до выбора языка — en (если файла EN.json нет — ru).
    Использование: await I18n.load(); затем I18n.apply(document). */
 (function () {
-    const KEY = 'panelLang', REF = 'ru';
+    const KEY = 'panelLang', REF = 'ru', DEF = 'en';   // REF — эталон и запасной язык; DEF — язык до первого выбора (нет файла EN.json — откроется русский)
     let cur = REF, dict = {}, ref = {}, ready = false;
-    const get = () => { try { return (localStorage.getItem(KEY) || REF).toLowerCase(); } catch (e) { return REF; } };
+    const get = () => { try { return (localStorage.getItem(KEY) || DEF).toLowerCase(); } catch (e) { return DEF; } };
     const look = (d, key) => { let v = d; for (const p of key.split('.')) { if (v == null || typeof v !== 'object') return undefined; v = v[p]; } return v; };
     const esc1 = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const warned = {};
