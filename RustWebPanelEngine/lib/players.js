@@ -256,6 +256,37 @@ class Players {
         if (!p) throw new HttpErr(404, tr('players_server.m05'));
         return { ok: true, bans: p };
     }
+    // ---- баны на серверах через BattleMetrics (нужен бесплатный токен из battlemetrics.com/developers) ----
+    async _bm(pathq, opt) {
+        const tok = this.db.getSetting('bm_token', '');
+        const r = await fetch('https://api.battlemetrics.com' + pathq, Object.assign({ signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'RustWebPanel', 'Authorization': 'Bearer ' + tok, 'Content-Type': 'application/json' } }, opt || {}));
+        if (r.status === 401 || r.status === 403) { const e = new Error('badkey'); e.badkey = true; throw e; }
+        if (r.status === 429) throw new HttpErr(429, tr('players_server.bmRate'));
+        if (!r.ok) throw new HttpErr(502, tr('players_server.bmErr', { code: r.status }));
+        return r.json();
+    }
+    async bmBans(id) {
+        if (!this.db.getSetting('bm_token', '')) return { ok: true, nokey: true };
+        try {
+            const m = await this._bm('/players/match', { method: 'POST', body: JSON.stringify({ data: [{ type: 'identifier', attributes: { type: 'steamID', identifier: id } }] }) });
+            const row = m && Array.isArray(m.data) && m.data.find(x => x && x.relationships && x.relationships.player && x.relationships.player.data);
+            const pid = row && row.relationships.player.data.id;
+            if (!pid) return { ok: true, found: false };
+            const b = await this._bm('/bans?filter[player]=' + encodeURIComponent(pid) + '&include=server&sort=-timestamp&page[size]=50');
+            const srv = {}; for (const x of (b.included || [])) if (x && x.type === 'server') srv[x.id] = x.attributes && x.attributes.name;
+            const bans = (b.data || []).map(x => {
+                const a = x.attributes || {}, sr = x.relationships && x.relationships.server && x.relationships.server.data;
+                return { reason: String(a.reason || '').slice(0, 300), ts: a.timestamp || null, expires: a.expires || null, server: sr ? (srv[sr.id] || '') : '' };
+            });
+            return { ok: true, found: true, url: 'https://www.battlemetrics.com/players/' + pid, bans };
+        } catch (e) { if (e && e.badkey) return { ok: true, badkey: true }; throw e; }
+    }
+    setBmToken(k) {
+        k = String(k || '').trim();
+        if (k && !/^[A-Za-z0-9._-]{20,3000}$/.test(k)) throw new HttpErr(400, tr('players_server.bmTokenFmt'));
+        this.db.setSetting('bm_token', k);
+        return { ok: true };
+    }
     setSteamKey(k) {
         k = String(k || '').trim();
         if (k && !/^[0-9A-Fa-f]{32}$/.test(k)) throw new HttpErr(400, tr('players_server.m06'));
@@ -293,6 +324,7 @@ class Players {
             const op = u.pathname.slice('/api/players/'.length);
             const id = u.searchParams.get('steamid') || '';
             if (req.method === 'GET') {
+                if (op === 'bmbans') { if (!/^\d{17}$/.test(id)) throw new HttpErr(400, tr('players_server.m07')); return json(200, await this.bmBans(id)); }
                 if (op === 'lists') return json(200, Object.assign({ ok: true, violations: this.violationCounts() }, this.lists()));
                 if (op === 'info' || op === 'violations') {
                     if (!/^\d{17}$/.test(id)) throw new HttpErr(400, tr('players_server.m07'));
@@ -318,6 +350,7 @@ class Players {
             if (op === 'whitelist') return json(200, this.whitelist(body));
             if (op === 'items') return json(200, this.setItems(body.items));
             if (op === 'steamkey') return json(200, this.setSteamKey(body.key));
+            if (op === 'bmtoken') return json(200, this.setBmToken(body.key));
             throw new HttpErr(404, tr('players_server.m10'));
         } catch (e) {
             if (res.headersSent) { res.destroy(); return; }

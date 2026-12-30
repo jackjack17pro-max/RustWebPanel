@@ -495,6 +495,21 @@ async function actionGive() {
 }
 
 // ---------- проверка банов через Steam Web API ----------
+async function showBm(steamid) {
+    const box = $('#bm-body'); if (!box) return;
+    box.className = 'hint'; box.textContent = T('players.bm.loading');
+    let j;
+    try { j = await api('bmbans?steamid=' + steamid); } catch (e) { if ($('#bm-body') === box) box.textContent = T('players.bm.err', { msg: e.message }); return; }
+    if ($('#bm-body') !== box) return;
+    if (j.nokey) { box.textContent = T('players.bm.noKey'); return; }
+    if (j.badkey) { box.textContent = T('players.bm.badKey'); return; }
+    if (!j.found) { box.textContent = T('players.bm.notFound'); return; }
+    box.className = '';
+    const fd = (v) => new Date(v).toLocaleDateString(I18n.lang || undefined);
+    const rows = j.bans.map(b => '<tr><td>' + esc(b.reason || '—') + '</td><td>' + esc(b.server || '—') + '</td><td>' + (b.ts ? fd(b.ts) : '') + '</td><td>' + (b.expires ? T('players.bm.until', { date: fd(b.expires) }) : T('players.bm.perm')) + '</td></tr>').join('');
+    box.innerHTML = (j.bans.length ? '<div class="hint">' + T('players.bm.count', { n: j.bans.length }) + '</div><div style="max-height:220px;overflow:auto"><table class="tbl"><tr><th>' + T('players.bm.reason') + '</th><th>' + T('players.bm.server') + '</th><th></th><th></th></tr>' + rows + '</table></div>' : '<div>' + T('players.bm.none') + '</div>')
+        + '<div style="margin-top:6px"><a href="' + esc(j.url) + '" target="_blank" rel="noopener">' + T('players.bm.open') + '</a></div><div class="hint" style="margin-top:6px">' + T('players.bm.hint') + '</div>';
+}
 async function actionBanCheck() {
     const s = S.sel;
     try {
@@ -506,7 +521,10 @@ async function actionBanCheck() {
         }
         const b = j.bans, yn = (v) => v ? '<b style="color:var(--bad-strong)">' + T('players.yes') + '</b>' : T('players.no');
         modal(T('players.bcTitle', { nick: s.CleanNick }), '<dl class="kv"><dt>SteamID</dt><dd>' + esc(b.SteamId) + '</dd><dt>' + T('players.m.91') + '</dt><dd>' + (b.NumberOfGameBans ? '<b style="color:var(--bad-strong)">' + b.NumberOfGameBans + '</b>' : T('players.no')) + '</dd><dt>' + T('players.m.92') + '</dt><dd>' + yn(b.VACBanned) + (b.NumberOfVACBans ? ' (' + b.NumberOfVACBans + ')' : '') + '</dd><dt>' + T('players.m.93') + '</dt><dd>' + ((b.NumberOfGameBans || b.NumberOfVACBans) ? b.DaysSinceLastBan : '—') + '</dd><dt>' + T('players.m.94') + '</dt><dd>' + yn(b.CommunityBanned) + '</dd><dt>' + T('players.m.95') + '</dt><dd>' + (b.EconomyBan && b.EconomyBan !== 'none' ? '<b style="color:var(--bad-strong)">' + esc(b.EconomyBan) + '</b>' : T('players.no')) + '</dd></dl><div class="hint" style="margin-top:12px">' + T('players.m.96') + '</div>',
-            '<button class="btn ghost" id="bc-key" type="button">' + T('players.m.97') + '</button>');
+            '<div id="bm-box" style="margin-top:14px"><b>' + T('players.bm.title') + '</b><div id="bm-body" class="hint">' + T('players.bm.loading') + '</div></div>',
+            '<button class="btn ghost" id="bc-key" type="button">' + T('players.m.97') + '</button><button class="btn ghost" id="bm-key" type="button">' + T('players.bm.setToken') + '</button>');
+        $('#bm-key').onclick = async () => { const k = await Dlg.prompt(T('players.bm.tokenPrompt'), '', { title: T('players.bm.setToken') }); if (k) { try { await api('bmtoken', { key: k }); toast(T('players.bm.saved')); showBm(s.SteamID); } catch (e) { toast(e.message); } } };
+        showBm(s.SteamID);
         $('#bc-key').onclick = async () => { const k = await Dlg.prompt(T('players.m.98'), '', { title: T('players.m.90') }); if (k) { try { await api('steamkey', { key: k }); toast(T('players.m.99')); } catch (e) { toast(e.message); } } };
     } catch (e) { toast(e.message); }
 }
