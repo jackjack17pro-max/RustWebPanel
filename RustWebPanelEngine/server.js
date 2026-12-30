@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.13.21';
+const VERSION = '0.14.0';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -133,12 +133,15 @@ function publicConfig() {
 }
 
 // ---------- плагины панели (WebMap.cs) ----------
-// Копируем в oxide/plugins сервера: после установки Oxide, при старте панели и перед каждым запуском сервера. Старше на сервере — обновляем.
+// Фреймворк, стоящий на сервере: 'oxide' | 'carbon' | 'none' (плагины панели и файлы карты кладутся в oxide/ или carbon/)
+const fwNow = () => updater.activeFw();
+const fwKey = () => fwNow() === 'carbon' ? 'carbon' : 'oxide';
+// Копируем в oxide/plugins (у Carbon — carbon/plugins) сервера: после установки Oxide, при старте панели и перед каждым запуском сервера. Старше на сервере — обновляем.
 function syncPlugins(say) {
     if (cfg.data.panel.syncPlugins === false) return;
     try {
-        const p = updater.paths(), ox = updater.installedOxide();
-        plugins.sync({ root: __dirname, installDir: p.installDir, oxideExists: ox.exists, log: say || ((m) => log(m)) });
+        const p = updater.paths();
+        plugins.sync({ root: __dirname, installDir: p.installDir, oxideExists: fwNow() !== 'none', fw: fwKey(), log: say || ((m) => log(m)) });
         if (proc.state === 'stopped') plugins.syncMods({ root: __dirname, installDir: p.installDir, log: say || ((m) => log(m)) });   // у запущенного сервера файлы заняты
     } catch (e) { log(tr('core_server.app.plugins', { msg: e.message })); }
 }
@@ -151,15 +154,15 @@ updater.afterOxide = (say) => { syncPlugins(say); pubmapSync(); };
 // ---------- публичная карта для игроков (плагин WebMap.cs отдаёт её по HTTP; см. lib/pubmap.js) ----------
 let fwState = { supported: process.platform === 'win32', open: false, error: '', cmd: '' };
 let pubmapSyncErr = '';
-// Файлы настроек и страница карты -> <сервер>/oxide/data/WebMap. Возвращает текст ошибки или ''
+// Файлы настроек и страница карты -> <сервер>/oxide/data/WebMap (у Carbon — carbon/data/WebMap). Возвращает текст ошибки или ''
 function pubmapSync() {
     try {
-        const pm = cfg.data.pubmap, p = updater.paths(), ox = updater.installedOxide();
+        const pm = cfg.data.pubmap, p = updater.paths(), ox = { exists: fwNow() !== 'none' };
         if (!p.installDir || !ox.exists) { pubmapSyncErr = ''; return ''; }
-        const has = fs.existsSync(path.join(pubmap.dataDirOf(p.installDir), 'public.json'));
+        const has = fs.existsSync(path.join(pubmap.dataDirOf(p.installDir, fwKey()), 'public.json'));
         if (!pm.enabled && !has) { pubmapSyncErr = ''; return ''; }          // карта никогда не включалась — ничего не создаём
-        pubmap.writeConfig(p.installDir, pm);
-        if (pm.enabled) pubmap.syncWww({ installDir: p.installDir, publicDir, dataDir });
+        pubmap.writeConfig(p.installDir, pm, fwKey());
+        if (pm.enabled) pubmap.syncWww({ installDir: p.installDir, publicDir, dataDir, fw: fwKey() });
         pubmapSyncErr = '';
     } catch (e) { pubmapSyncErr = e.message; log(tr('core_server.app.pubmap', { msg: e.message })); }
     return pubmapSyncErr;
@@ -169,15 +172,15 @@ let fwBusy = null;
 async function pubmapApplyFw() {
     while (fwBusy) await fwBusy;
     fwBusy = (async () => {
-        const pm = cfg.data.pubmap, p = updater.paths(), ox = updater.installedOxide();
-        const want = !!pm.enabled && proc.state !== 'stopped' && !!ox.exists && plugins.status(__dirname, p.installDir).installed;
+        const pm = cfg.data.pubmap, p = updater.paths(), ox = { exists: fwNow() !== 'none' };
+        const want = !!pm.enabled && proc.state !== 'stopped' && !!ox.exists && plugins.status(__dirname, p.installDir, fwKey()).installed;
         try { fwState = await pubmap.fw.apply(want, pm.port); } catch (e) { fwState = { supported: true, open: false, error: tr('pubmap_server.fwPrefix', { msg: e.message }), cmd: '' }; }
     })();
     try { await fwBusy; } finally { fwBusy = null; }
     return fwState;
 }
 async function pubmapState() {
-    const pm = cfg.data.pubmap, p = updater.paths(), ox = updater.installedOxide(), pl = plugins.status(__dirname, p.installDir);
+    const pm = cfg.data.pubmap, p = updater.paths(), ox = { exists: fwNow() !== 'none' }, pl = plugins.status(__dirname, p.installDir, fwKey());
     let plugin = null;
     if (rcon.isOpen && pl.installed) { try { const m = await rcon.command('webmap.pub', 4000); plugin = JSON.parse(m.Message); } catch (e) { plugin = null; } }
     const warn = pubmap.usedPorts(parse(cfg.data.server.startBat).args, argValue).filter(x => x.port === pm.port).map(x => tr('pubmap_server.portBusy', { port: pm.port, what: x.what }));
@@ -320,11 +323,11 @@ function worldmapApi() {
                     return json(200, { ok: r.ok, code: r.code, dir: r.dir, files: r.files, errors: r.errors, migrated: !!r.migrated, menu: r.menu, npc: r.npc, places: r.places });
                 }
                 const op = u.pathname.slice('/api/worldmap/'.length);
-                const p = updater.paths(), ox = updater.installedOxide();
+                const p = updater.paths(), ox = { exists: fwNow() !== 'none' };
                 const identity = argValue(parse(cfg.data.server.startBat).args, '+server.identity') || 'my_server';
                 const found = p.installDir ? worldmap.findMapFile(p.installDir, identity) : null;
                 if (op === 'info') {
-                    const base = { ok: true, oxide: !!ox.exists, plugin: plugins.status(__dirname, p.installDir), serverRunning: proc.state !== 'stopped' };
+                    const base = { ok: true, oxide: !!ox.exists, framework: fwNow(), plugin: plugins.status(__dirname, p.installDir, fwKey()), serverRunning: proc.state !== 'stopped' };
                     if (!found) return json(200, Object.assign(base, { found: false, reason: tr('map_server.noMapFile') }));
                     try { const m = worldmap.getMap(found.file, mapCacheDir()); return json(200, Object.assign(base, { found: true, size: m.size, seed: m.seed, name: m.name, key: m.key })); }
                     catch (e) { return json(200, Object.assign(base, { found: false, reason: tr('map_server.readFail', { file: path.basename(found.file), msg: e.message }) })); }

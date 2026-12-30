@@ -75,7 +75,7 @@ const T = window.t, TH = window.tH;
 const pad = (n, l) => String(n).padStart(l || 2, '0');
 const fmtDT = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
 const WORD = T('upd.word');
-const WHAT_T = { all: T('upd.what.all'), rust: 'Rust', oxide: 'Oxide', steamcmd: 'SteamCMD', wipe: T('upd.what.wipe') };
+const WHAT_T = { all: T('upd.what.all'), rust: 'Rust', oxide: 'Oxide', carbon: 'Carbon', mod: T('upd.what.mod'), steamcmd: 'SteamCMD', wipe: T('upd.what.wipe') };
 const SRC_T = { manual: T('upd.src.manual'), schedule: T('upd.src.schedule') };
 const ST_T = { ok: T('upd.st.ok'), err: T('upd.st.err'), run: T('upd.st.run') };
 
@@ -140,8 +140,9 @@ function renderAll() {
     $('#h-rows').closest('table').style.display = S.history.length ? '' : 'none';
     $('#h-meta').textContent = S.history.length ? T('upd.last', { ago: ago(Math.max(...S.history.map(h => h.started))) }) : '';
 }
+const ce0 = (c, k) => (c && c.errors && c.errors[k]) || '';
 function renderCards(st) {
-    const c = st.check, p = st.paths, r = st.rust, o = st.oxide;
+    const c = st.check, p = st.paths, r = st.rust, car = st.framework === 'carbon', o = car ? st.carbon : st.oxide, newer = car ? st.carbonNew : st.oxideNew, cm = c && (car ? c.carbon : c.oxide), cmErr = car ? ce0(c, 'carbon') : ce0(c, 'oxide');
     const ce = c && c.errors || {};
     let rb, ob;
     if (!r.exists) rb = '<span class="badge none">' + T('upd.m.05') + '</span>';
@@ -149,8 +150,8 @@ function renderCards(st) {
     else if (c && c.rust) rb = '<span class="badge okc">' + T('upd.m.07') + '</span>';
     else rb = '<span class="badge none">' + T('upd.m.08') + '</span>';
     if (!o.exists) ob = '<span class="badge none">' + T('upd.m.05') + '</span>';
-    else if (st.oxideNew) ob = '<span class="badge new">' + T('upd.m.06') + '</span>';
-    else if (c && c.oxide) ob = '<span class="badge okc">' + T('upd.m.07') + '</span>';
+    else if (newer) ob = '<span class="badge new">' + T('upd.m.06') + '</span>';
+    else if (cm) ob = '<span class="badge okc">' + T('upd.m.07') + '</span>';
     else ob = '<span class="badge none">' + T('upd.m.08') + '</span>';
     const kv = rows => '<div class="kv">' + rows.map(x => '<div class="k">' + x[0] + '</div><div class="v">' + x[1] + '</div>').join('') + '</div>';
     const dt = ms => ms ? fmtDT(new Date(ms)) : '—';
@@ -161,11 +162,11 @@ function renderCards(st) {
             [T('upd.m.12'), r.exists ? dt(r.updated) : '—'],
             [T('upd.m.13'), c && c.rust ? esc(T('upd.build', { id: c.rust.buildid })) + (c.rust.updated ? ' · ' + dt(c.rust.updated) : '') : (ce.rust ? '<span style="color:var(--bad)">' + esc(ce.rust) + '</span>' : '—')]
         ]) + '</div>' +
-        '<div class="card"><h3>Oxide ' + ob + '</h3>' + kv([
+        '<div class="card"><h3>' + (car ? 'Carbon' : 'Oxide') + ' ' + ob + '</h3>' + kv([
             [T('upd.m.10'), o.exists ? (o.version ? esc(o.version) : T('upd.verUnknownOx')) : '—'],
-            [T('upd.m.14'), T(S.settings.oxideChannel === 'prerelease' ? 'upd.chPre' : 'upd.chRel')],
-            [T('upd.m.15'), c && c.oxide ? esc(c.oxide.tag) + (c.oxide.published ? ' · ' + dt(c.oxide.published) : '') : (ce.oxide ? '<span style="color:var(--bad)">' + esc(ce.oxide) + '</span>' : '—')],
-            [T('upd.m.16'), S.settings.oxide ? T('upd.m.17') : '<span style="color:var(--text-muted)">' + T('upd.m.18') + '</span>']
+            [T('upd.m.14'), car ? T(S.settings.carbonChannel === 'edge' ? 'upd.chEdge' : 'upd.chProd') : T(S.settings.oxideChannel === 'prerelease' ? 'upd.chPre' : 'upd.chRel')],
+            [T('upd.m.15'), cm ? esc(cm.tag) + (cm.published ? ' · ' + dt(cm.published) : '') : (cmErr ? '<span style="color:var(--bad)">' + esc(cmErr) + '</span>' : '—')],
+            [T('upd.m.16'), S.settings.framework !== 'vanilla' ? T('upd.m.17') : '<span style="color:var(--text-muted)">' + T('upd.m.18') + '</span>']
         ]) + '</div>' +
         '<div class="card"><h3>' + T('upd.m.19') + ' ' + (st.steamcmd ? '<span class="badge okc">' + T('upd.m.20') + '</span>' : '<span class="badge none">' + T('upd.m.21') + '</span>') + '</h3>' + kv([
             [T('upd.m.22'), p.serverDir ? '<span class="mono">' + esc(p.serverDir) + '</span>' : '<span style="color:var(--bad)">' + T('upd.m.23') + '</span>'],
@@ -228,7 +229,7 @@ function openUpdate() {
         '<div class="grp"><span class="lbl">' + T('upd.m.36') + '</span>' +
         radio('what', 'all', T('upd.m.37'), T('upd.m.38'), true) +
         (fresh ? '' : radio('what', 'rust', T('upd.m.39'), T('upd.m.40'), false)) +
-        (s.oxide ? radio('what', 'oxide', T('upd.m.41'), T('upd.m.42'), false) : '') + '</div>' +
+        (s.framework !== 'vanilla' ? radio('what', 'mod', s.framework === 'carbon' ? T('upd.modOnlyCarbon') : T('upd.m.41'), s.framework === 'carbon' ? T('upd.modOnlyCarbonText') : T('upd.m.42'), false) : '') + '</div>' +
         (fresh ? '' : '<div class="grp"><span class="lbl">' + T('upd.m.43') + '</span>' +
         radio('bk', 'data', T('upd.m.44'), T('upd.m.45'), s.scheduleBackup !== 'full' && s.scheduleBackup !== 'none') +
         radio('bk', 'full', T('upd.m.46'), T('upd.m.47'), s.scheduleBackup === 'full') +
@@ -246,7 +247,7 @@ function openUpdate() {
 function confirmUpdate(o, fresh, run) {
     const bk = { data: T('upd.m.57'), full: T('upd.m.58'), none: T('upd.m.59') }[o.backup];
     showModal(head(T(fresh ? 'upd.confirmInst' : 'upd.confirmUpd')) + '<div class="mb">' +
-        '<div class="warn red">' + ic('warn') + '<div><b>' + T('upd.m.60') + '</b>' + (o.what === 'oxide' ? T('upd.confOxide') : T('upd.confSteam', { val: S.settings.validate ? T('upd.confVal') : '', ox: o.what === 'all' ? T('upd.confOx') : '' })) + ' ' + bk + (run ? ' ' + T('upd.srvWillStop') : '') + '</div></div>' +
+        '<div class="warn red">' + ic('warn') + '<div><b>' + T('upd.m.60') + '</b>' + (o.what === 'mod' ? T(S.settings.framework === 'carbon' ? 'upd.confCarbon' : 'upd.confOxide') : T('upd.confSteam', { val: S.settings.validate ? T('upd.confVal') : '', ox: o.what === 'all' && S.settings.framework !== 'vanilla' ? T(S.settings.framework === 'carbon' ? 'upd.confCar' : 'upd.confOx') : '' })) + (o.what !== 'rust' && S.st && S.st.active && S.st.active !== 'none' && S.settings.framework !== 'vanilla' && S.st.active !== S.settings.framework ? ' ' + T('upd.confSwitch', { from: S.st.active === 'carbon' ? 'Carbon' : 'Oxide', to: S.settings.framework === 'carbon' ? 'Carbon' : 'Oxide' }) + (S.st.active === 'oxide' ? ' ' + T('upd.confSwitchOx') : '') : '') + ' ' + bk + (run ? ' ' + T('upd.srvWillStop') : '') + '</div></div>' +
         '<div class="fld"><label>' + TH('upd.typeWord', { word: WORD }).replace('<b>', '<b style="color:#fff">') + '</label><input type="text" id="x-word" class="typed" autocomplete="off" spellcheck="false"></div>' +
         '<div class="err" id="x-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="x-back">' + T('upd.m.61') + '</button><button class="btn red" type="button" id="x-ok" disabled>' + (fresh ? T('upd.m.62') : T('upd.m.63')) + '</button></div>');
     const w = $('#x-word');
@@ -254,7 +255,7 @@ function confirmUpdate(o, fresh, run) {
     $('#x-back').onclick = openUpdate;
     $('#x-ok').onclick = async () => {
         $('#x-ok').disabled = true;
-        try { await api('run', { confirm: true, what: o.what, backup: o.backup, onlyNeeded: o.onlyNeeded }); hideModal(); toast(T('upd.m.64')); S.jobId = null; S.lines = []; load(); }
+        try { await api('run', { confirm: true, what: o.what, framework: S.settings.framework, backup: o.backup, onlyNeeded: o.onlyNeeded }); hideModal(); toast(T('upd.m.64')); S.jobId = null; S.lines = []; load(); }
         catch (e) { $('#x-err').textContent = e.message; $('#x-ok').disabled = false; }
     };
     w.focus();
@@ -269,8 +270,9 @@ function openSettings() {
         '<div class="fld"><label>' + T('upd.m.66') + '</label><input type="text" id="s-branch" autocomplete="off" spellcheck="false" value="' + esc(s.branch) + '"><div class="hint">' + TH('upd.branchHint') + '</div></div>' +
         '<div class="fld"><label>' + T('upd.m.67') + '</label><input type="text" id="s-bpw" autocomplete="off" spellcheck="false" placeholder="' + (s.hasBranchPassword ? T('upd.m.68') : T('upd.m.69')) + '"></div>' +
         checkbox('s-val', T('upd.m.70'), T('upd.m.71'), s.validate) +
-        checkbox('s-ox', T('upd.m.72'), T('upd.m.73'), s.oxide) +
+        '<div class="grp"><span class="lbl">' + T('upd.fwTitle') + '</span>' + radio('fw', 'vanilla', T('upd.fwVanilla'), T('upd.fwVanillaText'), s.framework === 'vanilla') + radio('fw', 'oxide', 'Oxide', T('upd.m.73'), s.framework === 'oxide') + radio('fw', 'carbon', 'Carbon', T('upd.fwCarbonText'), s.framework === 'carbon') + '<div class="hint">' + T('upd.switchHint') + '</div></div>' +
         '<div class="grp"><span class="lbl">' + T('upd.m.74') + '</span>' + radio('ch', 'release', T('upd.m.75'), T('upd.m.76'), s.oxideChannel !== 'prerelease') + radio('ch', 'prerelease', T('upd.m.77'), T('upd.m.78'), s.oxideChannel === 'prerelease') + '</div>' +
+        '<div class="grp"><span class="lbl">' + T('upd.chCarbonLbl') + '</span>' + radio('cch', 'production', T('upd.chProdT'), T('upd.chProdD'), s.carbonChannel !== 'edge') + radio('cch', 'edge', T('upd.chEdgeT'), T('upd.chEdgeD'), s.carbonChannel === 'edge') + '</div>' +
         checkbox('s-chk', T('upd.m.79'), T('upd.m.80'), s.checkOnStart !== false) +
         checkbox('s-start', T('upd.m.81'), T('upd.m.82'), s.startAfter) +
         '<div class="fld"><label>' + T('upd.m.83') + '</label><input type="text" id="s-inst" autocomplete="off" spellcheck="false" value="' + esc(s.installDir) + '"><div class="hint">' + TH('upd.instHint') + '</div></div>' +
@@ -281,7 +283,7 @@ function openSettings() {
         '<div class="err" id="s-err"></div></div><div class="mf"><button class="btn ghost" type="button" id="s-no">' + T('upd.m.54') + '</button><button type="button" id="s-ok">' + T('upd.m.91') + '</button></div>');
     $('#s-no').onclick = hideModal;
     $('#s-ok').onclick = async () => {
-        const v = { branch: $('#s-branch').value.trim() || 'public', validate: $('#s-val').checked, oxide: $('#s-ox').checked, oxideChannel: radioVal('ch'), checkOnStart: $('#s-chk').checked, startAfter: $('#s-start').checked,
+        const v = { branch: $('#s-branch').value.trim() || 'public', validate: $('#s-val').checked, framework: radioVal('fw') || 'oxide', oxideChannel: radioVal('ch'), carbonChannel: radioVal('cch') || 'production', checkOnStart: $('#s-chk').checked, startAfter: $('#s-start').checked,
             installDir: $('#s-inst').value.trim(), steamDir: $('#s-steam').value.trim(), scheduleBackup: radioVal('sb'), scheduleOnlyNeeded: $('#s-only').checked };
         const pw = $('#s-bpw').value.trim(); if (pw) v.branchPassword = pw;
         try { await api('settings', { settings: v }); hideModal(); toast(T('upd.m.92')); load(); }

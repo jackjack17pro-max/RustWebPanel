@@ -21,6 +21,9 @@ const APP_ID = '258550';
 const STEAMCMD_URLS = isWin ? ['https://client-update.steamstatic.com/installer/steamcmd.zip', 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip']
     : ['https://client-update.steamstatic.com/installer/steamcmd_linux.tar.gz', 'https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz'];
 const OXIDE_API = process.env.RUSTPANEL_OXIDE_API || 'https://api.github.com/repos/OxideMod/Oxide.Rust/releases';
+const CARBON_API = process.env.RUSTPANEL_CARBON_API || 'https://api.github.com/repos/CarbonCommunity/Carbon/releases/tags/';
+const FRAMEWORKS = ['vanilla', 'oxide', 'carbon'];
+const FW_NAME = { oxide: 'Oxide', carbon: 'Carbon' };
 const UA = 'rust-webpanel';
 const DEFAULTS = {
     steamDir: '',              // пусто — авто: <папка сервера>/steam
@@ -28,7 +31,9 @@ const DEFAULTS = {
     branch: 'public',          // ветка Steam: public или имя бета-ветки (например, staging)
     branchPassword: '',
     validate: true,            // app_update ... validate: проверять и докачивать повреждённые файлы
-    oxide: true,               // ставить и обновлять Oxide вместе с сервером
+    framework: 'oxide',        // vanilla — без модов; oxide или carbon — ставить и обновлять выбранный фреймворк вместе с сервером
+    carbonChannel: 'production', // production — стабильная сборка Carbon, edge — свежая (обновляется с каждым коммитом)
+    oxide: true,               // устарело: вычисляется из framework (оставлено для совместимости со старыми записями)
     oxideChannel: 'release',   // release — последний релиз, prerelease — включая предварительные
     checkOnStart: true,        // проверять наличие новых версий при запуске панели
     checkOnStart: true,        // проверять наличие новых версий при запуске панели
@@ -37,6 +42,8 @@ const DEFAULTS = {
     scheduleOnlyNeeded: true   // обновление по расписанию ничего не делает (и не перезапускает сервер), если новых версий нет
 };
 const BACKUP_MODES = ['none', 'data', 'full'];
+
+const fwOf = (s) => FRAMEWORKS.includes(s.framework) ? s.framework : (s.oxide === false ? 'vanilla' : 'oxide');
 
 class HttpErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 const fmtSize = (b) => { if (b < 1024) return b + ' ' + tr('updater_server.unit.b'); const u = [tr('updater_server.unit.kb'), tr('updater_server.unit.mb'), tr('updater_server.unit.gb'), tr('updater_server.unit.tb')]; let v = b / 1024, i = 0; while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; } return v.toFixed(1).replace(/\.0$/, '').replace('.', tr('updater_server.dec')) + ' ' + u[i]; };
@@ -91,6 +98,8 @@ class Updater {
         this.db = opts.db; this.cfg = opts.cfg; this.proc = opts.proc; this.backups = opts.backups;
         this.settings = Object.assign({}, DEFAULTS, this.db.getSetting('updater', {}));
         this.settings = this._clean(this.settings);
+        // выбор фреймворка ещё не сохранялся (панель старой версии), а на диске стоит только Carbon — считаем выбранным его, чтобы не «переключить» на Oxide
+        try { if (!FRAMEWORKS.includes((this.db.getSetting('updater', {}) || {}).framework) && this.activeFw() === 'carbon') { this.settings.framework = 'carbon'; this.settings.oxide = false; } } catch (e) { /* пути ещё не заданы */ }
         this.history = this.db.getSetting('update_jobs', []);
         if (!Array.isArray(this.history)) this.history = [];
         for (const j of this.history) if (j.st === 'run') { j.st = 'err'; j.result = tr('updater_server.interrupted'); }
@@ -105,7 +114,7 @@ class Updater {
         return {
             steamDir: str(s.steamDir, 500), installDir: str(s.installDir, 500),
             branch: /^[A-Za-z0-9_.-]{1,64}$/.test(str(s.branch, 64)) ? str(s.branch, 64) : 'public', branchPassword: str(s.branchPassword, 100),
-            validate: s.validate !== false, oxide: s.oxide !== false, oxideChannel: s.oxideChannel === 'prerelease' ? 'prerelease' : 'release',
+            validate: s.validate !== false, framework: fwOf(s), oxide: fwOf(s) === 'oxide', carbonChannel: s.carbonChannel === 'edge' ? 'edge' : 'production', oxideChannel: s.oxideChannel === 'prerelease' ? 'prerelease' : 'release',
             checkOnStart: s.checkOnStart !== false, startAfter: s.startAfter !== false, scheduleBackup: BACKUP_MODES.includes(s.scheduleBackup) ? s.scheduleBackup : 'data', scheduleOnlyNeeded: s.scheduleOnlyNeeded !== false
         };
     }
@@ -174,13 +183,32 @@ class Updater {
         }
         return { exists: true, version: null, fileVersion: fv, at: null };
     }
+    // Carbon: папка carbon/managed с Carbon*.dll (или winhttp.dll рядом с папкой carbon). Версия — только та, что поставила панель.
+    installedCarbon() {
+        const p = this.paths();
+        if (!p.installDir) return { exists: false, version: null, channel: null, at: null };
+        const dir = path.join(p.installDir, 'carbon');
+        let exists = false;
+        try { exists = fs.readdirSync(path.join(dir, 'managed')).some(f => /^Carbon.*\.dll$/i.test(f)); } catch (e) { /* нет */ }
+        if (!exists) exists = fs.existsSync(dir) && fs.existsSync(path.join(p.installDir, 'winhttp.dll'));
+        if (!exists) return { exists: false, version: null, channel: null, at: null };
+        const rec = this.db.getSetting('carbon_installed', null);
+        return { exists: true, version: rec && rec.tag || null, channel: rec && rec.channel || null, at: rec && rec.at || null };
+    }
+    // какой фреймворк реально стоит на диске: 'oxide' | 'carbon' | 'none'. Если вдруг оба — тот, что выбран в настройках.
+    activeFw() {
+        const o = this.installedOxide().exists, c = this.installedCarbon().exists;
+        if (o && c) return this.settings.framework === 'carbon' ? 'carbon' : 'oxide';
+        return o ? 'oxide' : c ? 'carbon' : 'none';
+    }
     status() {
         const p = this.paths();
-        const rust = this.installedRust(), oxide = this.installedOxide(), c = this.checkInfo;
+        const rust = this.installedRust(), oxide = this.installedOxide(), carbon = this.installedCarbon(), c = this.checkInfo;
         const out = {
-            paths: p, steamcmd: this.available(), rust, oxide, check: c,
+            paths: p, steamcmd: this.available(), rust, oxide, carbon, framework: this.settings.framework, active: this.activeFw(), check: c,
             rustNew: !!(c && c.rust && rust.buildid && c.rust.buildid !== rust.buildid),
             oxideNew: !!(c && c.oxide && c.oxide.tag && (!oxide.exists || !oxide.version || cmpVer(oxide.version, c.oxide.tag) < 0)),
+            carbonNew: !!(c && c.carbon && c.carbon.tag && (!carbon.exists || !carbon.version || carbon.version !== c.carbon.tag || carbon.channel !== c.carbon.channel)),
             serverRunning: this.proc.state !== 'stopped', platform: isWin ? 'win' : 'linux'
         };
         return out;
@@ -457,6 +485,18 @@ class Updater {
         const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || '');
         return { tag: String(rel.tag_name).replace(/^v/i, ''), published: Date.parse(rel.published_at) || null, prerelease: !!rel.prerelease, asset: asset.name, url: asset.browser_download_url, size: asset.size || 0, sha256: sha ? sha[1] : null };
     }
+    async _latestCarbon() {
+        const ch = this.settings.carbonChannel === 'edge' ? 'edge' : 'production';
+        const rel = await this._json(CARBON_API + ch + '_build');
+        if (!rel || !Array.isArray(rel.assets)) throw new Error(tr('updater_server.m34'));
+        const osn = isWin ? 'Windows' : 'Linux';
+        const list = rel.assets.filter(a => new RegExp('^Carbon\\.' + osn + '\\.(Release|Debug)\\.zip$', 'i').test(a.name));
+        const asset = list.find(a => /\.Release\.zip$/i.test(a.name)) || list[0];
+        if (!asset) throw new Error(tr('updater_server.noAsset', { tag: rel.tag_name, os: osn }));
+        const m = /v?(\d+\.\d+\.\d+)/.exec(String(rel.name || ''));
+        const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || '');
+        return { tag: m ? m[1] : String(rel.tag_name), published: Date.parse(asset.updated_at || rel.published_at) || null, prerelease: ch === 'edge', channel: ch, asset: asset.name, url: asset.browser_download_url, size: asset.size || 0, sha256: sha ? sha[1] : null };
+    }
     async _latestRust() {
         const p = this.paths();
         if (!this.available()) throw new Error(tr('updater_server.m35'));
@@ -470,28 +510,33 @@ class Updater {
         return this._check();
     }
     async _check() {
-        const info = { at: Date.now(), rust: null, oxide: null, errors: {} };
+        const info = { at: Date.now(), rust: null, oxide: null, carbon: null, errors: {} };
         const run = async (k, f) => { try { info[k] = await f(); } catch (e) { info.errors[k] = e && e.message || String(e); } };
-        await Promise.all([run('oxide', () => this._latestOxide()), run('rust', () => this._latestRust())]);
+        const fw = this.settings.framework, onDisk = this.activeFw();
+        const jobs = [run('rust', () => this._latestRust())];
+        if (fw === 'oxide' || onDisk === 'oxide' || fw === 'vanilla' && onDisk === 'none') jobs.push(run('oxide', () => this._latestOxide()));
+        if (fw === 'carbon' || onDisk === 'carbon') jobs.push(run('carbon', () => this._latestCarbon()));
+        await Promise.all(jobs);
         this.checkInfo = info;
         this.db.setSetting('update_check', info);
         return info;
     }
 
-    // ---- установка Oxide ----
-    async _installOxide(ox) {
-        const p = this.paths();
-        const tmpDir = path.join(p.installDir, '.panel-oxide-tmp');
+    // ---- установка Oxide / Carbon (оба — zip-архив, распаковывается в папку сервера с сохранением структуры) ----
+    async _installMod(fw, mi) {
+        const p = this.paths(), nm = FW_NAME[fw];
+        const tmpDir = path.join(p.installDir, '.panel-' + fw + '-tmp');
         await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
         await fsp.mkdir(tmpDir, { recursive: true });
-        const zipPath = path.join(tmpDir, ox.asset);
+        const zipPath = path.join(tmpDir, mi.asset);
+        const keepRe = fw === 'carbon' ? /^carbon\/(configs|data|plugins|lang|logs|profiles)\//i : /^oxide\/(config|data|plugins|lang)\//i;
         try {
-            this._step(tr('updater_server.dlOxide', { tag: ox.tag }), 0);
-            await this._download(ox.url, zipPath, ox.asset, ox.sha256);
-            this._step(tr('updater_server.instOxide', { tag: ox.tag }));
+            this._step(tr('updater_server.dl' + nm, { tag: mi.tag }), 0);
+            await this._download(mi.url, zipPath, mi.asset, mi.sha256);
+            this._step(tr('updater_server.inst' + nm, { tag: mi.tag }));
             this.touched = true;
             const z = await ZipReader.open(zipPath);
-            let n = 0, kept = 0;
+            let n = 0, kept = 0; const files = [];
             try {
                 for (const e of z.entries) {
                     if (e.isDir || e.isLink) continue;
@@ -501,27 +546,63 @@ class Updater {
                     const dst = path.join(p.installDir, ...parts);
                     if (!inside(dst, p.installDir)) continue;
                     // настройки, данные и плагины пользователя не перезаписываем, если файл уже есть
-                    if (/^oxide\/(config|data|plugins|lang)\//i.test(rel) && fs.existsSync(dst)) { kept++; continue; }
+                    if (keepRe.test(rel) && fs.existsSync(dst)) { kept++; continue; }
                     await fsp.mkdir(path.dirname(dst), { recursive: true });
-                    const part = dst + '.oxide-new';
+                    const part = dst + '.panel-new';
                     await z.extract(e, part);
                     if (e.mtime) { const t = new Date(e.mtime); await fsp.utimes(part, t, t).catch(() => {}); }
                     try { await fsp.rename(part, dst); }
                     catch (err) { if (isWin && (err.code === 'EPERM' || err.code === 'EEXIST')) { await fsp.rm(dst, { force: true }); await fsp.rename(part, dst); } else throw err; }
-                    n++;
+                    n++; if (files.length < 6000) files.push(rel);
                 }
             } finally { await z.close(); }
             if (!n) throw new Error(tr('updater_server.m36'));
-            this._say(tr(kept ? 'updater_server.oxWrittenKept' : 'updater_server.oxWritten', { tag: ox.tag, n, kept }));
-            this.db.setSetting('oxide_installed', { tag: ox.tag, at: Date.now(), asset: ox.asset, fileVer: peFileVersion(path.join(p.installDir, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll')) });
+            this._say(tr(fw === 'carbon' ? (kept ? 'updater_server.carbWrittenKept' : 'updater_server.carbWritten') : (kept ? 'updater_server.oxWrittenKept' : 'updater_server.oxWritten'), { tag: mi.tag, n, kept }));
+            if (fw === 'carbon') {
+                this.db.setSetting('carbon_installed', { tag: mi.tag, at: Date.now(), asset: mi.asset, channel: mi.channel, files });
+                if (!isWin) this._say(tr('updater_server.carbLinux'));
+            } else this.db.setSetting('oxide_installed', { tag: mi.tag, at: Date.now(), asset: mi.asset, fileVer: peFileVersion(path.join(p.installDir, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll')), files });
         } finally { await fsp.rm(tmpDir, { recursive: true, force: true }).catch(() => {}); }
+    }
+    // Удаление фреймворка при переходе на другой. Плагины, настройки и данные пользователя (oxide/ или carbon/ plugins, config(s), data, lang) остаются.
+    async _removeMod(fw) {
+        const p = this.paths(); let n = 0;
+        const rm = async (abs) => { try { if (fs.existsSync(abs)) { await fsp.rm(abs, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); n++; } } catch (e) { this._say(tr('updater_server.rmModFail', { path: path.relative(p.installDir, abs), msg: e.code || e.message })); } };
+        if (fw === 'oxide') {
+            const mg = path.join(p.installDir, 'RustDedicated_Data', 'Managed');
+            let list = []; try { list = fs.readdirSync(mg); } catch (e) { /* нет */ }
+            for (const f of list) if (/^Oxide\..*\.dll$/i.test(f) || /^Oxide\./i.test(f)) await rm(path.join(mg, f));
+            this.db.setSetting('oxide_installed', null);
+        } else {
+            const rec = this.db.getSetting('carbon_installed', null);
+            const user = /^carbon\/(configs|data|plugins|lang|logs|profiles)\//i;
+            for (const rel of (rec && Array.isArray(rec.files) ? rec.files : [])) { if (user.test(rel) || rel.split('/').includes('..')) continue; await rm(path.join(p.installDir, ...rel.split('/'))); }
+            for (const f of ['winhttp.dll', 'doorstop_config.ini', 'libdoorstop.so', '.doorstop_version']) await rm(path.join(p.installDir, f));
+            for (const d of ['managed', 'native', 'tools', 'extensions', 'modules']) await rm(path.join(p.installDir, 'carbon', d));
+            this.db.setSetting('carbon_installed', null);
+        }
+        this._say(tr('updater_server.rmMod', { name: FW_NAME[fw], n }));
+    }
+    // копия плагинов (*.cs) из папки прежнего фреймворка в папку нового; уже существующие файлы не трогаем
+    _carryPlugins(from) {
+        const p = this.paths(), to = from === 'oxide' ? 'carbon' : 'oxide';
+        const src = path.join(p.installDir, from, 'plugins'), dst = path.join(p.installDir, to, 'plugins');
+        let n = 0;
+        try {
+            for (const f of fs.readdirSync(src)) {
+                if (!/\.cs$/i.test(f)) continue;
+                const d = path.join(dst, f); if (fs.existsSync(d)) continue;
+                fs.mkdirSync(dst, { recursive: true }); fs.copyFileSync(path.join(src, f), d); n++;
+            }
+        } catch (e) { /* плагинов нет */ }
+        if (n) this._say(tr('updater_server.carried', { n, from: FW_NAME[from], to: FW_NAME[to] }));
     }
 
     // ---- главная операция ----
-    // o: { what: 'all'|'rust'|'oxide', backup: 'none'|'data'|'full', onlyNeeded, src: 'manual'|'schedule', save (server.save перед остановкой) }
+    // o: { what: 'all'|'rust'|'mod', framework: 'oxide'|'carbon'|'vanilla' (по умолчанию из настроек), backup: 'none'|'data'|'full', onlyNeeded, src: 'manual'|'schedule', save (server.save перед остановкой) }
     async run(o) {
         o = o || {};
-        const what = ['all', 'rust', 'oxide'].includes(o.what) ? o.what : 'all';
+        const what = ['all', 'rust', 'mod'].includes(o.what === 'oxide' ? 'mod' : o.what) ? (o.what === 'oxide' ? 'mod' : o.what) : 'all';
         if (!BACKUP_MODES.includes(o.backup)) throw new HttpErr(400, tr('updater_server.m06'));
         const p = this.paths();
         if (!p.serverDir) throw new HttpErr(400, tr('updater_server.m04'));
@@ -537,12 +618,17 @@ class Updater {
         const wasRunning = this.proc.state !== 'stopped';
         let stopped = false, result = '';
         try {
-            const oxideOn = o.oxide !== undefined ? !!o.oxide : this.settings.oxide;
-            const rustDo = what !== 'oxide', oxideDo = what !== 'rust' && oxideOn;
-            if (what === 'oxide' && !oxideOn) throw new Error(tr('updater_server.m37'));
+            const fw = FRAMEWORKS.includes(o.framework) ? o.framework : (o.oxide !== undefined ? (o.oxide ? 'oxide' : 'vanilla') : this.settings.framework);
+            const modOn = fw !== 'vanilla', nm = FW_NAME[fw] || '';
+            const rustDo = what !== 'mod', modDo = what !== 'rust' && modOn;
+            if (what === 'mod' && !modOn) throw new Error(tr('updater_server.m37'));
+            // переход Oxide <-> Carbon: на диске стоит другой фреймворк
+            const other = fw === 'oxide' ? 'carbon' : fw === 'carbon' ? 'oxide' : null;
+            const switching = modDo && other && (other === 'oxide' ? this.installedOxide().exists : this.installedCarbon().exists) ? other : null;
 
             // 1) что нужно обновлять
-            let needRust = rustDo, needOxide = oxideDo, ox = null;
+            let needRust = rustDo || switching === 'oxide', needMod = modDo, mi = null;
+            const forceValidate = switching === 'oxide';     // Oxide подменяет Assembly-CSharp.dll: при уходе с него файлы игры нужно проверить и восстановить
             const rust0 = this.installedRust();
             if (rustDo && !this.available()) { this._step(tr('updater_server.m27')); await this.installSteamcmd(); }
             if (o.onlyNeeded) {
@@ -552,27 +638,29 @@ class Updater {
                     if (!c.rust) throw new Error(tr('updater_server.verRust', { msg: c.errors.rust || tr('updater_server.unknownErr') }));
                     needRust = !rust0.exists || rust0.buildid !== c.rust.buildid;
                 }
-                if (oxideDo) {
-                    if (!c.oxide) throw new Error(tr('updater_server.verOxide', { msg: c.errors.oxide || tr('updater_server.unknownErr') }));
-                    const io = this.installedOxide();
-                    needOxide = needRust || !io.exists || !io.version || cmpVer(io.version, c.oxide.tag) < 0;
-                    ox = c.oxide;
+                if (modDo) {
+                    if (!c[fw]) throw new Error(tr('updater_server.ver' + nm, { msg: c.errors[fw] || tr('updater_server.unknownErr') }));
+                    mi = c[fw];
+                    if (fw === 'carbon') { const ic = this.installedCarbon(); needMod = needRust || !ic.exists || !ic.version || ic.version !== mi.tag || ic.channel !== mi.channel; }
+                    else { const io = this.installedOxide(); needMod = needRust || !io.exists || !io.version || cmpVer(io.version, mi.tag) < 0; }
+                    if (switching) needMod = true;
                 }
-                if (!needRust && !needOxide) {
+                if (!needRust && !needMod) {
                     this._say(tr('updater_server.m21'));
                     result = tr('updater_server.noUpdates');
                     this.backups.unlock();
                     this._finishJob('ok', result);
                     return { ok: true, skipped: true, result };
                 }
-            } else if (oxideDo) needOxide = true;
-            // после обновления Rust файлы Oxide затираются оригинальными — Oxide нужно ставить заново
-            if (needRust && oxideDo) needOxide = true;
-            if (needOxide) {
-                if (!ox) { this._step(tr('updater_server.m29')); ox = await this._latestOxide(); }
-                this._say('Oxide: ' + ox.tag + ' (' + ox.asset + ')');
+            } else if (modDo) needMod = true;
+            // после обновления Rust файлы Oxide затираются оригинальными — Oxide нужно ставить заново (Carbon ставим заново для надёжности)
+            if (needRust && modDo) needMod = true;
+            if (needMod) {
+                if (!mi) { this._step(tr('updater_server.m29')); mi = fw === 'carbon' ? await this._latestCarbon() : await this._latestOxide(); }
+                this._say(nm + ': ' + mi.tag + ' (' + mi.asset + ')');
+                if (switching) this._say(tr('updater_server.switching', { from: FW_NAME[switching], to: nm }));
             }
-            this._say(tr('updater_server.plan', { list: [needRust ? tr(rust0.exists ? 'updater_server.planUpdRust' : 'updater_server.planInstRust') : null, needOxide ? tr('updater_server.planOxide', { tag: ox.tag }) : null].filter(Boolean).join(', ') }));
+            this._say(tr('updater_server.plan', { list: [needRust ? tr(rust0.exists ? 'updater_server.planUpdRust' : 'updater_server.planInstRust') : null, needMod ? tr('updater_server.plan' + nm, { tag: mi.tag }) : null].filter(Boolean).join(', ') }));
 
             // место на диске
             if (needRust) {
@@ -609,7 +697,7 @@ class Updater {
                 this._step(tr(rust0.exists ? 'updater_server.stepUpdRust' : 'updater_server.stepInstRust'));
                 const app = APP_ID + (this.settings.branch !== 'public' ? ' -beta ' + this.settings.branch + (this.settings.branchPassword ? ' -betapassword ' + this.settings.branchPassword : '') : (rust0.branch && rust0.branch !== 'public' ? ' -beta public' : ''));
                 if (p.steamDir && inside(p.steamDir, p.installDir)) throw new Error(tr('updater_server.steamInside', { steam: p.steamDir, inst: p.installDir, ex: path.join(path.dirname(p.installDir), 'steam') }));
-                const args = ['+@ShutdownOnFailedCommand', '1', '+@NoPromptForPassword', '1', '+force_install_dir', p.installDir, '+login', 'anonymous', '+app_update', app + (this.settings.validate ? ' validate' : ''), '+quit'];
+                const args = ['+@ShutdownOnFailedCommand', '1', '+@NoPromptForPassword', '1', '+force_install_dir', p.installDir, '+login', 'anonymous', '+app_update', app + (this.settings.validate || forceValidate ? ' validate' : ''), '+quit'];
                 const stopWatch = this._watchDisk(p.installDir, 'Rust');
                 let r;
                 try { r = await this._steamRun(args, (l) => this._steamLine(l.replace(this.settings.branchPassword || '\u0000', '***')), 5); } finally { stopWatch(); }
@@ -625,8 +713,9 @@ class Updater {
             }
 
             // 5) Oxide
-            if (needOxide) {
-                await this._installOxide(ox); parts.push('Oxide ' + ox.tag);
+            if (needMod) {
+                if (switching) { await this._removeMod(switching); this._carryPlugins(switching); }
+                await this._installMod(fw, mi); parts.push(nm + ' ' + mi.tag);
                 try { if (this.afterOxide) this.afterOxide((t) => this._say(t)); } catch (e) { this._say(tr('updater_server.pluginsNotCopied', { msg: e.message })); }
             }
 
@@ -685,7 +774,7 @@ class Updater {
         }
         return plan;
     }
-    // o: { mode: 'delete'|'reinstall', backup: 'none'|'data'|'full', oxide }
+    // o: { mode: 'delete'|'reinstall', backup: 'none'|'data'|'full', framework }
     async reinstall(o) {
         o = o || {};
         const mode = o.mode === 'reinstall' ? 'reinstall' : 'delete';
@@ -726,7 +815,8 @@ class Updater {
         this.backups.unlock();
         if (mode === 'delete') { this._finishJob('ok', tr(plan.found ? 'updater_server.deletedOk' : 'updater_server.nothingToDel')); return { ok: true }; }
         this._finishJob('ok', tr(plan.found ? 'updater_server.delThenInst' : 'updater_server.startInst'));
-        return await this.run({ what: 'all', backup: 'none', src: 'manual', oxide: !!o.oxide, save: false });
+        this.db.setSetting('oxide_installed', null); this.db.setSetting('carbon_installed', null);
+        return await this.run({ what: 'all', backup: 'none', src: 'manual', framework: o.framework, save: false });
     }
     async _freeSpace(dir) {
         try {
@@ -799,7 +889,7 @@ class Updater {
                 if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m12'));
                 if (this.backups.cur) throw new HttpErr(409, tr('updater_server.m17'));
                 this.wipePlan();
-                bg(this.reinstall({ mode: body.mode, backup: body.backup, oxide: body.oxide !== false }));
+                bg(this.reinstall({ mode: body.mode, backup: body.backup, framework: FRAMEWORKS.includes(body.framework) ? body.framework : (body.oxide === false ? 'vanilla' : undefined) }));
                 await new Promise(r => setTimeout(r, 50));
                 return json(200, { ok: true });
             }
@@ -807,7 +897,7 @@ class Updater {
                 if (body.confirm !== true) throw new HttpErr(400, tr('updater_server.m19'));
                 if (!BACKUP_MODES.includes(body.backup)) throw new HttpErr(400, tr('updater_server.m06'));
                 if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m07'));
-                const o = { what: body.what, backup: body.backup, onlyNeeded: !!body.onlyNeeded, src: 'manual', save: body.save !== false };
+                const o = { what: body.what, framework: FRAMEWORKS.includes(body.framework) ? body.framework : undefined, backup: body.backup, onlyNeeded: !!body.onlyNeeded, src: 'manual', save: body.save !== false };
                 // быстрые проверки — синхронно, чтобы ошибка попала в ответ, а не только в журнал
                 const p = this.paths();
                 if (!p.serverDir) throw new HttpErr(400, tr('updater_server.m04'));

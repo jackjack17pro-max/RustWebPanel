@@ -33,6 +33,9 @@ class Addons {
         const root = this.updater.paths().installDir;
         if (!root) return { root: '', dir: '', framework: 'none' };
         const ox = path.join(root, 'oxide', 'plugins'), cb = path.join(root, 'carbon', 'plugins');
+        const act = this.updater.activeFw && this.updater.activeFw();      // после перехода Oxide<->Carbon папка прежнего фреймворка остаётся на диске
+        if (act === 'carbon') return { root, dir: cb, framework: 'carbon' };
+        if (act === 'oxide') return { root, dir: ox, framework: 'oxide' };
         if (fs.existsSync(path.join(root, 'oxide')) || !fs.existsSync(path.join(root, 'carbon'))) return { root, dir: ox, framework: fs.existsSync(path.join(root, 'oxide')) ? 'oxide' : 'none' };
         return { root, dir: cb, framework: 'carbon' };
     }

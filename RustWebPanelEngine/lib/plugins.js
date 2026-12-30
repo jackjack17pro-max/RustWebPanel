@@ -1,6 +1,6 @@
 'use strict';
 // Обязательные дополнения панели (папка Addons/Mandatory рядом с панелью): плагины (WebMap.cs, PanelTools.cs) и моды.
-// Панель сама копирует плагины в <папка установки>/oxide/plugins: после установки Oxide, при старте панели и перед каждым запуском сервера.
+// Панель сама копирует плагины в <папка установки>/oxide/plugins (у Carbon — carbon/plugins): после установки Oxide/Carbon, при старте панели и перед каждым запуском сервера.
 // Заменяется только более старая версия: версия берётся из [Info("Имя", "Автор", "1.2.3")]. Чтобы обновить плагин на сервере,
 // достаточно положить новый файл в plugins/ панели.
 const fs = require('fs');
@@ -22,23 +22,23 @@ function cmp(a, b) {
 const readText = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } };
 
 // Папка, куда плагин кладётся на сервере
-const pluginDir = (installDir) => path.join(installDir, 'oxide', 'plugins');
+const pluginDir = (installDir, fw) => path.join(installDir, fw === 'carbon' ? 'carbon' : 'oxide', 'plugins');
 
 // Состояние плагина карты на сервере
-function status(root, installDir) {
+function status(root, installDir, fw) {
     const bundled = readText(path.join(libDir(root, 'Mandatory', 'Plugins'), 'WebMap.cs'));
-    const target = installDir ? readText(path.join(pluginDir(installDir), 'WebMap.cs')) : null;
+    const target = installDir ? readText(path.join(pluginDir(installDir, fw), 'WebMap.cs')) : null;
     return { bundled: !!bundled, bundledVersion: bundled ? version(bundled) : null, installed: target !== null, installedVersion: target !== null ? version(target) : null };
 }
 
-// o: { root, installDir, oxideExists, log }. Возвращает список { name, action: 'установлен'|'обновлён', from, to }
+// o: { root, installDir, oxideExists (стоит Oxide или Carbon), fw: 'oxide'|'carbon', log }. Возвращает список { name, action: 'установлен'|'обновлён', from, to }
 function sync(o) {
     const out = [];
     if (!o.installDir || !o.oxideExists) return out;
     for (const name of mandatoryNames(o.root)) {
         const src = readText(path.join(libDir(o.root, 'Mandatory', 'Plugins'), name));
         if (src === null) continue;
-        const dstDir = pluginDir(o.installDir), dst = path.join(dstDir, name);
+        const dstDir = pluginDir(o.installDir, o.fw), dst = path.join(dstDir, name);
         const cur = readText(dst);
         const vNew = version(src), vCur = cur === null ? null : version(cur);
         if (cur !== null && cur === src) continue;

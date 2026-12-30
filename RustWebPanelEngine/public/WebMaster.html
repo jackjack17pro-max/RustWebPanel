@@ -255,7 +255,7 @@ const VIEWS = {
         };
     },
     install() {
-        const mods = [['vanilla', 'Vanilla', t('wizard.install.vanillaText'), false], ['oxide', 'Oxide (uMod)', t('wizard.install.oxideText'), false], ['carbon', 'Carbon', t('wizard.install.carbonText'), true]];
+        const mods = [['vanilla', 'Vanilla', t('wizard.install.vanillaText'), false], ['oxide', 'Oxide (uMod)', t('wizard.install.oxideText'), false], ['carbon', 'Carbon', t('wizard.install.carbonText'), false]];
         return {
             nextOff: !S.chk,
             html: '<h2>' + t('wizard.install.title') + '</h2><div class="opts">' + mods.map(m => '<button class="opt' + (S.mod === m[0] ? ' sel' : '') + '" data-mod="' + m[0] + '" type="button"' + (m[3] ? ' disabled' : '') + '><b>' + m[1] + (m[3] ? ' <span class="soon">' + t('wizard.install.soon') + '</span>' : '') + '</b><span class="muted">' + m[2] + '</span></button>').join('') + '</div>' +
@@ -273,7 +273,7 @@ const VIEWS = {
         const bats = S.bats;
         let b = '';
         if (S.chk) {
-            b += '<div>' + ic('check') + ' <span class="ok-t">' + t('wizard.existing.found') + '</span> ' + esc(S.chk.exe) + (S.chk.oxide ? ' <span class="tag">' + t('wizard.existing.oxideTag') + '</span>' : '') + '</div>' + (S.chk.note ? '<div class="hint">' + esc(S.chk.note) + '</div>' : '');
+            b += '<div>' + ic('check') + ' <span class="ok-t">' + t('wizard.existing.found') + '</span> ' + esc(S.chk.exe) + (S.chk.oxide ? ' <span class="tag">' + t('wizard.existing.oxideTag') + '</span>' : '') + (S.chk.carbon ? ' <span class="tag">' + t('wizard.existing.carbonTag') + '</span>' : '') + '</div>' + (S.chk.note ? '<div class="hint">' + esc(S.chk.note) + '</div>' : '');
             if (bats.length) b += '<div class="fld"><label>' + t('wizard.existing.startFile') + '</label><select id="bat">' + bats.map((x, i) => '<option value="' + i + '"' + (i === S.batIdx ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '<option value="-1"' + (S.batIdx < 0 ? ' selected' : '') + '>' + t('wizard.existing.noUse') + '</option></select></div>';
             else b += warnBox('<b>' + t('wizard.existing.noBatTitle') + '</b>' + t('wizard.existing.noBatText'));
             if (S.batIdx < 0) b += '<div class="fld"><label>' + t('wizard.existing.batText') + '</label><textarea id="battxt" spellcheck="false" placeholder="RustDedicated.exe -batchmode +server.port 28015 ...">' + esc(S.batText) + '</textarea><div style="margin-top:8px"><button class="btn ghost" id="bparse" type="button">' + t('wizard.existing.parse') + '</button></div></div>';
@@ -334,7 +334,7 @@ const VIEWS = {
         const c = S.core, inst = S.mode === 'install';
         return {
             next: inst ? (S.chk && S.chk.hasServer && S.wipeDir === S.chk.path ? t('wizard.confirm.btnWipe') : t('wizard.confirm.btnInstall')) : t('wizard.confirm.btnApply'), nextBlue: true,
-            html: '<h2>' + t('wizard.confirm.title') + '</h2><dl class="sum"><dt>' + t('wizard.confirm.server') + '</dt><dd>' + (inst ? esc(t('wizard.confirm.newInstall', { what: S.mod === 'oxide' ? t('wizard.confirm.rustOxide') : t('wizard.confirm.rustVanilla') })) : t('wizard.confirm.existingServer')) + '</dd><dt>' + t('wizard.confirm.folder') + '</dt><dd>' + esc(S.chk ? S.chk.path : S.dir) + '</dd>' +
+            html: '<h2>' + t('wizard.confirm.title') + '</h2><dl class="sum"><dt>' + t('wizard.confirm.server') + '</dt><dd>' + (inst ? esc(t('wizard.confirm.newInstall', { what: S.mod === 'oxide' ? t('wizard.confirm.rustOxide') : S.mod === 'carbon' ? t('wizard.confirm.rustCarbon') : t('wizard.confirm.rustVanilla') })) : t('wizard.confirm.existingServer')) + '</dd><dt>' + t('wizard.confirm.folder') + '</dt><dd>' + esc(S.chk ? S.chk.path : S.dir) + '</dd>' +
                 '<dt>' + t('wizard.confirm.name') + '</dt><dd>' + esc(c['server.hostname']) + '</dd><dt>' + t('wizard.confirm.seedSize') + '</dt><dd>' + esc(c['server.seed']) + ' / ' + esc(c['server.worldsize']) + '</dd><dt>' + t('wizard.confirm.ports') + '</dt><dd>' + tH('wizard.confirm.portsValue', { game: c['server.port'], query: c['server.queryport'], rcon: c['rcon.port'] }) + '</dd>' +
                 '<dt>' + t('wizard.confirm.autostart') + '</dt><dd>' + t('wizard.confirm.autostartValue', { sys: S.prefs.sysAutostart ? t('wizard.confirm.yes') : t('wizard.confirm.no'), srv: S.prefs.serverAutostart ? t('wizard.confirm.yes') : t('wizard.confirm.no') }) + '</dd></dl>' +
                 '<div><div class="lbl">' + t('wizard.confirm.cmdline') + '</div><div class="cmd" id="cmdline">…</div></div>' +

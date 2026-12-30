@@ -13,7 +13,7 @@ const isWin = process.platform === 'win32';
 const RULE = 'RUST WebPanel Map';
 const DEF_PORT = 28018;
 
-const dataDirOf = (installDir) => path.join(installDir, 'oxide', 'data', 'WebMap');
+const dataDirOf = (installDir, fw) => path.join(installDir, fw === 'carbon' ? 'carbon' : 'oxide', 'data', 'WebMap');
 
 function writeIfChanged(file, data) {
     const buf = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
@@ -52,13 +52,13 @@ function clean(b) {
     return { enabled: !!b.enabled, port, allow, cls, clo, keyn };
 }
 
-function writeConfig(installDir, pm) {
-    return writeIfChanged(path.join(dataDirOf(installDir), 'public.json'), JSON.stringify({ enabled: !!pm.enabled, port: pm.port || DEF_PORT, allow: pm.allow || [], cls: pm.cls || {}, clo: pm.clo || {}, keyn: pm.keyn || [] }));
+function writeConfig(installDir, pm, fw) {
+    return writeIfChanged(path.join(dataDirOf(installDir, fw), 'public.json'), JSON.stringify({ enabled: !!pm.enabled, port: pm.port || DEF_PORT, allow: pm.allow || [], cls: pm.cls || {}, clo: pm.clo || {}, keyn: pm.keyn || [] }));
 }
 
 // Страница карты и её ресурсы -> www. Флаг публичного режима вставляется вместо <!--PUBFLAG-->
 function syncWww(o) {
-    const www = path.join(dataDirOf(o.installDir), 'www');
+    const www = path.join(dataDirOf(o.installDir, o.fw), 'www');
     let n = 0;
     const pub = o.publicDir;
     // язык страницы для посетителя: по языку его браузера из доступных (список — locales.json), иначе русский

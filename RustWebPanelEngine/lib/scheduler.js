@@ -301,7 +301,7 @@ class Scheduler {
             case 'backup': {
                 if (!this.backups) throw new Error(tr('sched_server.m30'));
                 if (t.bkForce === false && running()) { say(tr('sched_server.m27')); return { skip: true }; }
-                const include = t.bkScope === 'oxide' ? ['oxide'] : (t.bkScope === 'custom' && t.bkInclude && t.bkInclude.length ? t.bkInclude : undefined);
+                const include = t.bkScope === 'oxide' ? ['oxide', 'carbon'] : (t.bkScope === 'custom' && t.bkInclude && t.bkInclude.length ? t.bkInclude : undefined);
                 say(include ? tr('sched_server.backupInc', { list: include.join(', ') }) : tr('sched_server.backupAll'));
                 const r = await this.backups.create({ src: 'schedule', note: t.name || '', force: true, include, save: t.save !== false, wait: true, log: say });
                 say(tr('sched_server.backupDone', { id: r.id }));

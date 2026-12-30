@@ -301,7 +301,7 @@ function openCreate() {
     $('#c-ok').onclick = async () => {
         const v = scopeVal();
         let include;
-        if (v === 'oxide') include = ['oxide'];
+        if (v === 'oxide') include = ['oxide', 'carbon'];
         else if (v === 'custom') {
             include = picked();
             if (!include.length) { $('#c-err').textContent = T('backups.m.25'); return; }

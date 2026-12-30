@@ -96,6 +96,8 @@ async function freeSpace(p) {
 }
 const isRoot = (p) => path.parse(p).root === p;
 
+const hasCarbon = (dir) => { try { return fs.readdirSync(path.join(dir, 'carbon', 'managed')).some(f => /^Carbon.*\.dll$/i.test(f)) || (fs.existsSync(path.join(dir, 'carbon')) && fs.existsSync(path.join(dir, 'winhttp.dll'))); } catch (e) { return false; } };
+
 class Wizard {
     // deps: { db, cfg, updater, proc, root, actions: { setLaunch(m), setPanel(m), setAutoStart(m), setSyncPlugins(m), sysAutostart(on) } }
     constructor(deps) {
@@ -115,7 +117,7 @@ class Wizard {
         return {
             ok: true, done: this.isDone(), platform: isWin ? 'win' : 'linux', exe: EXE, sep: path.sep,
             defaultDir: this.defaultDir(),
-            configured: !!this.cfg.data.server.dir, wizard: { mode: w.mode || null, dir: w.dir || null, oxide: !!w.oxide },
+            configured: !!this.cfg.data.server.dir, wizard: { mode: w.mode || null, dir: w.dir || null, oxide: !!w.oxide, framework: w.framework || (w.oxide ? 'oxide' : 'vanilla') },
             installed: !!(p.rustExe && fs.existsSync(p.rustExe)),
             job: job ? { id: job.id, st: job.st, what: job.what } : null,
             serverRunning: this.proc.state !== 'stopped'
@@ -169,11 +171,11 @@ class Wizard {
                 if (upBats.length) {
                     out.path = up; out.exe = path.basename(abs) + path.sep + EXE; out.bats = upBats;
                     out.note = tr('wizard_server.noteBatAbove', { up, path: abs });
-                    out.oxide = fs.existsSync(path.join(abs, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll'));
+                    out.oxide = fs.existsSync(path.join(abs, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll')); out.carbon = hasCarbon(abs);
                     return out;
                 }
             }
-            out.oxide = fs.existsSync(path.join(found.dir, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll'));
+            out.oxide = fs.existsSync(path.join(found.dir, 'RustDedicated_Data', 'Managed', 'Oxide.Core.dll')); out.carbon = hasCarbon(found.dir);
             out.bats = this._scanBats(abs);
             return out;
         }
@@ -280,25 +282,26 @@ class Wizard {
         if (!port || !/^\d{1,5}$/.test(port.value) || +port.value < 1 || +port.value > 65535) throw new HttpErr(400, tr('wizard_server.badRconPort'));
         let exe;
         if (mode === 'install') {
-            if (body.mod === 'carbon') throw new HttpErr(400, tr('wizard_server.carbonNA'));
             if (body.wipe && chk.hasServer) await this.wipe(chk.path);
             exe = 'rustds' + path.sep + EXE;
             await fsp.mkdir(path.join(chk.path, 'rustds'), { recursive: true });
         } else exe = chk.exe;
         const line = buildLine(exe, flags, params);
-        const oxide = mode === 'install' ? body.mod === 'oxide' : false;
+        const framework = mode === 'install' ? (body.mod === 'oxide' || body.mod === 'carbon' ? body.mod : 'vanilla') : (chk.carbon ? 'carbon' : chk.oxide ? 'oxide' : null);
+        const oxide = framework === 'oxide';
         const r = this.actions.setLaunch({ serverDir: chk.path, startBat: line, logMode: 'auto' });
         if (!r.ok) throw new HttpErr(400, r.error);
         // RCON берётся из строки запуска
         this.cfg.update((d) => { d.rcon.port = null; d.rcon.password = null; d.rcon.login = d.rcon.login || ''; });
-        if (mode === 'install') this.updater.setSettings({ oxide, steamDir: '', installDir: '' });
+        if (mode === 'install') this.updater.setSettings({ framework, steamDir: '', installDir: '' });
+        else if (framework) this.updater.setSettings({ framework });      // уже стоящий Oxide/Carbon: чтобы обновление не «переключило» его на другой
         const pf = body.prefs || {};
         if (pf.exitWhenClosed !== undefined) this.actions.setPanel({ exitWhenClosed: !!pf.exitWhenClosed });
         if (pf.serverAutostart !== undefined) this.actions.setAutoStart({ value: !!pf.serverAutostart });
         if (pf.syncPlugins !== undefined) this.actions.setSyncPlugins({ value: !!pf.syncPlugins });
         let sysErr = null;
         if (pf.sysAutostart !== undefined) { try { await this.actions.sysAutostart(!!pf.sysAutostart); } catch (e) { sysErr = e.message; } }
-        this.db.setSetting('wizard', { done: false, mode, dir: chk.path, oxide, at: Date.now() });
+        this.db.setSetting('wizard', { done: false, mode, dir: chk.path, oxide, framework: framework || 'vanilla', at: Date.now() });
         return { ok: true, sysAutostartError: sysErr, installDir: path.join(chk.path, 'rustds') };
     }
 
@@ -310,7 +313,7 @@ class Wizard {
         if (this.proc.state !== 'stopped') throw new HttpErr(409, tr('wizard_server.stopServer'));
         const p = this.updater.paths();
         if (!p.serverDir || !fs.existsSync(p.serverDir)) throw new HttpErr(400, tr('wizard_server.serverDirMissing', { path: p.serverDir }));
-        const run = this.updater.run({ what: 'all', backup: 'none', src: 'manual', oxide: !!w.oxide, save: false });
+        const run = this.updater.run({ what: 'all', backup: 'none', src: 'manual', framework: ['vanilla', 'oxide', 'carbon'].includes(w.framework) ? w.framework : (w.oxide ? 'oxide' : 'vanilla'), save: false });
         let early = null;
         run.catch((e) => { early = e; });             // ошибки самой установки видны в журнале; здесь ловим только отказ на старте
         await new Promise(r => setTimeout(r, 300));
