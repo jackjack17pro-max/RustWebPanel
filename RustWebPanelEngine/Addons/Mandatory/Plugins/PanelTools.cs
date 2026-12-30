@@ -6,8 +6,8 @@ using UnityEngine;
 
 namespace Oxide.Plugins
 {
-    [Info("PanelTools", "Jack Nova", "1.1.0")]
-    [Description("Команды для веб-панели: лечение, сон, очистка инвентаря, каталог предметов, журнал событий игроков (вход, выход, чат, убийства). Вызываются через RCON")]
+    [Info("PanelTools", "Jack Nova", "1.2.0")]
+    [Description("Commands for the web panel: heal, sleep, clear inventory, item catalog, player event journal (join, leave, chat, kills). Called via RCON. Replies are language-independent codes")]
     class PanelTools : RustPlugin
     {
         const int PageSize = 150;
@@ -15,7 +15,7 @@ namespace Oxide.Plugins
 
         bool Allowed(ConsoleSystem.Arg arg)
         {
-            // только RCON, консоль сервера или администратор
+            // RCON, server console or admin only
             return arg.Connection == null || arg.IsAdmin;
         }
 
@@ -24,16 +24,16 @@ namespace Oxide.Plugins
             error = null;
             var id = arg.GetString(0, "");
             ulong uid;
-            if (!ulong.TryParse(id, out uid)) { error = "error: нужен SteamID64"; return null; }
+            if (!ulong.TryParse(id, out uid)) { error = "error: steamid"; return null; }
             var p = BasePlayer.FindByID(uid) ?? BasePlayer.FindSleeping(uid);
-            if (p == null) error = "error: игрок не найден (" + id + ")";
+            if (p == null) error = "error: notfound " + id;
             return p;
         }
 
 
-        // ---------- Журнал событий игроков для вкладки «История» ----------
-        // Плагин складывает события в кольцевой буфер (на время работы сервера), панель забирает их командой paneltools.events <после_номера>.
-        // Команды чата (начинаются с «/») не записываются: в них могут быть пароли и коды.
+        // ---------- Player event journal for the History tab ----------
+        // The plugin keeps events in a ring buffer (while the server runs); the panel fetches them with paneltools.events <after_seq>.
+        // Chat commands (starting with "/") are not recorded: they may contain passwords and codes.
         const ulong SteamIdBase = 76561197960265728UL;
         const int EvCap = 5000, EvBatch = 400;
         readonly List<Dictionary<string, object>> evs = new List<Dictionary<string, object>>();
@@ -45,7 +45,7 @@ namespace Oxide.Plugins
 
         void OnServerInitialized()
         {
-            foreach (var p in BasePlayer.activePlayerList) AddJoin(p);   // кто уже на сервере к моменту загрузки плагина
+            foreach (var p in BasePlayer.activePlayerList) AddJoin(p);   // players already online when the plugin loads
         }
 
         static string ColName(int i)
@@ -53,7 +53,7 @@ namespace Oxide.Plugins
             return i < 26 ? ((char)(65 + i)).ToString() : ((char)(64 + i / 26)).ToString() + ((char)(65 + i % 26)).ToString();
         }
 
-        // Квадрат сетки карты (тот же расчёт, что в WebMap)
+        // Map grid cell (same calculation as WebMap)
         static string Cell(Vector3 p)
         {
             try
@@ -83,7 +83,7 @@ namespace Oxide.Plugins
 
         void SetPos(Dictionary<string, object> d, Vector3 pos)
         {
-            if (pos == Vector3.zero) return;   // у нового игрока позиции ещё нет
+            if (pos == Vector3.zero) return;   // a new player has no position yet
             d["x"] = (int)pos.x; d["z"] = (int)pos.z; d["g"] = Cell(pos);
         }
 
@@ -175,7 +175,7 @@ namespace Oxide.Plugins
                     if (killer == null)
                     {
                         try { killer = info != null && info.damageTypes != null ? info.damageTypes.GetMajorityDamageType().ToString() : ""; } catch { killer = ""; }
-                        bt = "x";   // не убийца, а причина (падение, голод, холод...)
+                        bt = "x";   // a cause, not a killer (fall, hunger, cold...)
                     }
                     d["by"] = killer; d["bt"] = bt;
                     if (w != "") d["w"] = w;
@@ -225,7 +225,7 @@ namespace Oxide.Plugins
                 m.temperature.value = 20f;
             }
             p.SendNetworkUpdateImmediate();
-            arg.ReplyWith("ok: " + p.displayName + " вылечен");
+            arg.ReplyWith("ok: healed " + p.displayName);
         }
 
         [ConsoleCommand("paneltools.sleep")]
@@ -234,11 +234,11 @@ namespace Oxide.Plugins
             if (!Allowed(arg)) return;
             string err; var p = Find(arg, out err);
             if (p == null) { arg.ReplyWith(err); return; }
-            if (p.IsSleeping()) { arg.ReplyWith("ok: " + p.displayName + " уже спит"); return; }
+            if (p.IsSleeping()) { arg.ReplyWith("ok: asleep " + p.displayName); return; }
             if (p.IsWounded()) p.StopWounded();
             p.StartSleeping();
             p.SendNetworkUpdateImmediate();
-            arg.ReplyWith("ok: " + p.displayName + " уложен спать");
+            arg.ReplyWith("ok: sleep " + p.displayName);
         }
 
         [ConsoleCommand("paneltools.clearinv")]
@@ -248,10 +248,10 @@ namespace Oxide.Plugins
             string err; var p = Find(arg, out err);
             if (p == null) { arg.ReplyWith(err); return; }
             p.inventory.Strip();
-            arg.ReplyWith("ok: инвентарь " + p.displayName + " очищен");
+            arg.ReplyWith("ok: clearinv " + p.displayName);
         }
 
-        // Каталог предметов страницами: paneltools.items 0, 1, 2 ... Ответ: {"i":0,"n":7,"d":[[shortname,имя,категория],...]}
+        // Item catalog in pages: paneltools.items 0, 1, 2 ... Reply: {"i":0,"n":7,"d":[[shortname,name,category],...]}
         [ConsoleCommand("paneltools.items")]
         void CmdItems(ConsoleSystem.Arg arg)
         {
@@ -264,7 +264,7 @@ namespace Oxide.Plugins
                     .Select(d => new object[] { d.shortname, d.displayName.english, d.category.ToString() }).ToList();
             }
             int i = arg.GetInt(0, 0), n = (catalog.Count + PageSize - 1) / PageSize;
-            if (i < 0 || i >= n) { arg.ReplyWith("error: страница"); return; }
+            if (i < 0 || i >= n) { arg.ReplyWith("error: page"); return; }
             arg.ReplyWith(JsonConvert.SerializeObject(new { i, n, d = catalog.Skip(i * PageSize).Take(PageSize) }));
         }
     }
