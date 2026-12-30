@@ -188,7 +188,7 @@ const CLS={
 const CLO={a:'a:o',h:'h:o',train:'tr:loco',car:'car:o',air:'air:o',boat:'b:o'},CK=new Map();
 const clsKey=n=>{const kn=(n.n||'').toLowerCase();if(KEYN[kn]!==undefined)return kn;const r=CLS[n.t];if(!r)return n.t;const id=n.t+'|'+n.n;let k=CK.get(id);if(k)return k;const s=(n.n||'').toLowerCase();k=CLO[n.t];for(const[x,c]of r)if(x.test(s)){k=c;break}CK.set(id,k);return k};
 const vis=n=>L[clsKey(n)]!==false;
-// Названия радтаунов и существ приходят из языковых файлов (data/lang/RU.places.json, RU.npc.json); пока файлы не загружены — английские имена
+// Названия радтаунов и существ приходят из языковых файлов (public/map/RU.json); пока файлы не загружены — английские имена
 let RU_MON=[],RU_NPC=[],LV=0;
 const compRules=l=>l.map(([p,n])=>[new RegExp(p,'i'),n.includes('{')?m=>n.replace(/\{(\d)\}/g,(_,i)=>(m[i]||'').toUpperCase()):n]);
 const NS={car:['#4dabf7',5],air:['#ff8787',5],boat:['#91a7ff',5],a:['#69db7c',3.5],h:['#ff6b6b',4],heli:['#ff0000',8],ch47:['#e599f7',7],plane:['#fff',7],drop:['#fcc419',6],bradley:['#f08c00',6],crate:['#fab005',6],vendor:['#38d9a9',7],train:['#adb5bd',6],wagon:['#868e96',3.5],ship:['#74c0fc',6],eportal:['#b197fc',8]};
@@ -399,7 +399,7 @@ function buildMenuX(o){
   MC_CLOSE[o.mc]=close;
   refresh();ready=true;
 }
-// Словарь data/lang/RU.json: структура = меню «Показать метки», плюс названия существ. Читается при открытии карты и по кнопке в настройках.
+// Словарь public/map/RU.json: структура = меню «Показать метки», плюс названия существ. Читается при открытии карты и по кнопке в настройках.
 var langInfo='';
 function langNote(t){let e=document.getElementById('langErr');if(!t){if(e)e.remove();return}
   if(!e){e=document.createElement('div');e.id='langErr';e.title=T('map.m.15');e.onclick=()=>e.remove();document.body.append(e)}e.textContent=t}

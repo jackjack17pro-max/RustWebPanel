@@ -82,9 +82,9 @@ function syncWww(o) {
         }
     } catch (e) { /* папки нет — страница останется на русском */ }
     if (writeIfChanged(path.join(www, 'locales.json'), JSON.stringify(codes))) n++;
-    // словари названий (data/lang/<КОД>.json): только то, что нужно странице (без путей и текстов ошибок); RU — lang.json
+    // словари названий (public/map/<КОД>.json): только то, что нужно странице (без путей и текстов ошибок); RU — lang.json
     let langs = ['RU'];
-    try { langs = [...new Set(['RU'].concat(fs.readdirSync(path.join(o.dataDir, 'lang')).map(f => (/^([A-Za-z]{2,8})\.json$/.exec(f) || [])[1]).filter(Boolean).map(x => x.toUpperCase())))]; } catch (e) { /* только RU */ }
+    try { langs = [...new Set(['RU'].concat(fs.readdirSync(path.join(__dirname, '..', 'public', 'map')).map(f => (/^([A-Za-z]{2,8})\.json$/.exec(f) || [])[1]).filter(Boolean).map(x => x.toUpperCase())))]; } catch (e) { /* только RU */ }
     for (const code of langs) {
         const r = require('./lang').load(o.dataDir, code);
         if (code !== 'RU' && !r.ok) continue;

@@ -1,12 +1,13 @@
 'use strict';
-// Языковой файл карты: data/lang/<КОД>.json с разделами "Меню" (меню «Показать метки» и названия существ по ключу),
+// Языковой файл карты: public/map/<КОД>.json с разделами "Меню" (меню «Показать метки» и названия существ по ключу),
 // "Существа" (названия существ/техники по правилам) и "Места" (названия радтаунов).
-// Файл создаётся из встроенного образца при первом обращении и дальше принадлежит пользователю — обновления панели его не трогают.
+// Файлы public/map/<КОД>.json входят в поставку панели и обновляются вместе с ней.
 const fs = require('fs');
 const path = require('path');
 const { tr } = require('./i18n');
 
-const DEFAULT_DIR = path.join(__dirname, 'lang');
+// Словари лежат в public/map (поставляются с панелью и обновляются вместе с ней); data/ при обновлении не трогается
+const MAP_DIR = path.join(__dirname, '..', 'public', 'map');
 
 function stripComments(text) {
     return String(text).replace(/^﻿/, '').split(/\r?\n/).map(l => /^\s*\/\//.test(l) ? '' : l).join('\n');
@@ -56,39 +57,14 @@ const SECTIONS = [
     { id: 'places', key: 'Места', conv: toRules }
 ];
 
-// Старый формат (версии 0.9.4–0.9.5): RU.json — только меню, RU.npc.json и RU.places.json — отдельно.
-// Собираем всё в один файл, старые файлы переименовываем в *.bak.
-function migrate(dir, code, file, def) {
-    const legacyMenu = JSON.parse(stripComments(fs.readFileSync(file, 'utf8')));
-    if (legacyMenu && typeof legacyMenu === 'object' && SECTIONS.some(x => x.key in legacyMenu)) return false;   // уже новый формат
-    const part = (suffix) => { const f = path.join(dir, code + suffix + '.json'); return fs.existsSync(f) ? JSON.parse(stripComments(fs.readFileSync(f, 'utf8'))) : null; };
-    const dflt = JSON.parse(stripComments(fs.readFileSync(def, 'utf8')));
-    const merged = { 'Меню': legacyMenu, 'Существа': part('.npc') || dflt['Существа'], 'Места': part('.places') || dflt['Места'] };
-    fs.copyFileSync(file, file + '.bak');
-    fs.writeFileSync(file, JSON.stringify(merged, null, 2) + '\n', 'utf8');
-    for (const sfx of ['.npc', '.places']) { const f = path.join(dir, code + sfx + '.json'); if (fs.existsSync(f)) fs.renameSync(f, f + '.bak'); }
-    return true;
-}
-
 function load(dataDir, code) {
     code = /^[A-Za-z]{2,8}$/.test(code || '') ? code.toUpperCase() : 'RU';
-    const dir = path.join(dataDir, 'lang'), name = code + '.json', file = path.join(dir, name), def = path.join(DEFAULT_DIR, code + '.default.json');
-    const res = { ok: true, code, dir, files: [name], errors: [], menu: null, npc: null, places: null };
-    if (!fs.existsSync(file) && fs.existsSync(def)) {
-        try { fs.mkdirSync(dir, { recursive: true }); fs.copyFileSync(def, file); }
-        catch (e) { res.errors.push(tr('lang_server.createFail', { file, msg: e.message })); }
-    }
-    if (fs.existsSync(file) && fs.existsSync(def)) {
-        try { if (migrate(dir, code, file, def)) res.migrated = true; }
-        catch (e) { /* битый файл — ошибку покажет разбор ниже */ }
-    }
+    const dir = MAP_DIR, name = code + '.json', file = path.join(dir, name);
+    const res = { ok: true, code, dir: 'public/map', files: [name], errors: [], menu: null, npc: null, places: null };
     const build = (f) => { const root = readJson(f); const o = {}; for (const sec of SECTIONS) { if (!(sec.key in root)) throw new Error(tr('lang_server.noSection', { key: sec.key })); try { o[sec.id] = sec.conv(root[sec.key], sec.key); } catch (e) { throw new Error(tr('lang_server.section', { key: sec.key, msg: e.message })); } } return o; };
     let parsed = null;
-    try { parsed = build(fs.existsSync(file) ? file : def); }
-    catch (e) {
-        res.errors.push(tr('lang_server.fileErr', { name, msg: e.message }));
-        try { parsed = build(def); } catch (e2) { /* нет образца для этого языка */ }
-    }
+    try { if (!fs.existsSync(file)) throw new Error(tr('lang_server.noDict', { code })); parsed = build(file); }
+    catch (e) { res.errors.push(tr('lang_server.fileErr', { name, msg: e.message })); }
     if (parsed) Object.assign(res, parsed);
     else { res.ok = false; if (!res.errors.length) res.errors.push(tr('lang_server.noDict', { code })); }
     return res;
