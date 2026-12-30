@@ -44,4 +44,5 @@ function list() {
     } catch (e) { /* папки нет */ }
     return out;
 }
-module.exports = { tr, setLang, list, REF };
+const getLang = () => cur;
+module.exports = { tr, setLang, getLang, list, REF };

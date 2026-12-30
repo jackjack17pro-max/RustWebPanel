@@ -143,6 +143,16 @@
     </div>
 
     <div class="card">
+        <h3 data-i18n="settings.geo.title">Страна игрока по IP</h3>
+        <div class="hint" data-i18n="settings.geo.intro"></div>
+        <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
+            <label class="sw"><input type="checkbox" id="f-geo"><span></span></label>
+            <div><div class="ttl" data-i18n="settings.geo.auto"></div><div class="hint" data-i18n="settings.geo.autoHint"></div></div>
+        </div>
+        <div class="row"><button class="btn dark" id="b-geo" type="button" data-i18n="settings.geo.download"></button><span class="hint" style="flex:1;min-width:240px" id="geo-st">—</span></div>
+    </div>
+
+    <div class="card">
         <h3 data-i18n="settings.h.31">О программе</h3>
         <div class="row"><button class="btn dark" id="b-lic" type="button"></button><span class="hint" style="flex:1;min-width:240px" data-i18n="settings.h.32">Лицензия панели (JNPL), сторонние компоненты, внешние сервисы и обработка данных. Полный текст также лежит в файле LICENSE в папке панели.</span></div>
     </div>
@@ -457,6 +467,24 @@ $('#b-reinst').onclick = async () => {
 
 load();
 setInterval(load, 10000);
+
+// ---------- локальная база стран по IP ----------
+async function geoApi(op, body) {
+    const r = await fetch('/api/players/' + op, body === undefined ? { headers: { 'X-Lang': I18n.lang } } : { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok || j.ok === false) throw new Error(j.error || T('common.httpError', { code: r.status })); return j;
+}
+function geoShow(j) {
+    $('#f-geo').checked = !!j.enabled;
+    $('#geo-st').textContent = j.busy ? T('settings.geo.busy') : j.ready ? T('settings.geo.statusOk', { n: j.entries, date: j.ts ? new Date(j.ts).toLocaleDateString(I18n.lang) : '—' }) + (j.error ? '  ' + T('settings.geo.downloadFail', { msg: j.error }) : '') : (j.error ? T('settings.geo.downloadFail', { msg: j.error }) : T('settings.geo.statusNone'));
+    $('#b-geo').disabled = !!j.busy;
+}
+async function geoLoad() { try { geoShow(await geoApi('geoip')); } catch (e) { /* без сервера */ } }
+$('#f-geo').addEventListener('change', async (e) => { try { await geoApi('geoip-enable', { value: e.target.checked }); } catch (x) { toast(x.message); } });
+$('#b-geo').addEventListener('click', async () => {
+    $('#b-geo').disabled = true; $('#geo-st').textContent = T('settings.geo.busy');
+    try { const j = await geoApi('geoip-download', {}); geoShow(j); if (j.ready && !j.error) toast(T('settings.geo.downloadOk', { n: j.entries })); } catch (e) { toast(e.message); $('#b-geo').disabled = false; }
+});
+geoLoad();
 </script>
 </body>
 </html>

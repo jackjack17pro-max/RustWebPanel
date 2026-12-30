@@ -17,6 +17,8 @@ const KINDS = VIOLATIONS.concat(['join', 'leave', 'console']);
 const KEEP_DAYS = 365;
 const PER_PLAYER = 1500;
 
+const { GeoIP } = require('./geoip');
+
 class HttpErr extends Error { constructor(code, msg) { super(msg); this.code = code; } }
 
 const isPrivateIp = (ip) => /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip);
@@ -31,6 +33,7 @@ class Players {
         d.exec(`CREATE INDEX IF NOT EXISTS ix_pe ON player_events (steamid, ts)`);
         d.exec(`CREATE TABLE IF NOT EXISTS geo (ip TEXT PRIMARY KEY, cc TEXT, country TEXT, ts INTEGER NOT NULL) WITHOUT ROWID`);
         try { this.db.run('DELETE FROM player_events WHERE ts < ?', Date.now() - KEEP_DAYS * 86400e3); } catch (e) { /* не критично */ }
+        this.geoip = new GeoIP(this.dataDir, this.db);
         this.proc.on('log', (lines) => { try { this._onLines(lines); } catch (e) { /* журнал игроков не должен ломать консоль */ } });
         // История сессий с момента последнего запуска сервера (в памяти). События берём у плагина PanelTools (paneltools.events);
         // без плагина — только входы и выходы из строк консоли.
@@ -195,9 +198,12 @@ class Players {
     // ---- страна по IP ----
     async geo(ips) {
         const out = {}, need = [];
+        this.geoip.maybeUpdate();
         const maxAge = 30 * 86400e3, now = Date.now();
         for (const ip of ips.slice(0, 60)) {
             if (isPrivateIp(ip)) { out[ip] = { cc: '', country: tr('players_server.localNet') }; continue; }
+            const lc = this.geoip.lookup(ip);
+            if (lc) { out[ip] = { cc: lc, country: this.geoip.countryName(lc) }; continue; }     // локальная база: без сети и без кэша
             const r = this.db.one('SELECT cc, country, ts FROM geo WHERE ip = ?', ip);
             if (r && now - r.ts < maxAge) out[ip] = { cc: r.cc || '', country: r.country || '' };
             else need.push(ip);
@@ -333,6 +339,7 @@ class Players {
                 if (op === 'history') return json(200, Object.assign({ ok: true }, this.history()));
                 if (op === 'history-events') return json(200, { ok: true, events: this.historyEvents(parseInt(u.searchParams.get('sid'), 10)) });
                 if (op === 'geo') return json(200, { ok: true, geo: await this.geo((u.searchParams.get('ips') || '').split(',').filter(Boolean)) });
+                if (op === 'geoip') return json(200, this.geoip.status());
                 if (op === 'items') return json(200, { ok: true, items: this.items() });
                 if (op === 'icon') return await this.icon(u.searchParams.get('s') || '', res);
                 if (op === 'steambans') { if (!/^\d{17}$/.test(id)) throw new HttpErr(400, tr('players_server.m07')); return json(200, await this.steamBans(id)); }
@@ -349,6 +356,8 @@ class Players {
             if (op === 'event') return json(200, this.addEvent(body));
             if (op === 'whitelist') return json(200, this.whitelist(body));
             if (op === 'items') return json(200, this.setItems(body.items));
+            if (op === 'geoip-download') return json(200, await this.geoip.download());
+            if (op === 'geoip-enable') return json(200, this.geoip.setEnabled(body.value));
             if (op === 'steamkey') return json(200, this.setSteamKey(body.key));
             if (op === 'bmtoken') return json(200, this.setBmToken(body.key));
             throw new HttpErr(404, tr('players_server.m10'));
