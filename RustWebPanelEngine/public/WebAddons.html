@@ -129,9 +129,30 @@ function afterChange() {
 const isPending = () => pendUntil > Date.now();
 
 // «oxide.plugins»: загруженные плагины и ошибки компиляции -> по имени файла
+async function curFw() {
+    if (S.data && S.data.framework) return S.data.framework;
+    try { const d = await api('plugins'); return d.framework; } catch (e) { return 'oxide'; }
+}
+// Carbon: «c.plugins -j» отдаёт JSON { Plugins:[{ Plugins:[{ FileName, FilePath }] }], Unloaded:[пути], Failed:[{ File, Errors:[{ Message, Line, Column }] }] }
+function parseCarbon(t) {
+    const i = t.indexOf('{'), j = t.lastIndexOf('}');
+    if (i < 0 || j < i) return null;
+    let d; try { d = JSON.parse(t.slice(i, j + 1)); } catch (e) { return null; }
+    const base = (p) => String(p || '').split(/[\\/]/).pop();
+    const st = {};
+    for (const pk of (d.Plugins || [])) for (const pl of (pk.Plugins || [])) { const n = pl.FileName || base(pl.FilePath); if (/\.cs$/i.test(n)) st[n] = { ok: true }; }
+    for (const f of (d.Failed || [])) {
+        const n = base(f.File), e = (f.Errors || [])[0];
+        if (n) st[n] = { ok: false, error: e ? (e.Message || '') + (e.Line ? ' (' + e.Line + ':' + (e.Column || 0) + ')' : '') : '?' };
+    }
+    return st;
+}
+const reloadCmd = (fw, name) => (fw === 'carbon' ? 'c.reload ' : 'oxide.reload ') + name;
 async function refreshStatus() {
-    const t = await ask('oxide.plugins', 6000);
+    const fw = await curFw();
+    const t = await ask(fw === 'carbon' ? 'c.plugins -j' : 'oxide.plugins', 6000);
     if (t == null) { S.status = null; render(); return; }
+    if (fw === 'carbon') { S.status = parseCarbon(t); render(); return; }
     const st = {};
     for (const line of t.split('\n')) {
         let m = /^\s*\d+\s+"[^"]*"\s+\([^)]*\)\s+by\s+.*?\s+-\s+(\S+\.cs)\s*$/.exec(line);
@@ -262,7 +283,7 @@ $('#wrap').addEventListener('click', async (e) => {
         return;
     }
     if (b.dataset.err) { const s = S.status[b.dataset.err]; modal(T('addons.pluginError', { name: baseOf(b.dataset.err) }), '<div class="term">' + esc(s ? s.error : '') + '</div>'); return; }
-    if (b.dataset.re) { if (rcon('oxide.reload ' + baseOf(b.dataset.re))) { toast(T('addons.reloading', { name: baseOf(b.dataset.re) })); afterChange(); } return; }
+    if (b.dataset.re) { if (rcon(reloadCmd(S.data && S.data.framework, baseOf(b.dataset.re)))) { toast(T('addons.reloading', { name: baseOf(b.dataset.re) })); afterChange(); } return; }
     if (b.dataset.tg) {
         const it = S.data.items.find(x => x.file === b.dataset.tg); if (!it) return;
         try { await api('toggle', { file: it.file }); toast(T(it.enabled ? 'addons.disabled' : 'addons.enabled', { name: it.title })); } catch (er) { toast(er.message); }
