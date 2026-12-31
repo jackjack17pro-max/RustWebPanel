@@ -488,7 +488,7 @@ class Updater {
     async _latestCarbon() {
         const ch = this.settings.carbonChannel === 'edge' ? 'edge' : 'production';
         const rel = await this._json(CARBON_API + ch + '_build');
-        if (!rel || !Array.isArray(rel.assets)) throw new Error(tr('updater_server.m34'));
+        if (!rel || !Array.isArray(rel.assets)) throw new Error(tr('updater_server.carbNoRel'));
         const osn = isWin ? 'Windows' : 'Linux';
         const list = rel.assets.filter(a => new RegExp('^Carbon\\.' + osn + '\\.(Release|Debug)\\.zip$', 'i').test(a.name));
         const asset = list.find(a => /\.Release\.zip$/i.test(a.name)) || list[0];

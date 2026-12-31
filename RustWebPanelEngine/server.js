@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.14.1';
+const VERSION = '0.14.2';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -184,7 +184,7 @@ async function pubmapState() {
     let plugin = null;
     if (rcon.isOpen && pl.installed) { try { const m = await rcon.command('webmap.pub', 4000); plugin = JSON.parse(m.Message); } catch (e) { plugin = null; } }
     const warn = pubmap.usedPorts(parse(cfg.data.server.startBat).args, argValue).filter(x => x.port === pm.port).map(x => tr('pubmap_server.portBusy', { port: pm.port, what: x.what }));
-    return { ok: true, cfg: pm, oxide: !!ox.exists, pluginFile: pl, pluginOld: !!(pl.installedVersion && plugins.cmp(pl.installedVersion, '1.11.0') < 0), serverRunning: proc.state !== 'stopped', rconUp: rcon.isOpen, plugin, firewall: fwState, warn, syncError: pubmapSyncErr };
+    return { ok: true, cfg: pm, oxide: !!ox.exists, framework: fwNow(), pluginFile: pl, pluginOld: !!(pl.installedVersion && plugins.cmp(pl.installedVersion, '1.11.0') < 0), serverRunning: proc.state !== 'stopped', rconUp: rcon.isOpen, plugin, firewall: fwState, warn, syncError: pubmapSyncErr };
 }
 async function pubmapSave(body) {
     let c;

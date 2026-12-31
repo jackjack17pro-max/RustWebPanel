@@ -127,6 +127,9 @@ function afterChange() {
     }, 2000);
 }
 const isPending = () => pendUntil > Date.now();
+// какой фреймворк стоит на сервере (для текстов) и где у него настройки/данные плагинов
+const FWN = () => S.data && S.data.framework === 'carbon' ? 'Carbon' : 'Oxide';
+const FWD = () => S.data && S.data.framework === 'carbon' ? { cfg: 'carbon/configs', data: 'carbon/data' } : { cfg: 'oxide/config', data: 'oxide/data' };
 
 // «oxide.plugins»: загруженные плагины и ошибки компиляции -> по имени файла
 async function curFw() {
@@ -194,7 +197,7 @@ function statusBadge(it) {
     if (!it.enabled) return '<span class="st st-off">' + T('addons.m.09') + '</span>';
     if (!S.status) return '<span class="st st-unk" title="' + T('addons.m.10') + '">' + T('addons.m.11') + '</span>';
     const s = S.status[it.base];
-    if (isPending() && (!s || !s.ok)) return '<span class="st st-unk" title="' + T('addons.m.12') + '">' + T('addons.m.13') + '</span>';
+    if (isPending() && (!s || !s.ok)) return '<span class="st st-unk" title="' + T('addons.m.12', { fw: FWN() }) + '">' + T('addons.m.13') + '</span>';
     if (!s) return '<span class="st st-unk" title="' + T('addons.m.14') + '">' + T('addons.m.15') + '</span>';
     return s.ok ? '<span class="st st-ok">' + T('addons.m.16') + '</span>' : '<span class="st st-err" data-err="' + esc(it.base) + T('addons.m.18') + '</span>';
 }
@@ -291,7 +294,7 @@ $('#wrap').addEventListener('click', async (e) => {
     }
     if (b.dataset.rm) {
         const it = S.data.items.find(x => x.file === b.dataset.rm); if (!it) return;
-        if (!await Dlg.confirm(T('addons.rmPlugin', { title: it.title, file: it.file }) + (it.own ? '\n\n' + T('addons.rmOwn') : '') + '\n\n' + T('addons.rmKeep'), { title: T('addons.rmPluginTitle'), ok: T('addons.remove'), danger: true })) return;
+        if (!await Dlg.confirm(T('addons.rmPlugin', { title: it.title, file: it.file }) + (it.own ? '\n\n' + T('addons.rmOwn') : '') + '\n\n' + T('addons.rmKeep', FWD()), { title: T('addons.rmPluginTitle'), ok: T('addons.remove'), danger: true })) return;
         try { await api('remove', { file: it.file }); toast(T('addons.removed1', { name: it.title })); } catch (er) { toast(er.message); }
         await load(); afterChange(); return;
     }
@@ -318,7 +321,7 @@ $('#file').addEventListener('change', async (e) => {
 async function upload(f, overwrite) {
     const r = await fetch('/api/addons/upload?name=' + encodeURIComponent(f.name) + (overwrite ? '&overwrite=1' : ''), { method: 'POST', headers: { 'X-Panel': '1', 'X-Lang': I18n.lang }, body: f }).catch(() => null);
     const j = r && await r.json().catch(() => null);
-    if (j && j.ok) { toast(T('addons.installedOx', { name: f.name })); return; }
+    if (j && j.ok) { toast(T('addons.installedOx', { name: f.name, fw: FWN() })); return; }
     if (r && r.status === 409 && !overwrite) { if (await Dlg.confirm(T('addons.replaceFile', { name: f.name }), { title: T('addons.replaceTitle'), ok: T('addons.replace') })) return upload(f, true); return; }
     toast((j && j.error) || T('addons.uploadFail', { name: f.name }));
 }
@@ -405,7 +408,7 @@ async function openLibrary() {
         if (kind === 'plugins') {
             try {
                 if (b.dataset.ov === '1' && !await Dlg.confirm(T('addons.libReplace', { name }), { title: T('addons.replaceTitle'), ok: T('addons.replace') })) return;
-                await api('libplugin', { entry: name, overwrite: b.dataset.ov === '1' }); toast(T('addons.installedOx', { name }));
+                await api('libplugin', { entry: name, overwrite: b.dataset.ov === '1' }); toast(T('addons.installedOx', { name, fw: FWN() }));
                 closeModal(true); await load(); afterChange();
             } catch (er) { toast(er.message); }
             return;

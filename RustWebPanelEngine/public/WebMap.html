@@ -751,7 +751,7 @@ function pmDraw(){
   else if(p&&p.listening)add('ok',T('map.pm.running',{port:p.port,active:p.active,served:p.served}));
   else if(p&&p.error)add('bad',T('map.pm.portErr',{err:p.error}));
   else if(p&&!p.enabled)add('warn',T('map.m.42'));
-  else if(j.rconUp)add('warn',T('map.m.43'));
+  else if(j.rconUp)add('warn',T(j.framework==='carbon'?'map.m.43c':'map.m.43'));
   else add('',T('map.m.44'));
   for(const w of j.warn||[])add('warn',w);
   if(c.enabled&&fw.supported){
