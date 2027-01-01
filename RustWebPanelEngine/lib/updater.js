@@ -118,6 +118,13 @@ class Updater {
             checkOnStart: s.checkOnStart !== false, startAfter: s.startAfter !== false, scheduleBackup: BACKUP_MODES.includes(s.scheduleBackup) ? s.scheduleBackup : 'data', scheduleOnlyNeeded: s.scheduleOnlyNeeded !== false
         };
     }
+    // После восстановления бэкапа на диске мог оказаться другой фреймворк (Oxide вместо Carbon и наоборот): выбор в настройках подстраиваем под него
+    syncFramework() {
+        const act = this.activeFw();
+        if ((act === 'oxide' || act === 'carbon') && ['oxide', 'carbon'].includes(this.settings.framework) && act !== this.settings.framework) {
+            this.setSettings({ framework: act });
+        }
+    }
     setSettings(body) {
         if (this.job && this.job.st === 'run') throw new HttpErr(409, tr('updater_server.m01'));
         const s = this._clean(Object.assign({}, this.settings, body || {}));

@@ -142,7 +142,7 @@ function renderAll() {
 }
 const ce0 = (c, k) => (c && c.errors && c.errors[k]) || '';
 function renderCards(st) {
-    const c = st.check, p = st.paths, r = st.rust, car = st.framework === 'carbon', o = car ? st.carbon : st.oxide, newer = car ? st.carbonNew : st.oxideNew, cm = c && (car ? c.carbon : c.oxide), cmErr = car ? ce0(c, 'carbon') : ce0(c, 'oxide');
+    const c = st.check, p = st.paths, r = st.rust, car = (st.active && st.active !== 'none' ? st.active : st.framework) === 'carbon', o = car ? st.carbon : st.oxide, newer = car ? st.carbonNew : st.oxideNew, cm = c && (car ? c.carbon : c.oxide), cmErr = car ? ce0(c, 'carbon') : ce0(c, 'oxide');
     const ce = c && c.errors || {};
     let rb, ob;
     if (!r.exists) rb = '<span class="badge none">' + T('upd.m.05') + '</span>';
@@ -166,7 +166,7 @@ function renderCards(st) {
             [T('upd.m.10'), o.exists ? (o.version ? esc(o.version) : T('upd.verUnknownOx')) : '—'],
             [T('upd.m.14'), car ? T(S.settings.carbonChannel === 'edge' ? 'upd.chEdge' : 'upd.chProd') : T(S.settings.oxideChannel === 'prerelease' ? 'upd.chPre' : 'upd.chRel')],
             [T('upd.m.15'), cm ? esc(cm.tag) + (cm.published ? ' · ' + dt(cm.published) : '') : (cmErr ? '<span style="color:var(--bad)">' + esc(cmErr) + '</span>' : '—')],
-            [T('upd.m.16'), S.settings.framework !== 'vanilla' ? T('upd.m.17') : '<span style="color:var(--text-muted)">' + T('upd.m.18') + '</span>']
+            [T('upd.m.16'), S.settings.framework !== 'vanilla' && (S.settings.framework === 'carbon') !== car && st.active && st.active !== 'none' ? '<span style="color:var(--warn,#e0a030)">' + T('upd.pendingSwitch', { from: car ? 'Carbon' : 'Oxide', to: S.settings.framework === 'carbon' ? 'Carbon' : 'Oxide' }) + '</span>' : S.settings.framework !== 'vanilla' ? T('upd.m.17') : '<span style="color:var(--text-muted)">' + T('upd.m.18') + '</span>']
         ]) + '</div>' +
         '<div class="card"><h3>' + T('upd.m.19') + ' ' + (st.steamcmd ? '<span class="badge okc">' + T('upd.m.20') + '</span>' : '<span class="badge none">' + T('upd.m.21') + '</span>') + '</h3>' + kv([
             [T('upd.m.22'), p.serverDir ? '<span class="mono">' + esc(p.serverDir) + '</span>' : '<span style="color:var(--bad)">' + T('upd.m.23') + '</span>'],

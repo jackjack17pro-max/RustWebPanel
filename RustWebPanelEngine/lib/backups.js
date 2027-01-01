@@ -547,6 +547,7 @@ class BackupManager {
                     for (const x of extra.filter(x => !x.dir)) { await fsp.rm(x.abs, { force: true }); deleted++; }
                     for (const x of extra.filter(x => x.dir)) await fsp.rmdir(x.abs).catch(() => {});
                 }
+                try { if (this.onRestored) this.onRestored(); } catch (e) { /* не критично */ }
                 this._finish(j, 'ok', tr('backups_server.restored', { label, moved, deleted: mode === 'exact' ? tr('backups_server.restoredDel', { n: deleted }) : '' }));
             } finally { await plan.z.close(); }
         } catch (e) {
