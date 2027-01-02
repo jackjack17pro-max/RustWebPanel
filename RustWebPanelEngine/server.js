@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.14.7';
+const VERSION = '0.14.9';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -244,19 +244,27 @@ rcon.on('down', () => broadcast(rconState()));
 const isStrV = (v, max) => typeof v === 'string' && v.length <= max;
 
 // Параметры, смена которых перегенерирует мир. Подтверждение действует до перезапуска панели.
-const WORLD_KEYS = ['+server.seed', '+server.worldsize', '+server.level', '+server.levelurl', '+server.identity'];
 let worldUnlocked = false;
+function worldVals(text) {
+    const o = {}, re = /(?:^|[\s^])\+server\.(seed|worldsize|level|levelurl|identity)[ \t]+("[^"]*"|[^\s^]+)/gi;
+    let m;
+    while ((m = re.exec(String(text || '')))) o[m[1].toLowerCase()] = m[2].replace(/^"|"$/g, '');
+    return o;
+}
 function worldChanges(oldLine, newLine) {
-    const a = parse(oldLine).args, b = parse(newLine).args, out = [];
-    for (const k of WORLD_KEYS) {
-        const o = argValue(a, k) || '', n = argValue(b, k) || '';
-        if (o !== n) out.push({ key: k.replace(/^\+/, ''), old: o, new: n });
+    const a = worldVals(oldLine), b = worldVals(newLine), out = [];
+    for (const k of ['seed', 'worldsize', 'level', 'levelurl', 'identity']) {
+        if ((a[k] || '') !== (b[k] || '')) out.push({ key: 'server.' + k, old: a[k] || '', new: b[k] || '' });
     }
     return out;
 }
 
 function actSetLaunch(m, guard) {
     if (!isStrV(m.serverDir, 1000) || !isStrV(m.startBat, 50000)) return { ok: false, error: tr('settings_server.badData') };
+    if (guard) {
+        const oc = cfg.data.server.startBat || '';
+        console.log('[world-guard] v' + VERSION + ' pid=' + process.pid + ' unlocked=' + worldUnlocked + ' oldLen=' + oc.length + ' newLen=' + m.startBat.length + ' changes=' + JSON.stringify(worldChanges(oc, m.startBat)));
+    }
     if (guard && !worldUnlocked && cfg.data.server.startBat && cfg.data.server.startBat.trim()) {
         const ch = worldChanges(cfg.data.server.startBat, m.startBat);
         if (ch.length) return { ok: false, code: 'world_confirm', changed: ch, error: tr('settings_server.worldGuard') };
