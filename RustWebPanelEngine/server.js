@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.14.6';
+const VERSION = '0.14.7';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -113,6 +113,7 @@ function publicConfig() {
     return {
         serverDir: s.dir,
         startBat: s.startBat,
+        worldUnlocked,
         autoRestart: !!s.autoRestart,
         autoStart: !!s.autoStart,
         stopTimeoutSec: s.stopTimeoutSec,
@@ -258,10 +259,7 @@ function actSetLaunch(m, guard) {
     if (!isStrV(m.serverDir, 1000) || !isStrV(m.startBat, 50000)) return { ok: false, error: tr('settings_server.badData') };
     if (guard && !worldUnlocked && cfg.data.server.startBat && cfg.data.server.startBat.trim()) {
         const ch = worldChanges(cfg.data.server.startBat, m.startBat);
-        if (ch.length) {
-            if (m.confirmWorld !== true) return { ok: false, code: 'world_confirm', changed: ch, error: tr('settings_server.worldGuard') };
-            worldUnlocked = true;
-        }
+        if (ch.length) return { ok: false, code: 'world_confirm', changed: ch, error: tr('settings_server.worldGuard') };
     }
     const mode = ['auto', 'pipe', 'file'].includes(m.logMode) ? m.logMode : undefined;
     if (m.logFile !== undefined && !isStrV(m.logFile, 1000)) return { ok: false, error: tr('settings_server.badLog') };
@@ -419,7 +417,8 @@ function settingsApi() {
                 if (op === 'pubmapfw') { await pubmapApplyFw(); return json(200, await pubmapState()); }
                 if (op === 'pubmapsync') { pubmapSync(); return json(200, await pubmapState()); }
                 let r;
-                if (op === 'launch') { r = actSetLaunch(body, true); if (r.code === 'world_confirm') return json(409, r); }
+                if (op === 'worldunlock') { worldUnlocked = true; broadcast({ t: 'config', config: publicConfig() }); r = { ok: true }; }
+                else if (op === 'launch') { r = actSetLaunch(body, true); if (r.code === 'world_confirm') return json(409, r); }
                 else if (op === 'autorestart') r = actSetAutoRestart(body);
                 else if (op === 'rcon') r = actSetRcon(body);
                 else if (op === 'panel') r = actSetPanel(body);

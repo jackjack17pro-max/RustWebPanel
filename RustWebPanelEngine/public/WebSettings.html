@@ -206,7 +206,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { rev
 
 // ---------- состояние ----------
 const dirty = new Set();
-let ready = false, cfgNow = null;
+let ready = false, cfgNow = null, worldOk = false;
 const FIELDS = { 'f-dir': 'dir', 'f-bat': 'bat', 'f-log': 'log', 'f-login': 'login', 'f-port': 'port' };
 for (const id of Object.keys(FIELDS)) $('#' + id).addEventListener('input', () => dirty.add(id));
 function setVal(id, v) { const el = document.getElementById(id); if (!dirty.has(id) && document.activeElement !== el) el.value = v; }
@@ -221,7 +221,7 @@ function renderLaunch(l) {
     $('#launch').innerHTML = rows.join('<br>');
 }
 function apply(c, extra) {
-    cfgNow = c;
+    cfgNow = c; if (c.worldUnlocked) worldOk = true;
     setVal('f-dir', c.serverDir || ''); setVal('f-bat', c.startBat || ''); setVal('f-log', c.logMode || 'auto');
     setVal('f-login', c.rcon.login || ''); setVal('f-port', c.rcon.portFromBat ? '' : (c.rcon.port || ''));
     $('#f-port').placeholder = T(c.rcon.portFromBat && c.rcon.port ? 'settings.portFrom' : 'settings.portPh', { port: c.rcon.port });
@@ -259,6 +259,25 @@ function applySys(s) {
     if (!s.supported) $('#sys-hint').textContent = s.note || T('settings.m.10');
 }
 
+// ---------- защита параметров мира: подтверждение контрольным словом до перезапуска панели ----------
+const WORLD_WORD = T('settings.worldWord');
+const WORLD_RE = /(?:^|\s)\+server\.(seed|worldsize|level|levelurl|identity)\s+("[^"]*"|\S+)/g;
+function worldVals(text) { const o = {}; let m; WORLD_RE.lastIndex = 0; while ((m = WORLD_RE.exec(text || ''))) o[m[1]] = m[2].replace(/^"|"$/g, ''); return o; }
+function worldDiff(a, b) { const x = worldVals(a), y = worldVals(b); return ['seed', 'worldsize', 'level', 'levelurl', 'identity'].filter(k => (x[k] || '') !== (y[k] || '')).map(k => 'server.' + k); }
+async function askWorld(keys) {
+    if (worldOk) return true;
+    const w = await Dlg.prompt(T('settings.worldPrompt', { key: keys, word: WORLD_WORD }), '', { title: T('settings.worldTitle'), ok: T('settings.worldOk'), danger: true });
+    if (w === null) return false;
+    if (w.trim().toUpperCase() !== WORLD_WORD) { toast(T('settings.worldBad')); return false; }
+    try { await api('worldunlock', {}); worldOk = true; toast(T('settings.worldAllowed')); return true; }
+    catch (e) { toast(e.message); return false; }
+}
+bat.addEventListener('change', async () => {
+    const keys = worldDiff(cfgNow && cfgNow.startBat, bat.value);
+    if (!keys.length || worldOk) return;
+    if (!await askWorld(keys.join(', '))) { bat.value = (cfgNow && cfgNow.startBat) || ''; dirty.delete('f-bat'); }
+});
+
 async function saveLaunch() {
     try {
         const body = { serverDir: $('#f-dir').value, startBat: bat.value, logMode: $('#f-log').value };
@@ -266,9 +285,8 @@ async function saveLaunch() {
         try { j = await api('launch', body); }
         catch (e) {
             if (e.code !== 'world_confirm') throw e;
-            const list = (e.changed || []).map(c => T('settings.worldLine', { key: c.key, old: c.old || T('settings.worldEmpty'), new: c.new || T('settings.worldEmpty') })).join('\n');
-            if (!await Dlg.confirm(T('settings.worldWarn', { list }), { title: T('settings.worldTitle'), ok: T('settings.worldOk'), danger: true })) return;
-            j = await api('launch', Object.assign(body, { confirmWorld: true }));
+            if (!await askWorld((e.changed || []).map(c => c.key).join(', '))) return;
+            j = await api('launch', body);
         }
         ['f-dir', 'f-bat', 'f-log'].forEach(id => dirty.delete(id));
         apply(j.config);
@@ -314,6 +332,14 @@ $('#b-build').onclick = async () => {
     const preview = () => { clearTimeout(t); t = setTimeout(async () => { try { $('#bprev').textContent = (await build()).masked; } catch (e) { $('#bprev').innerHTML = '<span class="li-err">' + esc(e.message) + '</span>'; } }, 250); };
     RustParams.builder($('#bform'), model, preview);
     $('#b-exe').oninput = preview;
+    const WK = ['server.seed', 'server.worldsize', 'server.level', 'server.levelurl', 'server.identity'];
+    const orig = {}; WK.forEach(k => { orig[k] = model.core[k]; });
+    $('#bform').addEventListener('change', async () => {
+        if (worldOk) return;
+        const ch = WK.filter(k => model.core[k] !== undefined && (model.core[k] || '') !== (orig[k] || ''));
+        if (!ch.length) return;
+        if (!await askWorld(ch.join(', '))) { ch.forEach(k => { model.core[k] = orig[k]; }); RustParams.builder($('#bform'), model, preview); preview(); }
+    });
     preview();
     const close = () => ov.classList.remove('on');
     $('#bx').onclick = $('#b-cancel').onclick = close;
