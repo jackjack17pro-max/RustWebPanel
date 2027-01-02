@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.14.4';
+const VERSION = '0.14.5';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -145,7 +145,19 @@ function syncPlugins(say) {
         if (proc.state === 'stopped') plugins.syncMods({ root: __dirname, installDir: p.installDir, log: say || ((m) => log(m)) });   // у запущенного сервера файлы заняты
     } catch (e) { log(tr('core_server.app.plugins', { msg: e.message })); }
 }
-backups.onRestored = () => updater.syncFramework();
+// После восстановления бэкапа: если вместе с ним вернулся Start.bat (start.sh), параметры запуска панели берутся из него,
+// иначе сервер стартовал бы со старыми параметрами (другой сид и размер карты — и мир сгенерировался бы заново)
+function importRestoredLaunch(files) {
+    const lf = launchfile.fileName().toLowerCase(), dir = cfg.data.server.dir;
+    if (!dir || !(files || []).some(r => String(r).toLowerCase() === lf)) return false;
+    let text; try { text = fs.readFileSync(path.join(dir, launchfile.fileName()), 'utf8'); } catch (e) { return false; }
+    const pr = wizard.parseText(text); if (!pr.ok) return false;
+    let line; try { line = wizard.build({ exe: pr.exe, params: pr.params, flags: pr.flags }).line; } catch (e) { return false; }
+    if (line === cfg.data.server.startBat) return false;
+    const r = actSetLaunch({ serverDir: dir, startBat: line });
+    return !!(r && r.ok);
+}
+backups.onRestored = (info) => { updater.syncFramework(); return importRestoredLaunch(info && info.files); };
 updater.afterOxide = (say) => { syncPlugins(say); pubmapSync(); };
 {
     const startOrig = proc.start.bind(proc);
