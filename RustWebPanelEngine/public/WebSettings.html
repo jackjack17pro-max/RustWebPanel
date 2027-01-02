@@ -190,7 +190,7 @@ async function api(op, body) {
     } catch (e) { throw new Error(T('common.noLink')); }
     let j = null;
     try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
+    if (!r.ok || !j || j.ok === false) { const er = new Error((j && j.error) || T('common.httpError', { code: r.status })); if (j) { er.code = j.code; er.changed = j.changed; } throw er; }
     return j;
 }
 
@@ -261,7 +261,15 @@ function applySys(s) {
 
 async function saveLaunch() {
     try {
-        const j = await api('launch', { serverDir: $('#f-dir').value, startBat: bat.value, logMode: $('#f-log').value });
+        const body = { serverDir: $('#f-dir').value, startBat: bat.value, logMode: $('#f-log').value };
+        let j;
+        try { j = await api('launch', body); }
+        catch (e) {
+            if (e.code !== 'world_confirm') throw e;
+            const list = (e.changed || []).map(c => T('settings.worldLine', { key: c.key, old: c.old || T('settings.worldEmpty'), new: c.new || T('settings.worldEmpty') })).join('\n');
+            if (!await Dlg.confirm(T('settings.worldWarn', { list }), { title: T('settings.worldTitle'), ok: T('settings.worldOk'), danger: true })) return;
+            j = await api('launch', Object.assign(body, { confirmWorld: true }));
+        }
         ['f-dir', 'f-bat', 'f-log'].forEach(id => dirty.delete(id));
         apply(j.config);
         let msg = T('settings.saved');
@@ -299,7 +307,7 @@ $('#b-build').onclick = async () => {
         const body = { exe: $('#b-exe').value.trim() || exeDef, params: RustParams.collect(model), flags: RustParams.flagsFromText(model.flags) };
         const r = await fetch('/api/wizard/build', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) });
         const j = await r.json().catch(() => null);
-        if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
+        if (!r.ok || !j || j.ok === false) { const er = new Error((j && j.error) || T('common.httpError', { code: r.status })); if (j) { er.code = j.code; er.changed = j.changed; } throw er; }
         return j;
     };
     let t = null;
@@ -390,7 +398,7 @@ async function uapi(op, body) {
     try { r = body === undefined ? await fetch('/api/update/' + op, { headers: { 'X-Lang': I18n.lang } }) : await fetch('/api/update/' + op, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1', 'X-Lang': I18n.lang }, body: JSON.stringify(body) }); }
     catch (e) { throw new Error(T('common.noLink')); }
     let j = null; try { j = await r.json(); } catch (e) { /* не JSON */ }
-    if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || T('common.httpError', { code: r.status }));
+    if (!r.ok || !j || j.ok === false) { const er = new Error((j && j.error) || T('common.httpError', { code: r.status })); if (j) { er.code = j.code; er.changed = j.changed; } throw er; }
     return j;
 }
 const radio = (name, val, label, small, on, dis) => '<label class="cb"><input type="radio" name="' + name + '" value="' + val + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '><span class="bx rd"></span><span>' + label + (small ? '<small>' + small + '</small>' : '') + '</span></label>';

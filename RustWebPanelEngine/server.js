@@ -40,7 +40,7 @@ const worldmap = require('./lib/worldmap');
 const { tr, setLang } = require('./lib/i18n');
 
 process.title = 'Rust WebPanel';
-const VERSION = '0.14.5';
+const VERSION = '0.14.6';
 
 const dataDir = process.env.PANEL_DATA_DIR || path.join(__dirname, 'data');
 fs.mkdirSync(dataDir, { recursive: true });
@@ -242,8 +242,27 @@ rcon.on('down', () => broadcast(rconState()));
 // ---------- действия с настройками (используются и каналом /ctl, и HTTP API /api/settings/*) ----------
 const isStrV = (v, max) => typeof v === 'string' && v.length <= max;
 
-function actSetLaunch(m) {
+// Параметры, смена которых перегенерирует мир. Подтверждение действует до перезапуска панели.
+const WORLD_KEYS = ['+server.seed', '+server.worldsize', '+server.level', '+server.levelurl', '+server.identity'];
+let worldUnlocked = false;
+function worldChanges(oldLine, newLine) {
+    const a = parse(oldLine).args, b = parse(newLine).args, out = [];
+    for (const k of WORLD_KEYS) {
+        const o = argValue(a, k) || '', n = argValue(b, k) || '';
+        if (o !== n) out.push({ key: k.replace(/^\+/, ''), old: o, new: n });
+    }
+    return out;
+}
+
+function actSetLaunch(m, guard) {
     if (!isStrV(m.serverDir, 1000) || !isStrV(m.startBat, 50000)) return { ok: false, error: tr('settings_server.badData') };
+    if (guard && !worldUnlocked && cfg.data.server.startBat && cfg.data.server.startBat.trim()) {
+        const ch = worldChanges(cfg.data.server.startBat, m.startBat);
+        if (ch.length) {
+            if (m.confirmWorld !== true) return { ok: false, code: 'world_confirm', changed: ch, error: tr('settings_server.worldGuard') };
+            worldUnlocked = true;
+        }
+    }
     const mode = ['auto', 'pipe', 'file'].includes(m.logMode) ? m.logMode : undefined;
     if (m.logFile !== undefined && !isStrV(m.logFile, 1000)) return { ok: false, error: tr('settings_server.badLog') };
     cfg.update((d) => {
@@ -400,7 +419,7 @@ function settingsApi() {
                 if (op === 'pubmapfw') { await pubmapApplyFw(); return json(200, await pubmapState()); }
                 if (op === 'pubmapsync') { pubmapSync(); return json(200, await pubmapState()); }
                 let r;
-                if (op === 'launch') r = actSetLaunch(body);
+                if (op === 'launch') { r = actSetLaunch(body, true); if (r.code === 'world_confirm') return json(409, r); }
                 else if (op === 'autorestart') r = actSetAutoRestart(body);
                 else if (op === 'rcon') r = actSetRcon(body);
                 else if (op === 'panel') r = actSetPanel(body);
@@ -454,7 +473,7 @@ function onCtl(ws, raw) {
             actShutdown();
             break;
 
-        case 'setLaunch': { const r = actSetLaunch(m); reply(r.ok, r.error); break; }
+        case 'setLaunch': { const r = actSetLaunch(m, true); reply(r.ok, r.error); break; }
         case 'setAutoRestart': { const r = actSetAutoRestart(m); reply(r.ok, r.error); break; }
         case 'setRcon': { const r = actSetRcon(m); reply(r.ok, r.error); break; }
         default:
